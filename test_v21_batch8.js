@@ -1,0 +1,22 @@
+// v2.1 batch 8 (top and jungle), hand-checked against the League Wiki ability data (patch 26.24).
+const assert=require('assert');
+const E=require('./engine.js');const A=E.ABILITIES;
+const near=(a,b,m)=>assert(Math.abs(a-b)<1e-6,`${m}: ${a} vs ${b}`);
+const on={q:true,w:true,r:true,eSpell:true,pSpell:true,qRank:5,wRank:5,eSpellRank:5,rRank:3};
+const raw=(id,s,ctx,evId,hp=1000,maxHp=2000)=>{const ev=A.getEvents(id,{...on,modelOptions:s},ctx.ap,ctx).find(e=>e.id===evId);assert(ev,id+' '+evId);return ev.raw(hp,maxHp,ctx);};
+const ap={level:18,ap:200,bonusAd:0,baseAd:100,totalAd:100};
+const ad={level:18,ap:0,bonusAd:100,baseAd:100,totalAd:200};
+near(raw('rammus',{},ap,'Q'),240+200,'Rammus Powerball');
+near(raw('maokai',{},ap,'Q',1000,2000),255+.045*2000+100,'Maokai Bramble Smash');
+near(raw('tryndamere',{trynCrit:100},ad,'P'),200*1.75,'Tryndamere full-crit attack');
+near(raw('yorick',{},ad,'Q'),300+110,'Yorick Last Rites');
+near(raw('udyr',{},ad,'Q',1000,2000),200+(.08+.035)*2000+36+20,'Udyr Wilding Claw at 18');
+near(raw('tahmkench',{},ap,'R',1000,2000),400+(.15+.14)*2000,'Tahm Devour');
+near(raw('zac',{},ap,'R'),650+200,'Zac full bounce');
+near(raw('amumu',{amumuW:4},ap,'W',1000,2000),8*(5+.015*2000),'Amumu Despair 4 s');
+near(raw('fiddlesticks',{fiddleR:5},ap,'R'),1750+500,'Fiddle full Crowstorm');
+near(raw('fiddlesticks',{},ap,'W',1000,2000),360+180+.22*1000,'Fiddle Harvest');
+near(raw('reksai',{reksaiFury:'yes'},ad,'E'),1.2*(170+60),'RekSai true bite');
+near(raw('skarner',{skarHp:1000},ad,'Q3',1000,2000),200+50+90+30+.11*2000,'Skarner Upheaval');
+assert(A.MODELS.tryndamere.pDefault);
+console.log('test_v21_batch8: ok');

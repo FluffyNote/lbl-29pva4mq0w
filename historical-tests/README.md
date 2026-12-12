@@ -1,0 +1,1 @@
+These are historical pixel-comparison tests tied to earlier separate ZIP milestones. They are preserved for provenance, but are not the current release acceptance tests. Use `test_full_roster_ui.py` and `test_champion_ui.py` at the project root for this release.

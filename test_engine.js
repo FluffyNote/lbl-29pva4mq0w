@@ -1,0 +1,27 @@
+const assert=require('node:assert/strict');
+const E=require('./engine.js');
+const S={...E.DEFAULT};
+function eq(a,b,msg){assert(Math.abs(a-b)<1e-5,msg||`${a} != ${b}`)}
+assert.equal(E.ITEMS.helm.cost,450);
+assert.equal(E.ITEMS.helm.mr,8);
+eq(E.lv(640,105,1),640);
+eq(E.lv(640,105,18),2425);
+eq(E.lv(32,2.05,1),32);
+eq(E.magic(100,100),50);
+eq(E.magic(100,0),100);
+const current=E.simulate(S,'wits'), maw=E.simulate(S,'maw');
+assert(current.dead,'preloaded Yi should die with Wit’s End');
+assert(!maw.dead,'preloaded Yi should survive with Maw');
+assert(E.breakpoint(S,'wits').needed>0,'breakpoint positive for fatal sequence');
+assert(!E.simulate({...S,ap:0},'wits').dead,'low AP should not kill with this set up');
+assert(E.simulate({...S,ap:1000},'wits').dead,'high AP should kill');
+assert(E.simulate({...S,meditate:'R'},'wits').hp>current.hp,'Meditate R reduces damage');
+assert(E.simulate({...S,q:false},'wits').hp>current.hp,'removing Q reduces damage');
+assert(E.simulate({...S,w:false},'wits').hp>current.hp,'removing W reduces damage');
+assert(E.simulate({...S,r:false},'wits').hp>current.hp,'removing R reduces damage');
+assert(E.simulate(S,'kaenic').hp>current.hp,'Kaenic should improve protection');
+assert(E.simulate(S,'maw').absorbed>0,'Maw shield activated');
+assert(E.autoSample(S,'wits').damage>E.autoSample(S,'maw').damage,'Wit’s End should win illustrative 4s AA sample');
+assert(E.suggestions(S).length===Object.keys(E.ITEMS).length-2);
+const veryLow={...S,hpPct:5,ap:100};assert(E.simulate(veryLow,'none').dead,'5% HP cannot survive even low AP');
+console.log('PASS: 18 scenario/stat consistency assertions');

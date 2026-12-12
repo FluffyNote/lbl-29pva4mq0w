@@ -1,0 +1,26 @@
+// v2.1 batch 2 threats, hand-checked against the League Wiki ability data (patch 26.24).
+const assert=require('assert');
+const E=require('./engine.js');const A=E.ABILITIES;
+const near=(a,b,m)=>assert(Math.abs(a-b)<1e-6,`${m}: ${a} vs ${b}`);
+const on={q:true,w:true,r:true,eSpell:true,pSpell:true,qRank:5,wRank:5,eSpellRank:5,rRank:3};
+const raw=(id,s,ctx,evId,hp=1000,maxHp=2000)=>{const ev=A.getEvents(id,{...on,...s},ctx.ap,ctx).find(e=>e.id===evId);assert(ev,id+' '+evId);return ev.raw(hp,maxHp,ctx);};
+const ad={level:18,ap:0,bonusAd:100,baseAd:100,totalAd:200};
+near(raw('riven',{},ad,'R',1000,2000),(200+.55*(100+40))*(1+2.667*.5),'Riven R (Blade of the Exile adds 20% AD)');
+near(raw('riven',{r:false},ad,'Q'),165+.8*100,'Riven Q without R');
+near(raw('irelia',{},ad,'W'),150+1.2*200,'Irelia W full charge');
+near(raw('camille',{},ad,'Q2_TRUE'),200*1.8*1,'Camille Q2 all true at 16+');
+near(raw('camille',{},{...ad,level:6},'Q2_TRUE'),200*1.8*.60,'Camille Q2 60% true at 6');
+near(raw('camille',{},ad,'R',1000),80,'Camille R 8% current');
+near(raw('fiora',{},ad,'R1'),(.03+.04)*2000,'Fiora vital');
+near(raw('fiora',{},ad,'E2'),400,'Fiora E crit 200%');
+near(raw('jax',{modelOptions:{jaxDodges:5}},ad,'E'),(160+80)*2,'Jax E max');
+near(raw('renekton',{},ad,'W'),3*(65+150),'Renekton empowered W');
+near(raw('renekton',{modelOptions:{renektonFury:'q'}},ad,'Q'),270+140,'Renekton empowered Q');
+near(raw('aatrox',{r:false},ad,'Q3'),(70+.9*200)*1.5,'Aatrox Q3 no sweet spot (2 by default)');
+near(raw('aatrox',{r:false,modelOptions:{aatroxSweet:3}},ad,'Q3'),(70+.9*200)*1.5*1.75,'Aatrox Q3 sweet spot');
+near(raw('mordekaiser',{},{level:13,ap:300,bonusAd:0,baseAd:90,totalAd:90},'Q'),(28+220+210)*1.5,'Morde isolated Q at 13');
+near(raw('rengar',{},ad,'P'),200+240+40,'Rengar empowered leap at 18');
+near(raw('rengar',{},{...ad,level:6},'P'),200+110+40,'Rengar empowered leap at 6');
+near(raw('vi',{},ad,'Q'),2.5*(120+60),'Vi Q full');
+near(raw('hecarim',{},ad,'E'),200+180+100,'Hecarim full charge');
+console.log('test_v21_batch2: ok');

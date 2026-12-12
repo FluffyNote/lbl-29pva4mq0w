@@ -1,0 +1,25 @@
+// v2.1 batch 3 threats, hand-checked against the League Wiki ability data (patch 26.24).
+const assert=require('assert');
+const E=require('./engine.js');const A=E.ABILITIES;
+const near=(a,b,m)=>assert(Math.abs(a-b)<1e-6,`${m}: ${a} vs ${b}`);
+const on={q:true,w:true,r:true,eSpell:true,pSpell:true,qRank:5,wRank:5,eSpellRank:5,rRank:3};
+const raw=(id,s,ctx,evId,hp=1000,maxHp=2000)=>{const ev=A.getEvents(id,{...on,...s},ctx.ap,ctx).find(e=>e.id===evId);assert(ev,id+' '+evId);return ev.raw(hp,maxHp,ctx);};
+const ad={level:18,ap:0,bonusAd:100,baseAd:100,totalAd:200};
+const ap={level:18,ap:400,bonusAd:0,baseAd:100,totalAd:100};
+near(raw('draven',{},ad,'Q1'),200+60+115,'Draven axe');
+near(raw('draven',{},ad,'R2'),400+150,'Draven R pass');
+near(raw('lucian',{},ad,'P'),200*1.6,'Lucian double shot at 13+');
+near(raw('lucian',{},ad,'R'),16*(45+50),'Lucian 16 shots');
+near(raw('missfortune',{},ad,'Q'),120+200+200,'MF Q + Love Tap 100%');
+near(raw('missfortune',{},ad,'R'),18*(40+120),'MF all 18 waves');
+near(raw('ashe',{},ad,'Q1'),1.3*200,'Ashe flurry');
+near(raw('twitch',{},ad,'E'),60+6*(35+.35*160),'Twitch E 6 stacks with R');
+near(raw('tristana',{},ad,'E'),2*(160+80),'Tristana E full');
+near(raw('kassadin',{modelOptions:{kassadinStacks:4,kassadinMana:2000}},ap,'R'),110+200+40+4*(55+28+20),'Kassadin R 4 stacks');
+near(raw('malzahar',{},ap,'R',1000,2000),275+320+(.20+.10)*2000,'Malzahar R');
+near(raw('cassiopeia',{},ap,'E1'),120+120+260,'Cass E at 18');
+near(raw('twistedfate',{},ap,'W'),45+100+200,'TF gold card');
+near(raw('ryze',{},ap,'W'),180+280+24,'Ryze W with 800 bonus mana');
+near(raw('varus',{},ad,'W_BLIGHT',1000,2000),3*1.7*.045*2000,'Varus blight');
+near(raw('xayah',{modelOptions:{xayahFeathers:4}},ad,'E'),(1+.95+.9+.85)*(110+40),'Xayah 4 feathers');
+console.log('test_v21_batch3: ok');

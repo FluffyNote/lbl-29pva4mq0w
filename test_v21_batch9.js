@@ -1,0 +1,26 @@
+// v2.1 batch 9 (top, mid and jungle), hand-checked against the League Wiki ability data (patch 26.24).
+const assert=require('assert');
+const E=require('./engine.js');const A=E.ABILITIES;
+const near=(a,b,m)=>assert(Math.abs(a-b)<1e-6,`${m}: ${a} vs ${b}`);
+const on={q:true,w:true,r:true,eSpell:true,pSpell:true,qRank:5,wRank:5,eSpellRank:5,rRank:3};
+const raw=(id,s,ctx,evId,hp=1000,maxHp=2000)=>{const ev=A.getEvents(id,{...on,modelOptions:s},ctx.ap,ctx).find(e=>e.id===evId);assert(ev,id+' '+evId);return ev.raw(hp,maxHp,ctx);};
+const ap={level:18,ap:200,bonusAd:0,baseAd:100,totalAd:100};
+const ad={level:18,ap:0,bonusAd:100,baseAd:100,totalAd:200};
+near(raw('gangplank',{},ad,'E'),200+155,'GP keg');
+assert.equal(A.getEvents('gangplank',{...on},0,ad).find(e=>e.id==='E').armorPenPct,.4);
+near(raw('gnar',{gnarForm:'mega',gnarWall:'yes'},ad,'R'),1.5*(400+50),'Gnar wall R');
+near(raw('jayce',{jayceGate:'yes'},ad,'Q'),1.4*(285+130),'Jayce gated Shock Blast');
+near(raw('rumble',{rumbleR:2},ap,'R'),2*(280+96),'Rumble Equalizer 2 s');
+near(raw('singed',{singedQ:4},ap,'Q'),4*(60+85),'Singed trail 4 s');
+near(raw('teemo',{teemoShrooms:2},ap,'R'),2*(450+100),'Teemo 2 shrooms');
+near(raw('quinn',{},ad,'Q'),205+100,'Quinn Q');
+near(raw('kayle',{},ap,'R'),400+140,'Kayle R');
+near(raw('akshan',{},ad,'R',2000,2000),7*(45+30),'Akshan R full health');
+near(raw('akshan',{},ad,'R',500,2000),7*(45+30)*3,'Akshan R capped');
+near(raw('ambessa',{},ad,'R'),350+80,'Ambessa R');
+near(raw('galio',{galioMr:50},ap,'R'),350+140+50,'Galio R');
+near(raw('naafiri',{},ad,'E'),215+120,'Naafiri E');
+near(raw('ivern',{},ap,'Q'),260+160,'Ivern Q');
+near(raw('nunuwillump',{nunuR:'full'},ap,'R'),1450+600,'Nunu full Absolute Zero');
+assert(A.MODELS.ambessa.pDefault&&A.MODELS.gangplank.pDefault);
+console.log('test_v21_batch9: ok');

@@ -1,0 +1,742 @@
+(function(){
+'use strict';
+const E=window.LabEngine;
+const Q=E.QUESTS,I=E.INVENTORY;
+const O=window.LabOffense;
+if(!O)throw new Error('Missing outgoing ability models: offense_models.js');
+const T=window.LabTradeoffs;
+if(!T)throw new Error('Missing trade-off models: tradeoff_models.js');
+const S=window.LabSequence,R=window.LabReliability,B=window.LabResponse;
+if(!S||!R||!B)throw new Error('Missing sequence, reliability or response models.');
+const $=id=>document.getElementById(id);
+const fmt=n=>Math.round(n).toLocaleString('en-US');
+const signed=n=>(n>0?'+':'')+fmt(n);
+const safe=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let s={...E.DEFAULT};let view='lab';
+const A=E.ABILITIES;
+const DD='https://ddragon.leagueoflegends.com/cdn/'+E.DD_PATCH;
+// Bundled patch artwork (assets/), inlined as data URIs in the standalone build; Riot CDN as last resort.
+function img(kind,id){const k=kind+'/'+id;return (window.LAB_IMAGES&&window.LAB_IMAGES[k])||('assets/'+k+'.webp');}
+function imgFallback(el,kind,id){if(!el.dataset.cdn){el.dataset.cdn='1';el.src=`${DD}/img/${kind}/${id}.png`;}else el.style.display='none';}
+window.__labImgFallback=imgFallback;
+function autoRanks(){return A.autoRanks(E.encounter(s).id,E.enemyLevel(s));}
+function rankCap(letter,lv){return letter==='R'?(lv>=16?3:lv>=11?2:lv>=6?1:0):Math.min(5,Math.ceil(lv/2));}
+function rankedSlots(enemy){return enemy.noRanks?[]:(enemy.slots||['q','w','r']).filter(x=>x!=='pSpell');}
+function adThreat(enemy=E.encounter(s)){return (enemy.scales||['ap'])[0]==='bonusAd';}
+function powerKey(){return adThreat()?'enemyBonusAd':'ap';}
+function modelOptions(enemy=E.encounter(s)){return enemy.options||(A.get(enemy.id)||{}).options||[];}
+function validRanks(state){const enemy=E.encounter(state),lv=E.enemyLevel(state);let sum=0;
+ for(const slot of rankedSlots(enemy)){const r=Number(state[slot+'Rank'])||0;if(r<0||r>rankCap(enemy.spellKeys[slot],lv))return false;sum+=r;}
+ return sum<=lv;}
+let modalTarget=null;let toastTimer=null;let result=null;let tradeoffMargin=0;
+let responseSeconds=2,responseBuffer=0,responseMode='autos',responseSide='test',responseHitIndex=0;
+const icons={wits:'⚔',maw:'◆',kaenic:'◈',force:'❖',helm:'⬡',hex:'✦',negatron:'◉',mantle:'◇',ruby:'♥',longsword:'⌁',dagger:'⚔',none:'+'};
+const KIND_GLYPH={support:'✚',defense:'◈',damage:'⚔',mage:'✦',starter:'⬡',component:'◇',hybrid:'◆',neutral:'+'};
+const MODEL_BADGE={full:['Modeled','Every combat effect of this item that matters here is simulated.'],partial:['Partly modeled','Stats plus the listed effect; some passives are not simulated.'],stats:['Stats only','Only the item statistics are simulated; its passive is not.']};
+function badge(id){const m=MODEL_BADGE[(E.ITEMS[id]||{}).model||'stats'];return `<span class="model-badge ${safe((E.ITEMS[id]||{}).model||'stats')}" title="${safe(m[1])}">${safe(m[0])}</span>`;}
+function itemVisual(id){const item=E.ITEMS[id]||E.ITEMS.none;return `<div class="item-symbol ${item.kind}"><span>${icons[id]||KIND_GLYPH[item.kind]||'✦'}</span>${item.dd?`<img src="${img('item',item.dd)}" loading="lazy" alt="" onerror="window.__labImgFallback(this,'item','${item.dd}')">`:''}</div>`;}
+function toast(msg){let el=$('toast');el.textContent=msg;el.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),3000)}
+const STATE_KEYS=['player','opponent','level','veigarLevel','enemyLevelLinked','ap','enemyBonusAd','hpPct','q','w','r','eSpell','pSpell','meditate','base','test','qRank','wRank','rRank','eSpellRank','gold','window','ult','e','enemyHpPct','tab','enemyGear','modelOptions','garenW','defUse','zhonyaAt','locketAt','runes','inCombat','forceStacks'];
+function modelState(){const out={patch:E.PATCH};for(const k of STATE_KEYS)out[k]=s[k];
+ return {...out,shieldState:S.shieldState(s.shieldState),physicalFollowUp:S.followUpValue(s.physicalFollowUp),playerRole:Q.normalizeRole(s.playerRole),enemyRole:Q.normalizeRole(s.enemyRole),playerQuest:!!s.playerQuest,enemyQuest:!!s.enemyQuest,playerBoot:Q.normalizeBoot(s.playerBoot),enemyBoot:Q.normalizeBoot(s.enemyBoot),playerTeleportShield:!!s.playerTeleportShield,sharedItems:[...I.normalized(s,E.ITEMS).shared],botBoot:I.normalized(s,E.ITEMS).botBoot};}
+// Normalises any saved/shared/imported state, including v1 (patch 26.21) codes.
+function fixState(raw){
+ const legacy=raw&&typeof raw==='object'&&!Object.hasOwn(raw,'eSpell');
+ if(legacy)s.eSpell=false; // v1 codes never included Ahri E; keep their result unchanged.
+ s.opponent=E.encounter(s).id;s.player=E.player(s).id;if(s.player!=='yi')s.meditate='none';
+ s.ap=E.apValue(s.ap,E.DEFAULT.ap);s.enemyBonusAd=E.apValue(s.enemyBonusAd,0);
+ s.shieldState=S.shieldState(s.shieldState);s.physicalFollowUp=S.followUpValue(s.physicalFollowUp);
+ if(!E.ITEMS[s.base])s.base='wits';if(!E.ITEMS[s.test])s.test='maw';
+ s.enemyGear=E.gearList(s);s.modelOptions=s.modelOptions&&typeof s.modelOptions==='object'&&!Array.isArray(s.modelOptions)?{...s.modelOptions}:{};
+ if(!Array.isArray(s.sharedItems))s.sharedItems=I.EMPTY();
+ s.forceStacks=E.clamp(s.forceStacks,0,8);s.inCombat=!!s.inCombat;s.enemyLevelLinked=s.enemyLevelLinked!==false;
+ for(const k of ['zhonyaAt','locketAt','garenW'])if(typeof s[k]!=='string')s[k]='none';
+ if(!s.runes||typeof s.runes!=='object'||Array.isArray(s.runes))s.runes={};else for(const [k,v] of Object.entries(s.runes))if(typeof v!=='string')s.runes[k]=String(v);
+ if(!s.defUse||typeof s.defUse!=='object'||Array.isArray(s.defUse))s.defUse={};else for(const [k,v] of Object.entries(s.defUse))if(typeof v!=='string')delete s.defUse[k];
+ if(!validRanks(s))Object.assign(s,autoRanks());
+}
+function adopt(data){s={...E.DEFAULT,sharedItems:I.EMPTY()};for(const k of Object.keys(E.DEFAULT))if(Object.hasOwn(data,k))s[k]=data[k];fixState(data);}
+function encodeState(a){return btoa(unescape(encodeURIComponent(JSON.stringify(a)))).replace(/=/g,'').replace(/\+/g,'-').replace(/\//g,'_');}
+function decodeState(st){try{return JSON.parse(decodeURIComponent(escape(atob(st.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-st.length%4)%4)))))}catch{return null}}
+function restoreState(){try{let hash=location.hash;let v=hash.startsWith('#experiment=')?decodeState(hash.slice(12)):null;if(!v){v=JSON.parse(localStorage.getItem('lbl:last')||'null');}if(v&&typeof v==='object')adopt(v);}catch{}}
+function sanitizeQuestState(){
+ for(const side of ['player','enemy']){
+  const roleKey=side+'Role',questKey=side+'Quest',bootKey=side+'Boot';
+  s[roleKey]=Q.normalizeRole(s[roleKey]);
+  s[questKey]=s[roleKey]!=='none'&&!!s[questKey];
+  s[bootKey]=s[roleKey]==='mid'?Q.normalizeBoot(s[bootKey]):'none';
+ }
+ if(s.playerRole!=='top'||!s.playerQuest)s.playerTeleportShield=false;
+ const normalized=I.normalized(s,E.ITEMS);s.sharedItems=normalized.shared;s.botBoot=normalized.botBoot;
+ if(s.level>Q.status(s,'player').maxLevel)s.level=18;
+}
+function persist(){try{localStorage.setItem('lbl:last',JSON.stringify(modelState()))}catch{}}
+function eventLabel(id){id=String(id);if(id==='FOLLOW_UP')return 'Hit';if(id==='AA')return 'Auto';const held=id.endsWith('_HELD');id=id.replace('_HELD','');return id.replace('_RETURN','↩').replace(/_(T?)(\d)$/,'·$2').replace(/_[A-Z]+$/,'+')+(held?'↻':'');}
+function installedAny(id){return [s.base,s.test].includes(id)||I.installed(s,s.base,E.ITEMS).includes(id)||I.installed(s,s.test,E.ITEMS).includes(id);}
+function renderSpellChips(enemy){
+ const row=document.querySelector('.spell-row');const sig=enemy.id;
+ if(row.dataset.sig!==sig){
+  row.innerHTML=(enemy.slots||['q','w','r']).map(slot=>`<button class="spell-chip" data-action="spell" data-spell="${safe(slot)}" aria-pressed="false" aria-label="${safe(enemy.name+' '+enemy.spellKeys[slot]+' '+(enemy.spellNames[enemy.spellKeys[slot]]||''))}"><span>${safe(enemy.spellKeys[slot])}</span><small>${safe((enemy.slotLabels||{})[slot]||'')}</small></button>`).join('');
+  row.dataset.sig=sig;row.classList.toggle('compact',(enemy.slots||[]).length>3);row.style.gridTemplateColumns=`repeat(${(enemy.slots||[1,2,3]).length},minmax(0,1fr))`;
+ }
+ row.querySelectorAll('.spell-chip').forEach(b=>{const active=!!s[b.dataset.spell];b.classList.toggle('selected',active);b.setAttribute('aria-pressed',active?'true':'false')});
+}
+function renderRankFields(enemy){
+ const lv=E.enemyLevel(s);const root=$('rankFields');
+ const levels=Array.from({length:Q.status(s,'enemy').maxLevel},(_,i)=>i+1);
+ const levelSel=`<label for="enemyLevelSel">${safe(enemy.name)} level</label><select id="enemyLevelSel" data-adv="enemyLevel"><option value="linked" ${s.enemyLevelLinked!==false?'selected':''}>Same as you (${lv})</option>${levels.map(l=>`<option value="${l}" ${s.enemyLevelLinked===false&&lv===l?'selected':''}>Level ${l}</option>`).join('')}</select>`;
+ root.innerHTML=levelSel+rankedSlots(enemy).map(slot=>{const letter=enemy.spellKeys[slot],cap=rankCap(letter,lv);const val=Number(s[slot+'Rank'])||0;
+  return `<label for="rank_${slot}">${safe(enemy.name)} ${safe(letter)} rank</label><select id="rank_${slot}" data-rank="${safe(slot)}">${Array.from({length:(letter==='R'?3:5)+1},(_,r)=>`<option value="${r}" ${r===val?'selected':''} ${r>cap?'disabled':''}>${r}${r>cap?' (needs a higher level)':''}</option>`).join('')}</select>`;}).join('');
+}
+// Runes that change survival. Values are strings so share codes stay simple.
+function runesHtml(enemy){const r=s.runes||{};const cur=(k,d='none')=>typeof r[k]==='string'?r[k]:d;
+ const sel=(key,label,opts,note='')=>`<label for="rune_${key}">${label}</label><select id="rune_${key}" data-adv="runes" data-key="${key}">${opts.map(([v,t])=>`<option value="${safe(v)}" ${cur(key)===v?'selected':''}>${safe(t)}</option>`).join('')}</select>${note?`<div class="small-note">${note}</div>`:''}`;
+ const yn=(key,label,note)=>sel(key,label,[['none','Not taken'],['yes','Taken']],note);
+ const timing=[['none','Not used'],['start','At fight start'],...(enemy.slots||[]).map(sl=>[enemy.spellKeys[sl],'Just before '+enemy.spellKeys[sl]+' lands'])];
+ let h=sel('keystone','Keystone',[['none','Other / none'],['aftershock','Aftershock'],['guardian','Guardian']],'Damage keystones do not change how much you survive, so only these two are listed.');
+ if(cur('keystone')==='aftershock')h+=sel('aftershockAt','When you immobilize the enemy (Aftershock)',timing,'+45 (+75% bonus) armor and MR for 2.5 s, each capped at 80–150 by level.');
+ if(cur('keystone')==='guardian')h+=`<div class="small-note">Guardian: after taking 50–165 damage in 2.5 s (or a lethal hit), a 40–150 (+20% AP, +6% bonus health) shield for 2 s.</div>`;
+ h+=yn('bonePlating','Bone Plating','After the first hit, the next 3 hits within 1.5 s deal 30–60 less damage.');
+ h+=yn('secondWind','Second Wind','After the first hit, regenerate 4% of missing health over 10 s.');
+ h+=yn('conditioning','Conditioning (after 12 minutes)','+8 armor and MR, then +3% total armor and MR.');
+ h+=yn('revitalize','Revitalize','+5% shield strength (the extra 10% below 40% health is not counted).');
+ h+=sel('overgrowth','Overgrowth stacks',[['0','None'],['5','5 (+15 health)'],['10','10 (+30 health)'],['15','15 (+45 health, +3.5% health)'],['20','20'],['30','30']]);
+ h+=yn('nullifyingOrb','Nullifying Orb','Below 30% health from magic damage, a 35–110 (+14% bonus AD, +9% AP) magic shield for 4 s.');
+ h+=sel('stopwatchAt','Perfect Timing Stopwatch',timing,'2.5 s of stasis, like Zhonya\u2019s. Pick when you press it (you get it after 14 minutes).');
+ h+=sel('shardFlex','Flex shard',[['none','Adaptive / movement speed'],['hpScaling','Health scaling (10–180)']]);
+ h+=sel('shardDefense','Defense shard',[['none','Tenacity'],['hp65','65 health'],['hpScaling','Health scaling (10–180)']]);
+ return `<div class="adv-group"><div class="adv-title">Your runes</div>${h}<div class="small-note">Only runes that change survival are listed. Rune damage you deal, Grasp healing and Triumph are not part of a defensive test.</div></div>`;}
+function renderAdvancedExtra(enemy,hero){
+ const ad=adThreat(enemy);
+ const gear=Object.entries(E.ITEM_DATA.ENEMY_GEAR).filter(([,g])=>enemy.generic?true:ad?(g.lethality||g.armorPenPct):(g.magicPenFlat||g.magicPenPct||g.magicAmp));
+ const on=new Set(E.gearList(s));
+ const opts=modelOptions(enemy).map(o=>{const v=Object.hasOwn(s.modelOptions||{},o.key)?s.modelOptions[o.key]:o.default;
+  if(o.type==='number')return `<label for="opt_${safe(o.key)}">${safe(o.label)}</label><input id="opt_${safe(o.key)}" class="adv-number" type="number" inputmode="numeric" min="0" max="${Number(o.max)||50000}" step="1" value="${Number(v)||0}" data-adv="optnum" data-key="${safe(o.key)}">${o.hint?`<div class="small-note">${safe(o.hint)}</div>`:''}`;
+  return `<label for="opt_${safe(o.key)}">${safe(o.label)}</label><select id="opt_${safe(o.key)}" data-adv="option" data-key="${safe(o.key)}">${o.values.map(x=>`<option value="${safe(x)}" ${String(x)===String(v)?'selected':''}>${safe(x===true?'Yes':x===false?'No':x)}</option>`).join('')}</select>${o.hint?`<div class="small-note">${safe(o.hint)}</div>`:''}`;}).join('');
+ const slots=(enemy.slots||[]).filter(x=>x!=='pSpell').map(x=>enemy.spellKeys[x]);
+ const timing=(key,label)=>`<label for="${key}Sel">${label}</label><select id="${key}Sel" data-adv="${key}"><option value="none">Not used</option>${(enemy.slots||[]).map(sl=>`<option value="${safe(enemy.spellKeys[sl])}" ${s[key]===enemy.spellKeys[sl]?'selected':''}>Just before ${safe(enemy.spellKeys[sl])} lands</option>`).join('')}</select>`;
+ let html=`<div class="adv-group"><div class="adv-title">${safe(enemy.name)}'s items</div><div class="gear-grid">${gear.map(([id,g])=>`<label class="gear-check"><input type="checkbox" data-adv="gear" value="${safe(id)}" ${on.has(id)?'checked':''}> ${safe(g.name)}</label>`).join('')}</div><div class="small-note">${ad?'Penetration from these items is applied to your armor. Their other passives are not simulated.':'Penetration and Abyssal Mask amplification are applied. Their other passives are not simulated.'}</div></div>`;
+ if(opts)html+=`<div class="adv-group"><div class="adv-title">${safe(enemy.name)} assumptions</div>${opts}</div>`;
+ const extras=[];
+ if(installedAny('zhonya'))extras.push(timing('zhonyaAt',"Zhonya's Hourglass activation"));
+ if(installedAny('i3190'))extras.push(timing('locketAt','Locket of the Iron Solari shield (Devotion)'));
+ if(hero.id==='garen')extras.push(timing('garenW','Garen Courage (W) activation'));
+ const kit=E.ABILITIES.defensesFor?E.ABILITIES.defensesFor(hero.id):[];
+ const kitHtml=kit.map(tool=>{const cur=(s.defUse||{})[tool.key]??(tool.passive?'start':'none');const id='def_'+tool.key.replace(/[^A-Za-z0-9]/g,'');
+  return `<label for="${id}">${safe(hero.name)} ${safe(tool.name)} (${safe(tool.key)})</label><select id="${id}" data-adv="defUse" data-key="${safe(tool.key)}"><option value="none" ${cur==='none'?'selected':''}>Not used</option><option value="start" ${cur==='start'?'selected':''}>${tool.passive?'Ready at fight start':'At fight start'}</option>${(enemy.slots||[]).map(sl=>`<option value="${safe(enemy.spellKeys[sl])}" ${cur===enemy.spellKeys[sl]?'selected':''}>Just before ${safe(enemy.spellKeys[sl])} lands</option>`).join('')}</select>${tool.note?`<div class="small-note">${safe(tool.note)}</div>`:''}`;}).join('');
+ if(installedAny('force'))extras.push(`<label for="forceStacksSel">Force of Nature Steadfast stacks at fight start</label><select id="forceStacksSel" data-adv="forceStacks">${Array.from({length:9},(_,i)=>`<option value="${i}" ${Number(s.forceStacks)===i?'selected':''}>${i}${i===8?' (full: +70 MR)':''}</option>`).join('')}</select>`);
+ if(installedAny('jaksho'))extras.push(`<label class="gear-check"><input type="checkbox" data-adv="inCombat" ${s.inCombat?'checked':''}> Already in combat for 5+ seconds (Jak'Sho Voidborn Resilience)</label>`);
+ if(kitHtml)html+=`<div class="adv-group"><div class="adv-title">${safe(hero.name)}'s defenses</div>${kitHtml}<div class="small-note">Ranks follow your level. Pick when you use each one; untargetable moves make the enemy hold their spells.</div></div>`;
+ if(extras.length)html+=`<div class="adv-group"><div class="adv-title">Your timing</div>${extras.join('')}</div>`;
+ html+=runesHtml(enemy);
+ $('advancedExtra').innerHTML=html;
+}
+function setInputs(){
+ const enemy=E.encounter(s),hero=E.player(s),isYi=hero.id==='yi',ad=adThreat(enemy);
+ const heroTop=document.querySelector('.person:not(.opponent)');
+ heroTop.querySelector('strong').textContent=hero.name;
+ heroTop.querySelector('.minor').textContent='YOU ARE PLAYING  ⌄';
+ const heroImage=heroTop.querySelector('img');
+ if(heroImage.dataset.who!==hero.portrait){heroImage.dataset.who=hero.portrait;delete heroImage.dataset.cdn;heroImage.onerror=()=>imgFallback(heroImage,'champion',hero.portrait);heroImage.src=img('champion',hero.portrait);heroImage.style.display='';}
+ heroImage.alt=hero.name+' portrait';
+ heroTop.querySelector('.monogram').textContent=hero.monogram;
+ const defensive=$('meditate');
+ document.querySelector('label[for="meditate"]').textContent=isYi?'Yi Meditate on hit':hero.id==='garen'?'Garen Courage (W): set timing below':'Champion defensive spell';
+ if(defensive.dataset.hero!==hero.id+':'+enemy.id){
+  defensive.innerHTML=isYi?'<option value="none">No Meditate</option>'+(enemy.slots||[]).map(sl=>`<option value="${safe(enemy.spellKeys[sl])}">Block ${safe(enemy.spellKeys[sl])} (first 0.5s)</option>`).join(''):`<option value="none">${hero.id==='garen'?'Garen Courage: set its timing below':'Not modeled for this champion'}</option>`;
+  defensive.dataset.hero=hero.id+':'+enemy.id;
+ }
+ document.querySelector('.metric-grid .metric:last-child span').textContent=isYi?'4-SECOND AUTO SAMPLE*':'4-SECOND BASIC AUTOS*';
+ const top=document.querySelector('.person.opponent');
+ top.querySelector('strong').textContent=enemy.name;
+ top.querySelector('.minor').textContent='THE THREAT  ⌄';
+ const portrait=top.querySelector('img');
+ if(portrait.dataset.who!==enemy.portrait){portrait.dataset.who=enemy.portrait;delete portrait.dataset.cdn;portrait.onerror=()=>imgFallback(portrait,'champion',enemy.portrait);portrait.src=img('champion',enemy.portrait);portrait.style.display='';}
+ portrait.alt=enemy.name+' portrait';
+ top.querySelector('.monogram').textContent=enemy.monogram;
+ const midEnemy=Q.status(s,'enemy').role==='mid'&&Q.status(s,'enemy').completed;
+ const unit=ad?'AD':'AP';const power=Number(s[powerKey()])||0;
+ document.querySelector('label[for="apInput"]').textContent=enemy.name+(ad?(midEnemy?' bonus AD before quest':' bonus AD'):(midEnemy?' AP before quest':' total AP'));
+ $('apInput').setAttribute('aria-label',enemy.name+(ad?' bonus attack damage':' ability power'));
+ $('apInput').nextElementSibling.textContent=unit;
+ renderSpellChips(enemy);
+ const rf=$('rankFields');if(rf.dataset.sig!==enemy.id+':'+E.enemyLevel(s)+':'+rankedSlots(enemy).map(x=>s[x+'Rank']).join(',')+':'+Q.status(s,'enemy').maxLevel+':'+s.enemyLevelLinked){renderRankFields(enemy);rf.dataset.sig=enemy.id+':'+E.enemyLevel(s)+':'+rankedSlots(enemy).map(x=>s[x+'Rank']).join(',')+':'+Q.status(s,'enemy').maxLevel+':'+s.enemyLevelLinked;}
+ renderAdvancedExtra(enemy,hero);
+ const heroCaveat=isYi?'Yi Meditate reduces one chosen hit; healing excluded.':hero.id==='garen'?'Garen Courage is modeled when you set its timing; passive regeneration is not.':(E.ABILITIES.defensesFor(hero.id).length?`${hero.name}'s defenses (${E.ABILITIES.defensesFor(hero.id).map(t=>t.name).join(', ')}) count when you set when to use them under Advanced → ${hero.name}'s defenses; damage-based healing such as life steal is not counted.`:'Your champion uses patch '+E.PATCH+' base stats with your items; their own abilities are not modeled.');
+ $('rankNote').textContent=enemy.generic?`${enemy.notes||''} ${heroCaveat}`:`${enemy.notes||''} Ranks follow ${enemy.name}'s usual skill order for the selected level; change them above. ${heroCaveat}`;
+ const range=$('apRange');
+ const dynamicMax=ad?(power<=500?500:Math.ceil(power*1.2/50)*50):(power<=1200?1200:Math.ceil(Math.max(power*1.2,power+200)/200)*200);
+ range.max=dynamicMax;range.step=1;
+ range.parentElement.querySelector('.range-ends span:first-child').textContent='0 '+unit;
+ range.parentElement.querySelector('.range-ends span:last-child').textContent=fmt(dynamicMax)+' '+unit;
+ const maxLevel=Q.status(s,'player').maxLevel;const levelEl=$('yiLevel');levelEl.max=maxLevel;levelEl.parentElement.querySelector('.range-ends span:last-child').textContent='LVL '+maxLevel;levelEl.value=s.level;$('yiLevelOut').textContent=s.level;
+ $('roleQuestStatus').textContent=questStatusLabel();
+ const inventory=I.summary(s,s.base,E.ITEMS);$('inventoryStatus').textContent=`Build inventory · ${inventory.filled}/${inventory.maxSlots} slots · Optional`;
+ if(document.activeElement!==$('apInput'))$('apInput').value=power;$('apInput').style.width=Math.max(55,Math.min(135,18+String(power).length*8))+'px';$('apInput').title=fmt(power)+' '+unit;$('apRange').value=power;
+ $('hpRange').value=s.hpPct;$('hpValue').textContent=s.hpPct+'%';
+ $('shieldReady').value=S.shieldState(s.shieldState);$('physicalFollowUp').value=S.followUpValue(s.physicalFollowUp);
+ $('meditate').value=isYi?s.meditate:'none';
+ document.querySelectorAll('.intent-tab').forEach(b=>{const active=b.dataset.tab===s.tab;b.classList.toggle('active',active);b.setAttribute('aria-selected',active)});
+}
+function questStatusLabel(){
+ const p=Q.status(s,'player'),e=Q.status(s,'enemy');
+ const label=x=>x.role==='none'?'Not set':x.roleName+(x.completed?' ✓':' · pending');
+ return `Role quests · You: ${label(p)} · Enemy: ${label(e)}`;
+}
+function viewRoleQuests(){
+ const you=Q.status(s,'player'),threat=Q.status(s,'enemy');
+ const roles=Object.entries(Q.ROLES).map(([k,v])=>`<option value="${safe(k)}">${safe(v.name)}</option>`).join('');
+ const boots=Object.entries(Q.BOOTS).map(([k,v])=>`<option value="${safe(k)}">${safe(v.name)}${k==='none'?'':' → '+safe(v.upgrade)}</option>`).join('');
+ const panel=(side,title,x)=>`<section class="quest-side"><h3>${safe(title)}</h3>
+ <label for="${side}Role">Assigned position</label><select id="${side}Role" data-quest-side="${side}" data-quest-field="role">${roles}</select>
+ ${x.role!=='none'?`<label class="quest-check"><input type="checkbox" id="${side}Quest" data-quest-side="${side}" data-quest-field="quest" ${x.completed?'checked':''}> Quest completed</label>`:'<p class="disc-caveat">Choose an assigned position to see its quest reward.</p>'}
+ ${x.role==='mid'?`<label for="${side}Boot">Tier 2 boots (Mid quest only)</label><select id="${side}Boot" data-quest-side="${side}" data-quest-field="boot">${boots}</select><p class="disc-caveat">Selected boots contribute modeled Tier 2 stats before quest completion and Tier 3 stats afterward. Leave as None if you have no Tier 2 boots equipped.</p>`:''}
+ ${side==='player'&&x.role==='top'&&x.completed?`<label class="quest-check"><input type="checkbox" id="playerTeleportShield" data-quest-field="tp" ${s.playerTeleportShield?'checked':''}> Teleport arrival shield active (10 seconds)</label>`:''}
+ <div class="quest-reward"><strong>${x.completed?'Reward active':'Quest pending — rewards OFF'}</strong><p>${safe(x.completed?x.summary:(x.role==='none'?x.summary:'On completion: '+x.quest.summary))}</p>${x.upgraded?`<p><strong>Boot upgrade:</strong> ${safe(x.boot.name)} → ${safe(x.boot.upgrade)} (free)</p>`:''}${x.role==='mid'&&x.completed&&x.bootId==='none'?'<p class="disc-caveat">No Tier 2 boots selected: no Tier 3 boot statistics are assumed.</p>':''}${x.role==='mid'&&x.bootId!=='none'?`<p class="disc-caveat">${safe(x.boot.details||'')}</p>`:''}</div>
+ </section>`;
+ const body=`<p class="disc-lead">Role rewards depend on your <strong>assigned position</strong> and whether the quest is finished—not the champion you picked. Change either side and the original timeline recalculates.</p>
+ <div class="quest-layout">${panel('player','Your champion',you)}${panel('enemy','Enemy champion',threat)}</div>
+ <p class="disc-caveat">${threat.role==='mid'&&threat.completed?`Enemy AP: ${fmt(s.ap)} before quest → ${fmt(s.ap*1.08)} after the +8% reward. `:''}Mid: the enemy AP (or bonus AD) field is treated as the value before the 8% quest multiplier. Completed Mid quests also upgrade Tier 2 boots: Chainlaced Crushers and Armored Advance shields, Steelcaps/Armored Advance basic-attack reduction and Spellslinger's penetration are simulated. Only Mid asks about Tier 2 boots here; other roles select ordinary boots in Build inventory. Bot’s extra boots slot is supported in Build inventory when its quest is completed. XP, free gold, Smite, movement, healing and unmodeled boot passives are not simulated. The Top Teleport shield is an explicitly enabled, all-damage shield; the model does not track Teleport casts or its cooldown. Role quest progress and reward activation must be set manually.</p>`;
+ popup('Role quests — 2026',body,'Role quest rules verified for patch '+E.PATCH);
+ for(const side of ['player','enemy']){
+  const prefix=side==='player'?'player':'enemy';
+  $(side+'Role').value=s[prefix+'Role'];
+  if($(side+'Boot'))$(side+'Boot').value=s[prefix+'Boot'];
+ }
+}
+function inventoryItemLabel(id){
+ if(I.isBoot(id))return Q.BOOTS[I.bootId(id)].name;
+ return E.ITEMS[id]?.name||'Empty slot';
+}
+function viewInventory(){
+ const snap=I.summary(s,s.base,E.ITEMS),comparison=I.summary(s,s.test,E.ITEMS);
+ const bootOptions=Object.entries(Q.BOOTS).filter(([id])=>id!=='none').map(([id,b])=>({id:'boot:'+id,name:b.name}));
+ const options=[{id:'none',name:'Empty slot'},...Object.values(E.ITEMS).filter(x=>x.id!=='none').map(x=>({id:x.id,name:x.name})),...bootOptions];
+ const row=(slot)=>{
+  if(slot>=snap.maxShared)return `<div class="inventory-slot inventory-reserved"><strong>Slot ${slot+2}</strong><span>Mid quest boots (configured in Role quests)</span></div>`;
+  const selected=snap.shared[slot];
+  const available=options.filter(o=>!I.isBoot(o.id)||snap.midBoot==='none'&&!snap.hasBotSlot);
+  const tryState={...s,sharedItems:[...snap.shared].map((x,i)=>i===slot?'none':x)};
+  return `<label class="inventory-slot"><strong>Slot ${slot+2}</strong><select data-inventory-slot="${slot}" aria-label="Build slot ${slot+2}">${available.map(o=>{const why=o.id===selected?null:I.selectionProblem(tryState,slot,o.id,E.ITEMS);return `<option value="${safe(o.id)}" ${o.id===selected?'selected':''} ${why?'disabled':''}>${safe(o.name)}${why?' — '+safe(why):''}</option>`}).join('')}</select></label>`;
+ };
+ const bot=snap.hasBotSlot?`<label class="inventory-slot"><strong>Bonus slot 7 · Boots only</strong><select id="botBootSelect" data-inventory-boot aria-label="Bot quest bonus boots slot">${Object.entries(Q.BOOTS).map(([id,b])=>`<option value="${safe(id)}" ${snap.botBoot===id?'selected':''}>${safe(b.name)}</option>`).join('')}</select></label>`:'';
+ const stats=(sum)=>`+${fmt(sum.stats.hp)} HP · +${fmt(sum.stats.mr)} MR · +${fmt(sum.stats.armor)} Armor · +${fmt(sum.stats.ad)} AD · +${fmt(sum.stats.ap||0)} AP · +${fmt(sum.stats.as)}% AS`;
+ const body=`<p class="disc-lead">Compare <strong>one decision slot</strong> inside the same build. Your other items apply to <strong>both</strong> results. You can leave every slot empty.</p>
+ <div class="inventory-slot inventory-decision"><strong>Slot 1 · Your decision</strong><span>${safe(E.ITEMS[s.base].name)} <span style="color:#c9ac80">vs</span> ${safe(E.ITEMS[s.test].name)}</span><small>Change these from the main comparison buttons.</small></div>
+ <div class="inventory-list">${Array.from({length:5},(_,i)=>row(i)).join('')}${bot}</div>
+ <div class="inventory-totals"><div><b>Current build</b><span>${stats(snap)}</span><small>Modeled item gold: ${fmt(snap.stats.cost)}</small></div><div><b>Alternative build</b><span>${stats(comparison)}</span><small>Modeled item gold: ${fmt(comparison.stats.cost)}</small></div></div>
+ <p class="disc-caveat">Stats come from the patch ${E.PATCH} item catalog (${Object.keys(E.ITEMS).length-1} items). Items marked “Stats only” in the item picker contribute their statistics but not their passive. Illegal combinations (two Lifeline items, two starters, a repeated legendary, two pairs of boots) are greyed out with the reason. An ordinary build has six slots <strong>including boots</strong>. Mid quest boots occupy a normal slot, and are configured under Role quests; Bot gets a seventh boots-only slot only after quest completion.</p>`;
+ popup('Build inventory — your context',body,'Optional build context · patch '+E.PATCH);
+}
+function insight(a){
+ if(a.current.dead&&!a.test.dead)return `A real breakpoint: <b>${safe(E.ITEMS[s.test].name)}</b> keeps you alive in the selected sequence, where your current choice doesn't.`;
+ if(!a.current.dead&&a.test.dead)return `Careful: the alternative crosses the wrong breakpoint. Your current choice survives; the experiment doesn't.`;
+ if(a.current.dead&&a.test.dead)return `Neither version survives this configured burst. The alternative ${a.deltaHp>0?'buys you '+fmt(a.deltaHp)+' more effective HP':'does not improve your surviving HP'}.`;
+ return `Both choices survive the configured burst. The experimental item ${a.deltaHp>=0?'preserves '+fmt(a.deltaHp)+' more HP':'trades '+fmt(-a.deltaHp)+' remaining HP for other stats'}.`;
+}
+function outcome(el,sim,side){const status=sim.dead?'FALLS':'SURVIVES';el.querySelector('.outcome-value').textContent=status;el.querySelector('.outcome-value').className='outcome-value '+(sim.dead?'danger':'positive');$(side+'Health').textContent=sim.dead?'−'+fmt(sim.overkill)+' HP':'+'+fmt(sim.remaining)+' HP';$(side+'Sub').textContent=sim.dead?'estimated overkill':'health remaining';}
+function threatNames(){return Object.keys(A.MODELS).map(id=>A.get(id).name);}
+function showModelCoverage(){
+ const m=E.getSupport(s),hero=E.player(s),enemy=E.encounter(s);
+ const detail=`<p>${safe(m.reason)}</p><p>All ${E.ROSTER_LIST.length} champions can be selected and saved, and all of them can be <b>your</b> champion using patch ${E.PATCH} base stats. Threats with modeled abilities (${threatNames().length}): ${safe(threatNames().join(', '))}.</p>`;
+ popup('Model coverage — '+hero.name+' vs '+enemy.name,detail+'<p class="disc-caveat">Unmodeled abilities and passives never appear as a false 0-damage fight.</p>',m.ready?'Supported scenario':'Selected, not simulated');
+}
+function emptyOutcome(id,label){const el=$(id+'Outcome');el.querySelector('.outcome-value').textContent='NOT MODELED';el.querySelector('.outcome-value').className='outcome-value';$(id+'Health').textContent='—';$(id+'Sub').textContent=label;}
+function resistKind(sim){const p=E.damageProfile(sim);if(p.total<=0)return 'mr';if(p.true/p.total>.6)return 'hp';return p.dominant==='physical'?'armor':'mr';}
+const KIND_LABEL={mr:'MR',armor:'Armor',hp:'HP'};
+function update(){
+ sanitizeQuestState();persist();setInputs();$('baseButton').innerHTML=safe(E.ITEMS[s.base].name)+' <span>⌄</span>';$('testButton').innerHTML=safe(E.ITEMS[s.test].name)+' <span>⌄</span>';
+ const m=E.getSupport(s);
+ const chip=document.querySelector('.model-chip');chip.innerHTML=m.ready?`<span></span> ${m.kind==='generic'?'AUTOS + YOUR NUMBERS':m.kind==='focused'?'FOCUSED SIMULATION':'BASE STATS + ITEMS'}`:'MODEL PENDING';
+ chip.title=m.reason;
+ if(!m.ready){
+  result=null;emptyOutcome('base','awaiting verified model');emptyOutcome('test','no false verdict');
+  $('resultHeading').textContent='This matchup needs a model.';
+  $('insightText').textContent=m.reason;
+  $('currentStart').textContent='—';$('survivalChange').textContent='—';$('damageChange').textContent='—';
+  $('breakpointNumber').textContent='NOT MODELED';$('breakpointExplain').textContent='Open model coverage to see which mechanics are missing.';
+  $('thresholdLine').innerHTML='';$('discoveries').innerHTML='';
+  $('timeline').innerHTML='<text x="340" y="88" font-size="14" fill="#bbc5d0" text-anchor="middle">No verified damage timeline for this matchup</text>';
+  $('eventTabs').innerHTML='';$('eventDetail').innerHTML='<span class="detail-icon">◇</span><div>Pick one of the modeled threats to unlock the damage timeline. Open model coverage for the list.</div>';
+  $('suggestions').innerHTML='<p class="disc-caveat" style="padding:12px">Item rankings are paused until the required champion mechanics are available.</p>';
+  $('discoverSubtitle').textContent='Model coverage comes before recommendations.';$('discoveryCount').textContent=`${E.ROSTER_LIST.length} selectable · ${threatNames().length} threats modeled`;
+  return;
+ }
+ result=E.evaluate(s);const a=result;
+ outcome($('baseOutcome'),a.current,'base');outcome($('testOutcome'),a.test,'test');
+ $('resultHeading').textContent=a.current.dead!==a.test.dead?'One item changes the ending.':a.deltaHp>=0?'Protection, measured.':'Every choice has a cost.';
+ $('insightText').innerHTML=(m.kind==='generic'?`<b>${safe(E.encounter(s).name)}'s abilities aren't modeled yet:</b> this uses their basic attacks and the combo numbers you enter in Advanced assumptions. `:'')+insight(a);
+ $('currentStart').textContent=fmt(a.current.startHp);
+ $('survivalChange').textContent=signed(a.deltaHp)+' HP';$('survivalChange').className=a.deltaHp>=0?'positive':'danger';
+ const autoOk=a.baseAuto.available!==false&&a.testAuto.available!==false;
+ $('damageChange').textContent=autoOk?signed(a.deltaDamage):'NOT MODELED';$('damageChange').className=autoOk?(a.deltaDamage>=0?'positive':'danger'):'';
+ $('damageChange').title=autoOk?'':'This champion’s attack-damage growth is not verified for patch '+E.PATCH+', so no damage estimate is shown.';
+ const kind=resistKind(a.current);const bp=kind==='mr'?a.bp:E.breakpointFor(s,s.base,kind);result.bpKind=kind;result.bpView=bp;
+ $('breakpointNumber').textContent=bp.needed===0?'ALREADY SAFE':bp.needed===null||bp.reachable===false?'NOT FOUND':`+${fmt(bp.needed)} ${KIND_LABEL[kind]}`;
+ $('breakpointExplain').textContent=bp.needed===0?'Your current build survives this exact spell sequence.':bp.needed===null||bp.reachable===false?`Even extreme extra ${KIND_LABEL[kind]} does not prevent death at this starting health.`:`Minimum extra ${KIND_LABEL[kind]} your current choice needs to finish the selected ${kind==='armor'?'physical ':kind==='hp'?'true-damage ':''}burst above 0 HP.`;
+ const tb=E.survivalThreshold(s,s.base),tt=E.survivalThreshold(s,s.test);const pct=x=>x.reachable?x.pct+'%':'never';
+ $('thresholdLine').innerHTML=`<span>Lowest starting HP that survives</span><b class="current">${pct(tb)}</b><i>→</i><b class="test">${pct(tt)}</b>`;
+ $('thresholdLine').title='Current item → alternative. Same spells, same conditions, whole-percent search.';
+ makeTimeline();makeSuggestions();makeDiscoveries();
+}
+function pathFor(sim,xOf,yOf,tmax){let path=`M ${xOf(0)} ${yOf(sim.startHp)}`;
+ for(let i=1;i<sim.events.length;i++){const p=sim.events[i];path+=` L ${xOf(p.time)} ${yOf(p.before)} L ${xOf(p.time)} ${yOf(Math.max(0,p.after))}`}
+ path+=` L ${xOf(tmax)} ${yOf(Math.max(0,sim.hp))}`;return path;}
+function makeTimeline(){const a=result;const svg=$('timeline');
+ const all=[...a.current.events.slice(1),...a.test.events.slice(1)];
+ const tmax=Math.max(3,Math.ceil((Math.max(0,...all.map(e=>e.time))+.4)*2)/2);
+ const max=Math.max(a.current.maxHp,a.test.maxHp)*1.06;const left=44,right=651,top=18,bottom=157;
+ const x=t=>left+(right-left)*t/tmax;const y=hp=>bottom-(Math.min(max,Math.max(0,hp))/max)*(bottom-top);
+ let parts=[`<defs><linearGradient id="goldline" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#e5c89a"/><stop offset="1" stop-color="#a28567"/></linearGradient><linearGradient id="tealline" x1="0" y1="0" x2="1" y2="0"><stop stop-color="#5f9d9a"/><stop offset="1" stop-color="#9cdec2"/></linearGradient></defs>`];
+ for(let t=0;t<=4;t++){const yy=top+(bottom-top)*t/4;parts.push(`<line x1="${left}" y1="${yy}" x2="${right}" y2="${yy}" stroke="#263343" stroke-width="1" stroke-dasharray="3 7"/>`)}
+ parts.push(`<line x1="${left}" y1="${bottom}" x2="${right}" y2="${bottom}" stroke="#8d5257" stroke-width="1.5" stroke-dasharray="4 5"/><text x="9" y="${bottom+4}" font-size="10" fill="#bb7d86">0</text>`);
+ parts.push(`<text x="9" y="${top+6}" font-size="10" fill="#8595ad">HP</text>`);
+ parts.push(`<path d="${pathFor(a.current,x,y,tmax)}" stroke="url(#goldline)" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`);
+ parts.push(`<path d="${pathFor(a.test,x,y,tmax)}" stroke="url(#tealline)" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`);
+ const times=[...new Set(all.map(e=>e.time.toFixed(2)))].map(Number).sort((p,q)=>p-q);let lastLabel=-99;
+ for(const tm of times){const xx=x(tm);parts.push(`<line x1="${xx}" y1="${top-1}" x2="${xx}" y2="${bottom}" stroke="#56616d" stroke-width="1" stroke-dasharray="3 4"/>`);if(xx-lastLabel>26){parts.push(`<text x="${xx}" y="188" font-size="10" fill="#9aaabd" text-anchor="middle">${tm.toFixed(1)}s</text>`);lastLabel=xx;}}
+ const dot=(e,fill)=>{const r=s.activeEvent===e.id?6:4.5;return e.negated?`<circle cx="${x(e.time)}" cy="${y(Math.max(0,e.after))}" r="${r}" fill="none" stroke="${fill}" stroke-width="2"/>`:`<circle cx="${x(e.time)}" cy="${y(Math.max(0,e.after))}" r="${r}" fill="${fill}" stroke="#111b28" stroke-width="2"/>`;};
+ for(const e of a.current.events.slice(1))parts.push(dot(e,'#d6b48b'));
+ for(const e of a.test.events.slice(1))parts.push(dot(e,'#84cebd'));
+ svg.innerHTML=parts.join('');
+ const tabs=[];const seen=new Set();for(const ev of [...a.current.events.slice(1),...a.test.events.slice(1)].sort((p,q)=>p.time-q.time)){if(seen.has(ev.id)||ev.kind==='tick')continue;seen.add(ev.id);tabs.push(ev);}
+ const ticks=a.current.events.some(e=>e.kind==='tick')||a.test.events.some(e=>e.kind==='tick');
+ $('eventTabs').innerHTML=tabs.map(ev=>{const c=a.current.events.find(z=>z.id===ev.id);return `<button class="event-tab ${s.activeEvent===ev.id?'active':''} ${ev.approx?'approx':''}" data-action="event" data-event="${safe(ev.id)}" title="${safe(ev.title)}${ev.approx?' (approximate model)':''}">${safe(eventLabel(ev.id))}${ev.approx?'*':''} <span style="opacity:.6;font-weight:400">${c?fmt(c.damage):'—'}</span></button>`}).join('')+(ticks?'<span class="tick-note">+ delayed Death’s Dance ticks</span>':'')||'<span style="font-size:11px;color:#8998aa">No abilities selected. Toggle a spell above.</span>';
+ const active=tabs.find(ev=>ev.id===s.activeEvent)||tabs.at(-1);
+ if(!active){$('eventDetail').innerHTML=`<span class="detail-icon">✧</span><div>Select an ability to inspect its damage calculation.</div>`;return;}
+ const cur=a.current.events.find(ev=>ev.id===active.id),alt=a.test.events.find(ev=>ev.id===active.id);
+ const side=(label,e)=>e?`<div class="detail-side"><b>${label}:</b> ${safe(e.detail||'')} <b>${fmt(e.damage)}</b> HP damage.</div>`:`<div class="detail-side"><b>${label}:</b> this hit did not happen in this build.</div>`;
+ $('eventDetail').innerHTML=`<span class="detail-icon">${safe(eventLabel(active.id))}</span><div><b>${safe(active.title)}</b>${active.approx?' <span class="approx-tag" title="This hit uses a documented simplification; see Method.">approximate</span>':''} · ${safe(active.damageType||'magic')} damage.${side('Current',cur)}${side('Alternative',alt)}${active.damageType==='true'?'<div class="detail-side">True damage bypasses MR, armor and type-specific (magic or physical) shields.</div>':''}${active.hypothetical?'<div class="detail-side">This is a user-specified physical hit, reduced by armor; magic-only shields do not block it. It is not a calculated enemy attack.</div>':''}</div>`;
+}
+function makeSuggestions(){const opts=E.suggestions(s);const surv=opts.filter(o=>!o.sim.dead);let picks=[],intro;
+ const autoOk=E.autoSample(s,s.base).available!==false;
+ if(s.tab==='survive'){
+  picks=[...opts].sort((a,b)=>b.sim.hp-a.sim.hp).slice(0,3);
+  intro='Ranked by remaining HP after '+E.encounter(s).name+'’s selected burst. Only items your build can legally hold.';
+ }else if(s.tab==='damage'){
+  picks=autoOk?[...opts].sort((a,b)=>(a.sim.dead-b.sim.dead)||(b.deltaDamage-a.deltaDamage)).slice(0,3):[];
+  intro=autoOk?'Survivors first, then indicative 4-second auto damage. Not a full fight.':'Damage estimates are off: '+E.player(s).name+'’s attack growth is not verified for this patch.';
+ }else{
+  picks=(surv.length?surv:opts).sort((a,b)=>a.cost-b.cost||b.sim.hp-a.sim.hp).slice(0,3);
+  intro=surv.length?'Cheapest legal items that survive this spell sequence.':'No single item survives. Showing lowest-cost options.';
+ }
+ $('discoverSubtitle').textContent=intro;$('discoveryCount').textContent=`${opts.length} legal alternatives · ${surv.length} survive`;
+ $('suggestions').innerHTML=picks.map(p=>{
+ const item=E.ITEMS[p.id];const primary=s.tab==='damage'?signed(p.deltaDamage)+' dmg':s.tab==='budget'?fmt(p.cost)+' g':signed(p.deltaHp)+' HP';
+ const status=p.flips?'Flips survival':p.sim.dead?'Still falls':'Survives';
+ return `<button class="suggestion ${s.test===p.id?'selected':''}" data-action="test-item" data-item="${safe(p.id)}">${itemVisual(p.id)}<span class="suggestion-body"><strong>${safe(item.name)}</strong><small>${status} · ${safe(p.why.join(' · '))}</small></span><span class="suggestion-side"><strong>${primary}</strong><small>${s.tab==='budget'?signed(p.deltaHp)+' HP':fmt(item.cost)+' g'}</small></span></button>`}).join('')||'<p class="disc-caveat" style="padding:12px">No estimate shown for this objective.</p>';
+}
+function makeDiscoveries(){const list=E.discoveries(s);
+ $('discoveries').innerHTML=list.length?`<div class="disc-title">Discoveries</div>`+list.map(d=>`<button class="discovery-line" ${d.id?`data-action="test-item" data-item="${safe(d.id)}"`:'disabled'}><span>✧</span>${safe(d.text)}</button>`).join(''):'';
+}
+function showModal(target){modalTarget=target;let root=$('modalRoot');root.hidden=false;root.innerHTML=`<div class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><div class="modal-head"><div><div class="section-label">CHOOSE YOUR PATH</div><h2 id="modalTitle">${target==='base'?'Change your current item':'Test an alternative item'}</h2></div><button data-action="close-modal" aria-label="Close item picker">✕</button></div><input id="itemSearch" class="modal-search" placeholder="Search an item, like Maw, Zhonya or armor…" autocomplete="off" aria-label="Search item"><div class="modal-list" id="modalList"></div><div class="modal-bottom">${Object.keys(E.ITEMS).length-1} items · Summoner's Rift · patch ${E.PATCH}. Badges show how much of each item is simulated.</div></div>`;
+ $('itemSearch').addEventListener('input',renderModalList);renderModalList();$('itemSearch').focus();}
+const KIND_GROUPS=[['defense','Defense'],['hybrid','Fighter & lifelines'],['damage','Attack damage'],['mage','Ability power'],['support','Support'],['component','Components'],['starter','Starters'],['neutral','Other']];
+function itemProblem(id){if(id==='none')return null;const other=modalTarget==='base'?s.test:s.base;const shared=I.normalized(s,E.ITEMS).shared;
+ for(const k of shared){if(k&&k!=='none'&&I.conflicts(id,k,E.ITEMS))return `Conflicts with ${inventoryItemLabel(k)} in your build`;}
+ return null;}
+function renderModalList(){const q=$('itemSearch').value.toLowerCase().trim();
+ const arr=Object.values(E.ITEMS).filter(item=>item.name.toLowerCase().includes(q)||item.kind.includes(q)||(item.desc||'').toLowerCase().includes(q));
+ const html=KIND_GROUPS.map(([kind,label])=>{const items=arr.filter(i=>i.kind===kind).sort((a,b)=>a.cost-b.cost);if(!items.length)return '';
+  return `<div class="modal-group">${safe(label)}</div>`+items.map(item=>{const why=itemProblem(item.id);return `<button class="modal-item ${why?'blocked':''} ${s[modalTarget]===item.id?'current':''}" data-action="pick-item" data-item="${item.id}" ${why?`aria-disabled="true" title="${safe(why)}"`:''}>${itemVisual(item.id)}<span class="mi-text"><strong>${safe(item.name)} ${badge(item.id)}</strong><small>${safe(why||item.desc||'')}</small></span><span class="mi-price">${fmt(item.cost)} g</span></button>`;}).join('');}).join('');
+ $('modalList').innerHTML=html||'<div style="padding:25px;color:#aab8c9">No item matches this search.</div>';}
+function closeModal(){$('modalRoot').hidden=true;$('modalRoot').innerHTML='';modalTarget=null;}
+function saveExperiment(){let notes=[];try{notes=JSON.parse(localStorage.getItem('lbl:notes')||'[]')}catch{};const entry={id:Date.now().toString(36)+Math.random().toString(36).slice(2,5),state:modelState(),date:new Date().toLocaleDateString('en-GB'),name:`${E.player(s).name} vs ${E.encounter(s).name} · ${E.ITEMS[s.base].name} → ${E.ITEMS[s.test].name}`,desc:`${adThreat()?fmt(s.enemyBonusAd)+' bonus AD':fmt(s.ap)+' AP'} · ${s.hpPct}% HP · Level ${s.level}`};notes.unshift(entry);notes=notes.slice(0,30);try{localStorage.setItem('lbl:notes',JSON.stringify(notes))}catch{};toast('Experiment added to your notebook.');}
+function getNotes(){try{return JSON.parse(localStorage.getItem('lbl:notes')||'[]')}catch{return []}}
+function noteView(){const notes=getNotes();$('notebookPanel').innerHTML=`<div class="section-label">YOUR EXPERIMENT JOURNAL / LOCAL</div><h1>Keep the discoveries<br><em>worth revisiting.</em></h1><p class="lead">Every experiment records its patch, champion levels, spell choices and build branch. Saves stay in this browser—no account needed.</p><button class="button-secondary" data-action="import-note" style="margin-bottom:24px">↘ Import a friend's experiment</button>${notes.length?`<div class="notebook-list">${notes.map((n,i)=>`<article class="note-card"><div class="note-index">EXPERIMENT ${String(i+1).padStart(2,'0')} <span style="float:right;color:#7d8ba0">${safe(n.date)}</span></div><h3>${safe(n.name)}</h3><p>${safe(n.desc)} · Patch ${safe(n.state&&n.state.patch||'26.21')}</p><div class="note-actions"><button data-action="load-note" data-id="${safe(n.id)}">Load experiment →</button><button data-action="delete-note" data-id="${safe(n.id)}">Remove</button></div></article>`).join('')}</div>`:`<div class="empty-note"><div style="font-size:42px;color:#cab37b">✧</div><h3>Your notebook is ready.</h3><p>When you find a build change that interests you, save it from the Lab.</p><button class="button-primary" data-action="nav" data-view="lab">Start experimenting →</button></div>`}`;}
+function methodView(){const enemy=E.encounter(s),hero=E.player(s);const support=E.getSupport(s);
+ const links=E.SOURCES.map(src=>`<a href="${safe(src.url)}" target="_blank" rel="noopener noreferrer">${safe(src.label)} ↗</a>`).join('');
+ const threats=Object.keys(A.MODELS).map(id=>{const m=A.get(id);return `<li><b>${safe(m.name)}</b> — ${safe(m.notes||'')}</li>`;}).join('');
+ const counts={full:0,partial:0,stats:0};for(const it of Object.values(E.ITEMS))if(it.id!=='none')counts[it.model||'stats']++;
+ $('methodPanel').innerHTML=`<div class="section-label">THE MODEL / PATCH ${safe(E.PATCH)} · WHAT'S REAL AND WHAT ISN'T</div><h1>Trust the numbers.<br><em>Know their limits.</em></h1><p class="lead">${support.ready?`This experiment simulates ${safe(hero.name)} taking ${safe(enemy.name)}'s selected abilities.`:safe(support.reason)} It is a deterministic, transparent combat experiment, not a full duel simulator. Every number can be traced to a formula below.</p><div class="method-layout">
+ <div class="method-card"><div class="section-label">01 / IMPLEMENTED</div><h3>Modeled in this experiment</h3><ul>
+ <li>Champion stats for all ${E.ROSTER_LIST.length} champions at patch ${safe(E.PATCH)}, using the official level-growth curve. Attack-damage growth is checked separately because Riot's public data file reports it as 0; unverified growth switches damage estimates off.</li>
+ <li>${Object.keys(A.MODELS).length} threats with ability formulas checked against patch ${safe(E.PATCH)}, each with its own skill order and ranks by level.</li>
+ <li>Physical, magic and true damage. Armor: % reduction → % penetration → lethality. Magic: % penetration → flat penetration. Penetration never takes resistances below 0.</li>
+ <li>${Object.keys(E.ITEMS).length-1} items: ${counts.full} fully modeled, ${counts.partial} partly modeled, ${counts.stats} stats only. Legal builds: one Lifeline, one starter, unique legendaries, one pair of boots.</li>
+ <li>Lifelines (Maw, Hexdrinker, Sterak's, Shieldbow) with melee/ranged values, Kaenic and Teleport shields, Banshee's/Verdant/Edge of Night spell shields, Zhonya's stasis and Guardian Angel revive (the enemy holds abilities until you are targetable again), Death's Dance delayed damage, Force of Nature stacks, Jak'Sho in-combat resistances, Spirit Visage shield power.</li>
+ <li>Role quests: Top level 20 and Teleport shield, Mid +8% AP/bonus AD and free Tier 3 boots (Chainlaced and Armored Advance shields, plating, Spellslinger penetration), Bot seventh boots-only slot.</li>
+ <li>Enemy items: penetration (Sorcerer's, Void Staff, Cryptbloom, Shadowflame, Edge of Night, Lord Dominik's / Serylda's) and Abyssal Mask amplification.</li>
+ <li>Survival breakpoint in MR, armor or HP depending on the damage type; lowest starting HP that survives; legal-only suggestions with reasons; discoveries.</li>
+ <li>${hero.id==='yi'?'Master Yi Meditate on one chosen hit.':hero.id==='garen'?'Garen Courage (damage reduction and shield) at a chosen time.':'Your champion: base stats plus items; their own abilities are excluded.'}</li></ul></div>
+ <div class="method-card"><div class="section-label">02 / NOT MODELED</div><h3>Don't confuse this with a full duel</h3><ul><li>Dodging, positioning, cast timing, crowd control, movement, healing and kill probabilities.</li><li>Only runes that change your survival are simulated (Aftershock, Guardian, Bone Plating, Second Wind, Conditioning, Revitalize, Overgrowth, Nullifying Orb, Perfect Timing and health shards), and only when you pick them under Advanced assumptions. Damage runes and the enemy's runes are not counted. Items marked “Stats only” contribute their stats but not their passive.</li><li>Item cooldowns between fights and shield recharge timers; shields are either prepared or unavailable, as you choose.</li><li>Attack sample uses estimated continuous autos over 4 seconds, not real animations, and is switched off when a champion's growth is not verified.</li><li>Approximations are marked with * on the timeline and listed per threat below.</li></ul></div>
+ <div class="method-card"><div class="section-label">03 / THREAT MODELS</div><h3>What each threat does here</h3><ul class="threat-list">${threats}</ul></div>
+ <div class="method-card"><div class="section-label">04 / INTERPRET RESULTS</div><h3>What the outcome actually says</h3><p>“Survives” means ${safe(hero.name)} finishes the selected, deterministic sequence above 0 HP under the entered assumptions. It does <strong>not</strong> mean you win the fight. If a matchup is not modeled, no verdict is shown at all.</p></div>
+ <div class="method-card"><div class="section-label">05 / SOURCES & VERSION</div><h3>Model ledger — patch ${safe(E.PATCH)}</h3><p>Data is versioned: champion stats ${safe(E.STATS.PATCH)} (Data Dragon ${safe(E.STATS.DD_VERSION)}), abilities verified for ${safe(A.VERIFIED)}. When Riot publishes a newer patch, the app tells you instead of silently mixing versions.</p><div class="source-list">${links}</div></div></div>`;}
+function navigate(v){view=v;document.querySelectorAll('.rail-link').forEach(b=>b.classList.toggle('active',b.dataset.view===v));$('labPanel').hidden=v!=='lab';$('notebookPanel').hidden=v!=='notebook';$('methodPanel').hidden=v!=='method';$('breadcrumb').textContent=v==='lab'?'/ THE EXPERIMENT':v==='notebook'?'/ NOTEBOOK':'/ MODEL LEDGER';if(v==='notebook')noteView();if(v==='method')methodView();window.scrollTo({top:0,behavior:'smooth'});}
+
+// The original lab is intentionally unchanged. Deep explanations live in popups.
+function chooseChampion(side){
+ const heroSide=side==='player',label=heroSide?'your champion':'the threat';
+ const picks=E.ROSTER_LIST;
+ popup('Choose '+label,`<p class="disc-lead">Search all ${picks.length} champions.${side==='player'?' Your champion uses patch '+E.PATCH+' stats with your items; its own abilities (shields, damage reduction) are only modeled where marked.':' Every enemy has its abilities modeled, with toggles for things like stacks and charge time.'}</p>
+ <input id="championRosterSearch" class="modal-search" style="width:100%;margin:0 0 12px" placeholder="Search 173 champions..." aria-label="Search champions" autocomplete="off" />
+ <div class="roster-rows" id="championRosterRows" role="list"></div>
+ <p class="disc-caveat">Patch ${E.PATCH} roster with bundled base stats for every champion. Threat ability models: ${threatNames().length}. Where a champion's attack-damage growth is not verified, damage estimates are switched off instead of guessed.</p>`,`${picks.length} selectable · focused models clearly marked`);
+ const input=$('championRosterSearch');input.dataset.side=side;
+ input.addEventListener('input',()=>renderChampionRoster(side));
+ input.addEventListener('keydown',e=>{if(e.key==='Enter'){const first=document.querySelector('#championRosterRows .roster-choice');if(first){e.preventDefault();first.click();}}});
+ // Phones: don't pop the keyboard over the list until the user taps the search box.
+ renderChampionRoster(side);if(!window.matchMedia||window.matchMedia('(pointer:fine)').matches)input.focus();
+}
+function championEntryStatus(ch,side){
+ if(side==='player'){
+  if(E.PLAYERS[ch.id])return 'Focused player model';
+  const kit=E.ABILITIES.defensesFor?E.ABILITIES.defensesFor(ch.id):[];
+  if(kit.length&&E.player({player:ch.id}).statsAvailable)return 'Defenses modeled: '+kit.map(t=>t.name).join(', ');
+  if(E.player({player:ch.id}).statsAvailable)return 'Patch '+E.PATCH+' base stats · abilities excluded';
+  return 'Base stats pending';
+ }
+ return E.ENCOUNTERS[ch.id]?'Modeled abilities ✓':'Basic attacks + your combo numbers';
+}
+function renderChampionRoster(side){
+ const q=($('championRosterSearch')?.value||'').toLowerCase().replace(/[^a-z0-9]/g,'');
+ const nm=ch=>ch.name.toLowerCase().replace(/[^a-z0-9]/g,'');
+ // Names that start with the search come first ("kali" → Kalista before Akali).
+ const rows=E.ROSTER_LIST.filter(ch=>nm(ch).includes(q)).sort((a,b)=>(q&&nm(b).startsWith(q))-(q&&nm(a).startsWith(q)));
+ const action=side==='player'?'pick-player':'pick-opponent';
+ const key=side==='player'?'player':'opponent';
+ const root=$('championRosterRows');if(!root)return;
+ root.innerHTML=rows.map(ch=>`<button class="roster-choice" role="listitem" data-action="${action}" data-${key}="${safe(ch.id)}" aria-label="Select ${safe(ch.name)}"><img class="roster-face" src="${img('champion',ch.portrait)}" alt="" loading="lazy" onerror="window.__labImgFallback(this,'champion','${safe(ch.portrait)}')"><span class="roster-choice-name">${safe(ch.name)} ${s[key]===ch.id?'<em>· SELECTED</em>':''}</span><small>${safe(championEntryStatus(ch,side))}</small></button>`).join('')||'<div class="disc-caveat">No champion matches that search.</div>';
+}
+function choosePlayer(){chooseChampion('player');}
+function chooseOpponent(){chooseChampion('opponent');}
+function popup(title,body,footer){
+ if(footer===undefined)footer='Focused simulation · '+E.player(s).name+' vs '+E.encounter(s).name+' · patch '+E.PATCH;
+ modalTarget=null;
+ $('modalRoot').hidden=false;
+ $('modalRoot').innerHTML=`<div class="modal discovery-modal" role="dialog" aria-modal="true" aria-labelledby="discoveryTitle"><div class="modal-head"><div><div class="section-label">LEAGUE BUILD LAB / GO DEEPER</div><h2 id="discoveryTitle">${safe(title)}</h2></div><button data-action="close-modal" aria-label="Close">✕</button></div><div class="discovery-scroll">${body}</div><div class="modal-bottom">${safe(footer)}</div></div>`;
+ const close=$('modalRoot').querySelector('[data-action="close-modal"]');if(close)close.focus();
+}
+function shieldNote(id,sim){
+ const absorbed=fmt(sim.absorbed),equipped=I.installed(s,id,E.ITEMS);
+ if(equipped.includes('maw')||equipped.includes('hex'))return sim.absorbed>0?`Lifeline shield absorbed <strong>${absorbed} magic damage</strong> in this sequence.`:'Lifeline did not absorb any damage in this sequence; a shield is conditional, not guaranteed.';
+ if(equipped.includes('kaenic'))return sim.absorbed>0?`A prepared Kaenic shield absorbed <strong>${absorbed} magic damage</strong>.`:'Kaenic begins with a prepared shield in this model, but it did not absorb damage here.';
+ if(equipped.includes('force'))return 'Force of Nature is evaluated with zero Steadfast stacks; stack-based MR is excluded.';
+ return 'No additional magic shield is modeled for this item.';
+}
+function viewDecision(){if(!E.getSupport(s).ready)return showModelCoverage();
+ const a=result,report=E.explainDecision(s),ci=E.ITEMS[s.base],ti=E.ITEMS[s.test];
+ const describeHp=n=>n>0?`+${fmt(n)} HP`:n<0?`${fmt(-n)} HP overkill`:'0 HP';
+ const lead={
+  'alternative-saves':`<strong>${safe(ti.name)}</strong> changes the selected burst from lethal to survivable.`,
+  'alternative-loses':`<strong>${safe(ti.name)}</strong> is lethal in this setup, while ${safe(ci.name)} survives.`,
+  'both-survive':'Both items survive these selected spell hits. The choice is about your remaining margin and tradeoffs.',
+  'neither-survives':'Neither item survives these selected spell hits. More modeled HP does not automatically mean survival.'
+ }[report.resultType];
+ const headline=report.comparedSameItem?'You are comparing an item with itself. Select a different alternative to find a meaningful tradeoff.':lead;
+ const dominant=report.criticalSpell;
+ const biggest=dominant&&Math.abs(dominant.savedOnHit)>0.01?
+  `<strong>${safe(dominant.id)} — ${safe(dominant.name)}</strong> has the largest difference in HP lost between these builds: <strong>${signed(dominant.savedOnHit)} HP avoided</strong> by the alternative. It includes changes to R damage caused by prior missing HP; it is not the isolated value of one passive.`:
+  'None of the selected spells has a measurable damage difference between these two builds.';
+ const shieldCards=Object.entries(report.shieldBenefit).filter(([,sh])=>sh).map(([side,sh])=>{
+  const name=side==='current'?ci.name:ti.name;
+  const reading=!sh.active?'Its shield does not absorb damage in this selected sequence.':sh.preventsDeath?'Remove that shield and this build falls. Here, the shield is decisive.':`The shield absorbs ${fmt(sh.absorbed)} damage, but does not independently flip this build’s survival outcome.`;
+  return `<div class="evidence-card"><div class="evidence-eyebrow">${safe(name)} · ${safe(sh.type)}</div><strong>${safe(reading)}</strong><p>Replayed without the shield: ${describeHp(sh.withoutShieldHp)} (${sh.withoutShieldDead?'falls':'survives'}). With the shield: ${describeHp(sh.withShieldHp)} (${sh.withShieldHp<=0?'falls':'survives'}).</p><p class="disc-caveat">The net HP difference may exceed direct shield absorption ${E.encounter(s).id==='veigar'?'because Veigar R scales with missing health.':'when later modeled effects depend on previous hits.'}</p></div>`;
+ }).join('');
+ const eventRows=report.spellEvents.length?report.spellEvents.map(ev=>
+  `<tr><td>${safe(ev.id)} · ${safe(ev.name)}</td><td>${fmt(ev.current.hpLost)} <small>(${fmt(ev.current.shieldBlocked)} shield)</small></td><td>${fmt(ev.alternative.hpLost)} <small>(${fmt(ev.alternative.shieldBlocked)} shield)</small></td><td class="${ev.savedOnHit>0?'positive':ev.savedOnHit<0?'danger':''}">${signed(ev.savedOnHit)} saved</td></tr>`).join(''):
+  '<tr><td colspan="4">No selected spells land. No incoming spell damage is modeled.</td></tr>';
+ const missRows=report.missedSpells.map(ev=>{
+  const aResult=ev.currentSurvives?'Survives':'Falls',bResult=ev.alternativeSurvives?'Survives':'Falls';
+  const toggled=ev.currentSurvives===ev.alternativeSurvives?'Same outcome for both':ev.alternativeSurvives?'Only alternative survives':'Only current survives';
+  return `<button class="evidence-trial" data-action="try-miss-spell" data-spell="${ev.stateKey}" aria-label="Try scenario where ${safe(E.encounter(s).name)} ${ev.id} misses"><span><b>If ${ev.id} misses</b><small>${safe(toggled)}</small></span><span class="evidence-trial-value">${safe(aResult)} → ${safe(bResult)}</span><span class="evidence-trial-arrow">↗</span></button>`;
+ }).join('');
+ const anatomy=`<div class="evidence-equation"><div><span>Starting HP difference</span><b>${signed(report.startHpChange)} HP</b></div><div><span>Less HP lost across selected hits</span><b>${signed(report.avoidedDamage)} HP</b></div><div class="evidence-equation-total"><span>Final HP difference</span><b>${signed(report.netHpChange)} HP</b></div></div>`;
+ const body=`<p class="disc-lead">${headline}</p>
+ <div class="disc-buttons disc-topactions"><button class="button-primary" data-action="view-tradeoffs">Compare my trade-offs →</button><button class="button-secondary" data-action="view-offense">Inspect my counterattack</button><button class="button-secondary" data-action="view-response">Survive, then respond →</button></div>
+ <div class="disc-stats"><div><small>${safe(ci.name)} · RESULT</small><strong>${describeHp(report.currentHp)}</strong></div><div><small>${safe(ti.name)} · RESULT</small><strong>${describeHp(report.alternativeHp)}</strong></div><div><small>STARTING HP</small><strong>${fmt(a.current.startHp)} <span>→</span> ${fmt(a.test.startHp)}</strong></div><div><small>MAGIC RESISTANCE</small><strong>${fmt(a.current.stats.mr)} <span>→</span> ${fmt(a.test.stats.mr)}</strong></div></div>
+ <h3>What actually moved the result?</h3><p>${biggest}</p>${anatomy}
+ <p class="disc-caveat">The incoming-damage figure includes resistances and shields${E.encounter(s).id==='veigar'?', and changing Veigar R missing-HP scaling':E.encounter(s).id==='annie'?', and Annie R magic penetration':''}. These are not separately additive item-stat bonuses.</p>
+ <h3>Did a shield actually save you?</h3><p class="disc-caveat">Shields are currently ${s.shieldState==='unavailable'?'unavailable / on cooldown':'prepared at the start'}. You can test that assumption instead of trusting a passive to always be ready.</p>${shieldCards||'<p>Neither selected item has a modeled conditional magic shield.</p>'}<div class="disc-buttons"><button class="button-secondary" data-action="view-reliability">Check shield reliability →</button></div>
+ <h3>Inspect each incoming hit</h3><p class="disc-caveat">${S.followUpValue(s.physicalFollowUp)?'This sequence includes a hypothetical '+fmt(s.physicalFollowUp)+' raw physical follow-up hit at 2.8 seconds, not an estimated enemy attack.':'No physical follow-up hit selected (see Advanced assumptions).'} Magic shields do not block physical damage.</p><div class="disc-table-wrap"><table class="disc-table"><thead><tr><th>Event</th><th>Current HP lost</th><th>Test HP lost</th><th>Alternative</th></tr></thead><tbody>${eventRows}</tbody></table></div>
+ <h3>What if a spell misses?</h3><p>These are controlled replays: same items and conditions, but one ${E.encounter(s).name} spell is removed. Click to run one in the main timeline.</p><div class="evidence-trials">${missRows||'<p class="disc-caveat">Enable one of the displayed spells to see a missing-spell experiment.</p>'}</div>
+ <h3>How to interpret the choice</h3><p>${report.resultType==='alternative-saves'?'The alternate item survives <strong>this modeled burst</strong>. Compare its survival margin against the offensive estimate below; it is not automatically the best item against every enemy.':report.resultType==='alternative-loses'?'Your current item is the only one that survives this modeled burst. The alternative may offer other benefits, but this experiment does not establish them.':report.resultType==='neither-survives'?'The alternative does not make this configured burst survivable. More remaining HP or less overkill is not the same as staying alive.':'Both items survive these spell hits. The experiment cannot declare a universally better choice from survival alone.'}</p>
+ <h3>What do you give up?</h3><p class="disc-caveat">The next view tests individual outgoing Q / R hits; it does not add their damage to the autos sample.</p><div class="disc-stats"><div><small>ESTIMATED 4-SECOND AUTOS</small><strong>${signed(report.estimatedAutoDamageChange)} damage</strong></div><div><small>ITEM COST DIFFERENCE</small><strong>${signed(report.itemGoldDifference)} gold</strong></div></div>
+ <p class="disc-caveat">The auto estimate is potential damage regardless of whether you survive. Use the next experiment to check if a response is available after the selected burst. Champion abilities, attack resets and item proc chains are excluded; gold is context only.</p>
+
+ <div class="disc-buttons"><button class="button-primary" data-action="view-threat">Explore AP turning points →</button><button class="button-secondary" data-action="openBreakpoint">Explain MR breakpoint</button><button class="button-secondary" data-action="save">Save discovery</button></div>
+ <p class="disc-caveat">All statements describe only this focused ${E.player(s).name} vs ${E.encounter(s).name} scenario. This is not a ranked build, actual kill probability or guarantee of a real-match outcome.</p>`;
+ popup('What changed this fight?',body);
+}
+
+function viewReliability(){
+ const report=R.inspect(s);
+ if(!report.ready)return showModelCoverage();
+ const fmtHp=hp=>hp>0?'+'+fmt(hp)+' HP':hp===0?'0 HP':'−'+fmt(-hp)+' HP';
+ const cards=report.selected.map(row=>{
+  const isDecisive=row.preventsDeath;
+  const status=row.hasShield?(isDecisive?'Shield is decisive here':row.shieldHpBenefit>0?'Shield improves the result, but does not flip survival':'Shield makes no difference in this sequence'):'No conditional magic shield modeled for this item';
+  return `<div class="evidence-card"><div class="evidence-eyebrow">${row.side==='base'?'YOUR CURRENT ITEM':'THE ALTERNATIVE'} · ${safe(row.itemName)}</div><strong>${safe(status)}</strong><div class="disc-stats"><div><small>SHIELD PREPARED</small><strong class="${row.prepared.dead?'danger':'positive'}">${fmtHp(row.prepared.hp)}</strong><small>${row.prepared.dead?'Falls':'Survives'}</small></div><div><small>SHIELD UNAVAILABLE</small><strong class="${row.unavailable.dead?'danger':'positive'}">${fmtHp(row.unavailable.hp)}</strong><small>${row.unavailable.dead?'Falls':'Survives'}</small></div><div><small>NET SHIELD VALUE</small><strong>${signed(row.shieldHpBenefit)} HP</strong><small>${fmt(row.prepared.absorbed)} absorbed</small></div></div></div>`;
+ }).join('');
+ const controls=`<div class="disc-buttons"><button class="${report.shieldState==='prepared'?'button-primary':'button-secondary'}" data-action="reliability-apply" data-mode="prepared">Test shields ready</button><button class="${report.shieldState==='unavailable'?'button-primary':'button-secondary'}" data-action="reliability-apply" data-mode="unavailable">Test shields unavailable</button></div>`;
+ const physical=report.physicalRaw?`The timeline also includes your hypothetical ${fmt(report.physicalRaw)} raw physical follow-up, which neither magic-only shield absorbs.`:'No additional physical follow-up is selected.';
+ popup('Will that shield be ready?',`<p class="disc-lead">Conditional shields can decide an experiment. Here is the <strong>same fight</strong> with shields prepared versus unavailable, for both items.</p>${cards}<p class="disc-caveat">${safe(physical)}</p>${controls}<p class="disc-caveat">${safe(report.caveat)}</p><div class="disc-buttons"><button class="button-secondary" data-action="view-decision">← Back to item explanation</button></div>`,'Condition stress test · same fight · no cooldown timer modeled');
+}
+function viewTradeoffs(){
+ const report=T.inspect(s,tradeoffMargin);
+ if(!report.ready)return popup('Trade-off comparison pending',`<p class="disc-lead">${safe(report.reason)}</p><div class="disc-buttons"><button class="button-secondary" data-action="view-decision">Back to item explanation</button></div>`,'Only supported offensive models may be compared');
+ const options=[[0,'Just survive'],[100,'Keep 100 HP'],[300,'Keep 300 HP']].map(([n,label])=>`<button class="intent-tab ${report.margin===n?'active':''}" data-action="tradeoff-margin" data-margin="${n}" aria-pressed="${report.margin===n}">${label}</button>`).join('');
+ const numbers=row=>`<div class="tradeoff-metrics"><span><small>HP after burst</small><b class="${row.survives?'positive':'danger'}">${row.survives?'+'+fmt(row.remaining):'−'+fmt(-row.hp)}</b></span><span><small>4s autos*</small><b>${fmt(row.autoDamage)}</b></span><span><small>One auto*</small><b>${fmt(row.singleHit)}</b></span><span><small>Item price</small><b>${fmt(row.cost)} g</b></span></div>`;
+ const card=(row,roles,why)=>`<article class="tradeoff-choice"><div class="tradeoff-top"><div class="tradeoff-tags">${roles.map(role=>`<span>${safe(role)}</span>`).join('')}</div><strong>${safe(row.name)}</strong></div><p>${safe(why)}</p>${numbers(row)}<div class="tradeoff-foot"><span>Vs ${safe(report.baseline.name)}: ${signed(row.hpDifference)} HP · ${signed(row.autoDifference)} auto damage*</span><button data-action="tradeoff-test" data-item="${safe(row.id)}" aria-label="Test ${safe(row.name)} against your current item">${row.isTest?'Re-test item':'Test this item'} →</button></div></article>`;
+ const lead=report.eligibleCount?`${report.eligibleCount} of ${report.examinedCount} legal items ${report.margin===0?'survive this burst':`survive with at least ${fmt(report.margin)} HP`}. Different priorities may point to the same item.`:`None of these ${report.examinedCount} legal items meet the ${report.margin===0?'survival requirement':fmt(report.margin)+' HP safety margin'}. The closest options below are <strong>not</strong> recommendations to survive.`;
+ const choices=report.eligibleCount?report.picks.map(x=>card(x.row,x.roles,x.explanations.join(' '))).join(''):
+ report.nearest.map(row=>card(row,[row.survives?'Below requested margin':'Still falls'],row.survives?'This item survives, but does not meet the requested extra safety buffer.':'This item leaves the least modeled overkill, but does not save you.')).join('');
+ const body=`<p class="disc-lead">${lead}</p><p class="disc-caveat">Compare alternatives under the <strong>same</strong> ${safe(report.player)} vs ${safe(report.opponent)} experiment. These are individual item choices—not full inventories or live-game recommendations.</p>
+ <h3>How safe do you want to be?</h3><div class="intent-options tradeoff-margins" role="group" aria-label="Minimum remaining health">${options}</div>
+ <div class="tradeoff-summary"><span>YOUR CURRENT ITEM</span><strong>${safe(report.baseline.name)}</strong><small>${report.baseline.hp>0?'+'+fmt(report.baseline.hp)+' HP after burst':fmt(-report.baseline.hp)+' HP overkill'} · ${fmt(report.baseline.autoDamage)} in estimated 4s autos*</small></div>
+ <h3>${report.eligibleCount?'The strongest trade-offs':'Closest options, none meet your target'}</h3><div class="tradeoff-results">${choices}</div>
+ <p class="disc-caveat">*${safe(report.limitations)} The 4-second sample is continuous and excludes many champion and item mechanics; do not use its ranking as a full-combat damage recommendation. Item prices are shown only for context.</p>
+ <div class="disc-buttons"><button class="button-primary" data-action="view-decision">← Back to item explanation</button><button class="button-secondary" data-action="view-offense">Inspect individual abilities</button><button class="button-secondary" data-action="view-response">Can I respond after the burst?</button></div>`;
+ popup('Find your trade-off',body,'Focused 26.21 mechanics snapshot · no full-build or win prediction');
+}
+function viewOffense(){
+ if(!E.getSupport(s).ready)return showModelCoverage();
+ const report=O.compare(s);
+ if(!report.ready)return popup('Counterattack model pending',`<p class="disc-lead">${safe(report.reason)}</p><div class="disc-buttons"><button class="button-secondary" data-action="view-decision">Back to item explanation</button></div>`,'No invented outgoing champion ability damage');
+ const b=report.current,t=report.alternative,one=report.rows;
+ const status=report.rows.some(row=>Math.abs(row.change)>0.01)?'Different items change some of these individual hits.':'These items deal the same damage for the modeled individual hits.';
+ const controls=[100,50,25].map(pct=>`<button class="intent-tab ${b.enemyHpPct===pct?'active':''}" data-action="offense-health" data-pct="${pct}" aria-pressed="${b.enemyHpPct===pct}">${pct}% HP</button>`).join('');
+ const details=one.map(row=>{
+  const pieces=row.current.parts.map((piece,i)=>{
+   const other=row.alternative.parts.find(p=>p.label===piece.label);
+   return `<tr><td>${safe(piece.label)}</td><td>${fmt(piece.damage)}</td><td>${other?fmt(other.damage):'—'}</td></tr>`;
+  });
+  for(const piece of row.alternative.parts){if(!row.current.parts.some(x=>x.label===piece.label))pieces.push(`<tr><td>${safe(piece.label)}</td><td>—</td><td>${fmt(piece.damage)}</td></tr>`);}
+  return `<div class="evidence-card"><div class="evidence-eyebrow">${safe(row.label)}</div><div class="disc-stats"><div><small>${safe(b.item)}</small><strong>${fmt(row.current.total)}</strong></div><div><small>${safe(t.item)}</small><strong>${fmt(row.alternative.total)}</strong></div><div><small>ITEM SWITCH CHANGE</small><strong class="${row.change>=0?'positive':'danger'}">${signed(row.change)}</strong></div></div><div class="disc-table-wrap"><table class="disc-table"><thead><tr><th>Damage component</th><th>Current</th><th>Alternative</th></tr></thead><tbody>${pieces.join('')}</tbody></table></div><p class="disc-caveat">${safe(row.current.note)}</p></div>`;
+ }).join('');
+ const body=`<p class="disc-lead">${safe(status)} These are single-hit counterfactuals against ${safe(b.target.name)} at level ${b.target.level}—<strong>not</strong> a simulated winning combo.</p>
+ <div class="disc-stats"><div><small>TARGET ARMOR</small><strong>${fmt(b.target.armor)}</strong></div><div><small>TARGET MAGIC RESIST</small><strong>${fmt(b.target.mr)}</strong></div><div><small>TARGET MAX HP · BASE STATS</small><strong>${fmt(b.target.maxHp)}</strong></div></div>
+ ${s.player==='garen'?`<h3>How healthy is ${safe(b.target.name)} before Garen R?</h3><p>Only the isolated R estimate changes; enemy health does not affect the incoming survival timeline.</p><div class="intent-options" aria-label="Enemy pre-ultimate health">${controls}</div>`:''}
+ <h3>Your modeled individual attacks</h3>${details}
+ <p class="disc-caveat">${safe(b.rankAssumption)} ${safe(b.scope)} No enemy bonus health, item resists, shields, special passives, crits, attack resets, rune effects, knockups, or cast hit probabilities are included. We do not sum these attacks into a full combo.</p>
+ <div class="disc-buttons"><button class="button-primary" data-action="view-decision">← Back to why this item</button><button class="button-secondary" data-action="view-response">Survive, then respond →</button></div>`;
+ popup('What can I hit back with?',body,'Focused outgoing hits · patch 26.21 · not a full fight or kill estimate');
+}
+function viewResponse(){
+ const report=B.inspect(s,{seconds:responseSeconds,buffer:responseBuffer,mode:responseMode});
+ if(!report.ready)return popup('Response model pending',`<p class="disc-lead">${safe(report.reason)}</p><div class="disc-buttons"><button class="button-secondary" data-action="view-decision">← Back to explanation</button></div>`,'No invented champion attacks');
+ const modes=[['autos','Basic attacks'],['q','One Q'],['r','One R']].filter(([id])=>report.validModes.includes(id));
+ const selectedMode=report.options.mode;
+ const controls=modes.map(([id,name])=>`<button class="intent-tab ${selectedMode===id?'active':''}" data-action="response-mode" data-mode="${id}" aria-pressed="${selectedMode===id}">${name}</button>`).join('');
+ const timeControls=B.WINDOWS.map(n=>`<button class="intent-tab ${report.options.seconds===n?'active':''}" data-action="response-seconds" data-seconds="${n}" aria-pressed="${report.options.seconds===n}">${n} sec</button>`).join('');
+ const bufferControls=B.BUFFERS.map(n=>`<button class="intent-tab ${report.options.buffer===n?'active':''}" data-action="response-buffer" data-buffer="${n}" aria-pressed="${report.options.buffer===n}">${n?'Keep '+n+' HP':'Any HP above 0'}</button>`).join('');
+ const health=n=>n>0?'+'+fmt(n)+' HP':n<0?'−'+fmt(-n)+' HP':'0 HP';
+ const cards=report.variants.map((row,i)=>{
+  const which=i?'test':'base';
+  const good=row.meetsBuffer;
+  const explanation=!row.passesSurvival?'This build falls during the modeled opening; no follow-up is counted.':!good?'It survives, but is below your chosen safety buffer. The buffer is a planning filter, not a game restriction.':selectedMode==='autos'?`Estimated ${row.plannedHits} discrete basic attacks in ${report.options.seconds} seconds, assuming uninterrupted uptime.`:'One isolated modeled ability hit, with no cast timing or extra autos added.';
+  return `<article class="response-card ${good?'ready':'not-ready'}"><div class="response-card-title"><small>${i?'ALTERNATIVE':'CURRENT'} · ${safe(row.itemName)}</small><span class="${good?'positive':'danger'}">${safe(row.status)}</span></div><div class="response-card-stat"><strong>${good?'≈'+fmt(row.damage):'—'}</strong><span>${good?'modeled response damage':'no response counted'}</span></div><div class="response-meta"><span>After opening: <b class="${row.dead?'danger':'positive'}">${health(row.incomingHp)}</b></span><span>Scheduled hits: <b>${good?row.events.length:0}</b></span></div><p>${safe(explanation)}</p></article>`;
+ }).join('');
+ const side=responseSide==='base'?'current':'alternative';
+ let inspected=report[side];
+ if(!inspected.meetsBuffer){inspected=report.current.meetsBuffer?report.current:report.alternative;}
+ const any=inspected.meetsBuffer;
+ const displaySide=inspected===report.current?'base':'test';
+ const active=any?inspected.events[Math.min(responseHitIndex,inspected.events.length-1)]:null;
+ const sideSwitch=report.current.meetsBuffer&&report.alternative.meetsBuffer?`<div class="intent-options response-controls" role="group" aria-label="Inspect item reply"><button class="intent-tab ${displaySide==='base'?'active':''}" data-action="response-side" data-side="base" aria-pressed="${displaySide==='base'}">${safe(report.current.itemName)}</button><button class="intent-tab ${displaySide==='test'?'active':''}" data-action="response-side" data-side="test" aria-pressed="${displaySide==='test'}">${safe(report.alternative.itemName)}</button></div>`:'';
+ const tabs=any?inspected.events.map((event,i)=>`<button class="response-event ${active===event?'selected':''}" data-action="response-event" data-side="${displaySide}" data-index="${i}" aria-pressed="${active===event}">${report.options.mode==='autos'?'Hit '+(i+1):safe(event.id)}</button>`).join(''):'';
+ const parts=active?active.rawComponents.map(part=>`<tr><td>${safe(part.label)} <small>${safe(part.type)} damage</small></td><td>${fmt(part.damage)}</td></tr>`).join(''):'';
+ const inspection=any?`<h3>Inspect ${safe(inspected.itemName)}'s reply</h3><p class="disc-caveat">${selectedMode==='autos'?`Click a modeled attack event to inspect each damage component. Scheduled time starts after the incoming burst, not from the beginning of the fight.`:'This is one independent ability hit; it is not added to the basic-attack sample.'}</p>${sideSwitch}<div class="response-events" aria-label="Modeled reply events">${tabs}</div><div class="evidence-card"><div class="evidence-eyebrow">${safe(active.label)} ${active.seconds===null?'· timing excluded':'· about '+active.seconds.toFixed(2)+'s after the burst'}</div><div class="disc-table-wrap"><table class="disc-table"><thead><tr><th>Damage component</th><th>After resistance</th></tr></thead><tbody>${parts}</tbody></table></div></div>`:'<p class="disc-caveat">No build meets the chosen survival rule. Lower the HP buffer, reduce the threat, or try a different item to reveal a response sequence.</p>';
+ const modeNote=selectedMode==='autos'?'These are separate auto events based on estimated attack rate, not the previous continuous four-second damage approximation. The first attack is scheduled one estimated attack interval after the opening.':'Only the selected isolated ability hit is counted. No autos or other abilities are combined with it.';
+ const body=`<p class="disc-lead">${safe(report.interpretation)}</p><p class="disc-caveat">First survive ${safe(report.opponent)}'s selected opening. Then compare your <strong>opportunity</strong> to deal damage back. Surviving never guarantees you can actually act.</p>
+ <h3>What is your response?</h3><div class="intent-options response-controls" role="group" aria-label="Reply action">${controls}</div>
+ ${selectedMode==='autos'?`<h3>How long could you attack?</h3><div class="intent-options response-controls" role="group" aria-label="Uninterrupted attack window">${timeControls}</div>`:''}
+ <h3>Your safety preference</h3><div class="intent-options response-controls" role="group" aria-label="Minimum HP after opening">${bufferControls}</div>
+ <div class="response-card-grid">${cards}</div>
+ ${inspection}<p class="disc-caveat">${safe(modeNote)} ${safe(report.caveat)}</p>
+ <div class="disc-buttons"><button class="button-primary" data-action="view-decision">← Back to item explanation</button><button class="button-secondary" data-action="view-tradeoffs">Compare other items</button></div>`;
+ popup('Survive, then respond',body,'Focused patch 26.21 · conditional response, not a duel or kill prediction');
+}
+function viewThreat(){if(!E.getSupport(s).ready)return showModelCoverage();
+ const map=E.exploreThreatAP(s);const n={bothSurvive:'Both survive',onlyTest:'Only alternative survives',onlyBase:'Only current survives',bothFall:'Both fall'};
+ const bandText=map.bands.map(b=>`${fmt(b.from)}–${fmt(b.to)} AP: ${n[b.kind]}`).join(' · ');
+ const totalPoints=Math.floor(map.maxAP/map.step)+1;
+ const bars=map.bands.map(b=>{
+  const count=Math.round((b.to-b.from)/map.step)+1;
+  const mid=Math.round((b.from+b.to)/2);
+  const label=`${n[b.kind]} near ${fmt(b.from)} to ${fmt(b.to)} AP. Test ${fmt(mid)} AP.`;
+  return `<button type="button" class="disc-band zone-${b.kind}" style="width:${(count/totalPoints*100).toFixed(4)}%" data-action="ap-sample" data-ap="${mid}" title="${safe(label)}" aria-label="${safe(label)}"></button>`;
+ }).join('');
+ const flip=map.onlyTest.length?map.onlyTest:map.onlyBase;
+ const first=flip[0],flipLabel=map.onlyTest.length?'alternative':'current';
+ const intro=map.onlyTest.length?`There are AP ranges where <strong>${safe(E.ITEMS[s.test].name)}</strong> survives but ${safe(E.ITEMS[s.base].name)} falls.`:map.onlyBase.length?`There are AP ranges where <strong>${safe(E.ITEMS[s.base].name)}</strong> survives but ${safe(E.ITEMS[s.test].name)} falls.`:'No item-only survival flip was found in the sampled AP range.';
+ const legend=Object.keys(n).map(k=>`<span><i class="zone-${k}"></i>${n[k]}</span>`).join('');
+ const body=`<p class="disc-lead">${intro}</p><p class="disc-caveat">Same level, starting HP, selected spells and item mechanics. Only ${E.encounter(s).name}’s AP changes.</p>
+ <div class="disc-ruler"><span>0 AP</span><span>${fmt(map.maxAP)} AP</span></div>
+ <div class="disc-track" role="group" aria-label="Survival outcomes across ${E.encounter(s).name} AP">${bars}<div class="disc-pin" style="left:${(E.clamp(s.ap,0,map.maxAP)/map.maxAP*100).toFixed(2)}%" aria-hidden="true"></div></div>
+ <div class="disc-now">CURRENT: ${fmt(s.ap)} AP · ${n[map.now].toUpperCase()}</div>
+ <div class="disc-legend">${legend}</div>
+ <h3>Survival windows</h3><div class="disc-range-list">${map.bands.map(b=>`<button data-action="ap-sample" data-ap="${Math.round((b.from+b.to)/2)}"><i class="zone-${b.kind}"></i><span>${fmt(b.from)}–${fmt(b.to)} AP</span><strong>${n[b.kind]}</strong><em>Test →</em></button>`).join('')}</div>
+ <div class="disc-buttons">${first?`<button class="button-primary" data-action="ap-sample" data-ap="${Math.round((first.from+first.to)/2)}">Try a ${flipLabel}-only survival window →</button>`:''}<button class="button-secondary" data-action="view-decision">Why these items behave differently</button></div>
+ <p class="disc-caveat">Sampled every ${map.step} AP, so boundaries are approximate, not exact thresholds. A click chooses that range’s midpoint. Multiple separated bands may occur because Lifeline shielding is conditional. This is not a win probability.</p>`;
+ popup('The Threat Window',body,'Only the focused model is sampled · not a full matchup forecast');
+}
+
+function whyBreakpoint(){if(!E.getSupport(s).ready)return showModelCoverage();const a=result;const kind=a.bpKind||'mr',bp=a.bpView||a.bp,L=KIND_LABEL[kind];
+ const message=bp.needed===0?`This build already survives the configured sequence. No extra ${L} is required.`:(bp.needed===null||bp.reachable===false)?`Even large additional ${L} cannot make this starting HP survive the modeled sequence. Try a shield, health, or a missed ability.`:`I repeatedly simulate ${E.encounter(s).name}'s selected sequence with extra flat ${L}, keeping every shield, penetration and missing-health effect. The smallest whole number that leaves you above 0 HP is +${fmt(bp.needed)} ${L}. ${kind==='armor'?'This threat deals mostly physical damage, so armor is the stat that matters.':kind==='hp'?'Most of this damage is true damage, so only health (or shields) helps.':''} This is not an item recommendation by itself.`;
+ const power=adThreat()?'bonus AD':'AP';
+ $('modalRoot').hidden=false;$('modalRoot').innerHTML=`<div class="modal" role="dialog" aria-modal="true" aria-labelledby="bpTitle"><div class="modal-head"><h2 id="bpTitle">The breakpoint, explained</h2><button data-action="close-modal" aria-label="Close">✕</button></div><div style="padding:24px;color:#c5d0df;font-size:13px;line-height:1.8">${safe(message)}<br><br>All numbers update with your level, ${safe(E.encounter(s).name)}'s ${power}, items and penetration, starting HP, landed spells and your item choice. <strong>Only this exact scenario is modeled.</strong><div class="disc-buttons"><button class="button-primary" data-action="view-threat">Explore ${power} threat window →</button><button class="button-secondary" data-action="view-decision">Compare what changed</button></div></div><div class="modal-bottom">Open Method for the complete assumptions and source ledger.</div></div>`;}
+function handleAction(b){const action=b.dataset.action;
+ if(action==='nav')return navigate(b.dataset.view);
+ if(action==='role-quests'){viewRoleQuests();return}
+ if(action==='inventory'){viewInventory();return}
+ if(action==='focus'){document.body.classList.toggle('focus');$('focusBtn').innerHTML=document.body.classList.contains('focus')?'Expand view <span>↗</span>':'Focus view <span>↗</span>';return}
+ if(action==='tab'){s.tab=b.dataset.tab;return update()}
+ if(action==='spell'){const k=b.dataset.spell;if(!(E.encounter(s).slots||[]).includes(k))return;s[k]=!s[k];s.activeEvent=E.encounter(s).spellKeys[k];return update()}
+ if(action==='reset'){s={...E.DEFAULT,sharedItems:I.EMPTY(),enemyGear:[],modelOptions:{}};update();toast('Restored the original experiment.');return}
+ if(action==='event'){s.activeEvent=b.dataset.event;if(result)makeTimeline();return}
+ if(action==='choose'){showModal(b.dataset.target);return}
+ if(action==='test-item'){s.test=b.dataset.item;update();return}
+ if(action==='pick-item'){const why=itemProblem(b.dataset.item);if(why){toast(why+'.');return}s[modalTarget]=b.dataset.item;closeModal();update();return}
+ if(action==='close-modal'){closeModal();return}
+ if(action==='save'){saveExperiment();return}
+ if(action==='copy-code'||action==='copy-link'){const v=$(action==='copy-code'?'shareCode':'shareLink').textContent;copyText(v,action==='copy-code'?'Experiment code copied.':'Experiment link copied.');return}
+ if(action==='import-note'){importExperiment();return}
+ if(action==='import-submit'){const code=$('importInput').value.trim();const data=decodeState(code.startsWith('LBL:')?code.slice(4):code);if(!data||typeof data!=='object'){toast('That code could not be read.');return;}adopt(data);closeModal();update();navigate('lab');toast('Shared experiment loaded.');return}
+ if(action==='openBreakpoint'){whyBreakpoint();return}
+ if(action==='view-threat'){viewThreat();return}
+ if(action==='view-decision'){viewDecision();return}
+ if(action==='view-offense'){viewOffense();return}
+ if(action==='view-tradeoffs'){viewTradeoffs();return}
+ if(action==='view-reliability'){viewReliability();return}
+ if(action==='view-response'){viewResponse();return}
+ if(action==='response-mode'){responseMode=B.modeValue(b.dataset.mode);responseHitIndex=0;viewResponse();return}
+ if(action==='response-seconds'){responseSeconds=B.windowValue(b.dataset.seconds);responseHitIndex=0;viewResponse();return}
+ if(action==='response-buffer'){responseBuffer=B.bufferValue(b.dataset.buffer);responseHitIndex=0;viewResponse();return}
+ if(action==='response-side'){responseSide=b.dataset.side==='base'?'base':'test';responseHitIndex=0;viewResponse();return}
+ if(action==='response-event'){responseSide=b.dataset.side==='base'?'base':'test';responseHitIndex=Math.max(0,Math.min(39,Number(b.dataset.index)||0));viewResponse();return}
+ if(action==='reliability-apply'){s.shieldState=S.shieldState(b.dataset.mode);closeModal();update();toast('Conditional shields now '+(s.shieldState==='prepared'?'prepared':'unavailable')+' in the experiment.');return}
+ if(action==='tradeoff-margin'){tradeoffMargin=T.marginValue(b.dataset.margin);viewTradeoffs();return}
+ if(action==='tradeoff-test'){if(!T.inspect(s,tradeoffMargin).rows.some(x=>x.id===b.dataset.item))return;s.test=b.dataset.item;closeModal();update();toast('Comparing '+E.ITEMS[s.test].name+' under the same fight conditions.');return}
+ if(action==='offense-health'){s.enemyHpPct=E.clamp(Number(b.dataset.pct),1,100);persist();viewOffense();return}
+ if(action==='try-miss-spell'){const key=String(b.dataset.spell||'');const enemy=E.encounter(s);const slot=(enemy.slots||[]).find(x=>x===key||x===key.toLowerCase()||enemy.spellKeys[x]===key.toUpperCase());if(slot){s[slot]=false;s.activeEvent=enemy.spellKeys[slot];closeModal();update();toast('Testing the same fight with '+enemy.name+' '+enemy.spellKeys[slot]+' missing.');}return}
+ if(action==='ap-sample'){s[powerKey()]=E.apValue(b.dataset.ap,s[powerKey()]);closeModal();update();return}
+ if(action==='pick-opponent'){
+  if(!E.ROSTER[b.dataset.opponent])return;
+  s.opponent=b.dataset.opponent;
+  const nm=A.get(s.opponent);
+  if(nm){Object.assign(s,autoRanks());for(const sl of nm.slots)s[sl]=sl!=='pSpell'||!!nm.pDefault;s.modelOptions={};s.enemyGear=[];s.zhonyaAt='none';s.locketAt='none';s.garenW='none';s.defUse={};if(s.runes){s.runes={...s.runes,aftershockAt:'none',stopwatchAt:'none'};}
+   if(nm.scales[0]==='bonusAd'&&!s.enemyBonusAd)s.enemyBonusAd=nm.defaultBonusAd||100;if(nm.scales[0]==='ap'&&s.ap===E.DEFAULT.ap&&nm.defaultAp)s.ap=nm.defaultAp;
+   if(!(nm.slots||[]).some(sl=>s.meditate===nm.spellKeys[sl]))s.meditate='none';}
+  s.activeEvent='R';closeModal();update();toast('Now testing '+E.player(s).name+' vs '+E.encounter(s).name+'.');return;
+ }
+ if(action==='pick-player'){
+  if(!E.ROSTER[b.dataset.player])return;
+  s.player=b.dataset.player;s.meditate='none';s.defUse={};
+  closeModal();update();toast('Now playing '+E.player(s).name+'.');return;
+ }
+ if(action==='share'){shareExperiment();return}
+ if(action==='load-note'){let n=getNotes().find(x=>x.id===b.dataset.id);if(n){adopt(n.state||{});update();navigate('lab');toast('Loaded saved experiment.')}return}
+ if(action==='delete-note'){const notes=getNotes().filter(x=>x.id!==b.dataset.id);localStorage.setItem('lbl:notes',JSON.stringify(notes));noteView();toast('Removed from notebook.');return}
+}
+function copyText(v,success){if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(v).then(()=>toast(success)).catch(()=>fallbackCopy(v));}else fallbackCopy(v)}
+function importExperiment(){$('modalRoot').hidden=false;$('modalRoot').innerHTML=`<div class="modal" role="dialog" aria-modal="true"><div class="modal-head"><h2>Import a shared experiment</h2><button data-action="close-modal">✕</button></div><div style="padding:22px 24px"><p style="color:#aebccb;font-size:12px">Paste the code someone shared with you.</p><textarea id="importInput" style="width:100%;min-height:130px;resize:vertical;background:#202a3a;color:#eee;border:1px solid #536078;border-radius:9px;padding:12px" placeholder="LBL:..."></textarea><button data-action="import-submit" class="button-primary" style="margin-top:14px">Load experiment →</button></div></div>`;}
+function shareExperiment(){
+ const code='LBL:'+encodeState(modelState());let framed=false;try{framed=window.top!==window.self}catch{framed=true}const hosted=!framed&&(location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1');
+ const link=location.href.split('#')[0]+'#experiment='+encodeState(modelState());
+ $('modalRoot').hidden=false;
+ $('modalRoot').innerHTML=`<div class="modal" role="dialog" aria-modal="true" aria-labelledby="shareTitle"><div class="modal-head"><div><div class="section-label">TAKE THE EXPERIMENT WITH YOU</div><h2 id="shareTitle">Share this discovery</h2></div><button data-action="close-modal" aria-label="Close">✕</button></div><div style="padding:22px 24px;color:#afbdcf;font-size:12px;line-height:1.8"><p style="margin-top:0">Your scenario, selected abilities, levels, AP, health and both item choices are encoded. Your friend can paste the code into their copy of Build Lab.</p><button class="button-primary" data-action="copy-code" style="width:100%;margin:7px 0 14px">✧ Copy experiment code</button>${hosted?'<button class="button-secondary" data-action="copy-link" style="width:100%">↗ Copy website link</button>':(framed?'<div class="small-note">To share: copy the code, send it with the Build Lab link, and your friend pastes it under Notebook → Import experiment.</div>':'<div class="small-note">You opened a local file, so a file URL will not work on another PC. Use the share code instead.</div>')}<textarea id="shareCodeBox" readonly aria-label="Experiment code" onclick="this.select()" style="width:100%;min-height:74px;resize:vertical;background:#202a3a;color:#e9e4da;border:1px solid #536078;border-radius:9px;padding:10px;font-size:11px;margin-top:4px">${code}</textarea><div style="display:none" id="shareCode">${code}</div><div style="display:none" id="shareLink">${link}</div></div><div class="modal-bottom">Open Notebook → Import experiment to load a shared code.</div></div>`;
+}
+function fallbackCopy(text){let t=document.createElement('textarea');t.value=text;t.style.position='fixed';t.style.top='-10000px';document.body.append(t);t.select();let ok=false;try{ok=document.execCommand('copy')}catch{}t.remove();toast(ok?'Copied.':'Copy is blocked here: select the code in the box and copy it yourself.');}
+function wire(){
+ document.addEventListener('change',e=>{
+  const el=e.target;
+  if(el?.hasAttribute?.('data-inventory-slot')){
+   const slot=Number(el.dataset.inventorySlot),id=el.value;
+   if(!I.validateSelection(s,slot,id,E.ITEMS)){toast('That item is already equipped, or the slot is reserved for boots.');viewInventory();return;}
+   s.sharedItems=[...I.normalized(s,E.ITEMS).shared];s.sharedItems[slot]=id;
+   update();viewInventory();return;
+  }
+  if(el?.hasAttribute?.('data-inventory-boot')){
+   if(!I.canBotSlot(s))return;
+   s.botBoot=Q.normalizeBoot(el.value);update();viewInventory();return;
+  }
+ });
+ document.addEventListener('change',e=>{
+  const el=e.target;
+  if(el?.dataset?.rank){const key=el.dataset.rank+'Rank',prev=s[key];s[key]=E.clamp(el.value,0,5);if(!validRanks(s)){s[key]=prev;el.value=prev;toast('That spell rank is not possible at this level.');return;}update();return;}
+  const adv=el?.dataset?.adv;if(!adv)return;
+  if(adv==='enemyLevel'){if(el.value==='linked'){s.enemyLevelLinked=true;s.veigarLevel=s.level;}else{s.enemyLevelLinked=false;s.veigarLevel=E.clamp(el.value,1,20);}Object.assign(s,autoRanks());}
+  else if(adv==='gear'){const set=new Set(E.gearList(s));if(el.checked)set.add(el.value);else set.delete(el.value);s.enemyGear=[...set];const fixed=E.gearList(s);if(fixed.length<s.enemyGear.length)toast('Those two items share a unique passive; only one counts.');s.enemyGear=fixed;}
+  else if(adv==='option'){const o=modelOptions().find(x=>x.key===el.dataset.key);if(o){const v=o.values.find(x=>String(x)===el.value);s.modelOptions={...s.modelOptions,[o.key]:v===undefined?o.default:v};}}
+  else if(adv==='optnum'){const o=modelOptions().find(x=>x.key===el.dataset.key);if(o){const n=Math.max(0,Math.min(Number(o.max)||50000,Math.round(Number(el.value)||0)));s.modelOptions={...s.modelOptions,[o.key]:n};}}
+  else if(adv==='zhonyaAt'||adv==='locketAt'||adv==='garenW')s[adv]=el.value;
+  else if(adv==='runes'){s.runes={...(s.runes||{}),[el.dataset.key]:el.value};}
+  else if(adv==='defUse'){s.defUse={...(s.defUse||{}),[el.dataset.key]:el.value};}
+  else if(adv==='forceStacks')s.forceStacks=E.clamp(el.value,0,8);
+  else if(adv==='inCombat')s.inCombat=!!el.checked;
+  update();
+ });
+ document.addEventListener('change',e=>{
+  const el=e.target;if(!el?.dataset?.questField)return;
+  const side=el.dataset.questSide,field=el.dataset.questField;
+  const prefix=side==='player'?'player':'enemy';
+  if(field==='role'){
+   const nextRole=Q.normalizeRole(el.value);
+   if(nextRole!==s[prefix+'Role']){
+    s[prefix+'Role']=nextRole;s[prefix+'Quest']=false;s[prefix+'Boot']='none';
+    if(side==='player')s.playerTeleportShield=false;
+   }
+  }
+  else if(field==='quest'){
+   s[prefix+'Quest']=s[prefix+'Role']!=='none'&&!!el.checked;
+   if(side==='player'&&!s.playerQuest)s.playerTeleportShield=false;
+  }
+  else if(field==='boot'&&s[prefix+'Role']==='mid')s[prefix+'Boot']=Q.normalizeBoot(el.value);
+  else if(field==='tp')s.playerTeleportShield=!!el.checked;
+  const scroll=$('modalRoot').querySelector('.discovery-scroll');
+  const scrollTop=scroll?scroll.scrollTop:0,activeId=el.id;
+  update();viewRoleQuests();
+  const newScroll=$('modalRoot').querySelector('.discovery-scroll');
+  if(newScroll)newScroll.scrollTop=scrollTop;
+  if($(activeId))$(activeId).focus({preventScroll:true});
+ });
+ const playerButton=document.querySelector('.person:not(.opponent)');
+ playerButton.setAttribute('role','button');playerButton.setAttribute('tabindex','0');
+ playerButton.setAttribute('aria-label','Change your champion');
+ playerButton.title='Click to change your champion';playerButton.style.cursor='pointer';
+ playerButton.addEventListener('click',choosePlayer);
+ playerButton.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();choosePlayer()}});
+ const opponentButton=document.querySelector('.person.opponent');
+ opponentButton.setAttribute('role','button');opponentButton.setAttribute('tabindex','0');
+ opponentButton.setAttribute('aria-label','Change opponent champion');
+ opponentButton.title='Click to change the enemy champion';
+ opponentButton.style.cursor='pointer';
+ opponentButton.addEventListener('click',chooseOpponent);
+ opponentButton.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();chooseOpponent()}});
+ const insightBanner=document.querySelector('.insight-line');
+ if(insightBanner){
+  insightBanner.setAttribute('role','button');insightBanner.setAttribute('tabindex','0');
+  insightBanner.setAttribute('aria-label','Inspect why this item changes the selected fight');
+  insightBanner.title='Click to see why the items behave differently';
+  insightBanner.addEventListener('click',()=>viewDecision());
+  insightBanner.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();viewDecision();}});
+ }
+document.addEventListener('click',e=>{const b=e.target.closest('[data-action]');if(b)handleAction(b);if(e.target===$('modalRoot'))closeModal()});
+ [['yiLevel','level',1,20],['apRange','ap',0,null],['apInput','ap',0,null],['hpRange','hpPct',5,100],['meditate','meditate'],['shieldReady','shieldState'],['physicalFollowUp','physicalFollowUp']].forEach(([id,key,min,max])=>{$(id).addEventListener(id==='meditate'||id==='shieldReady'||id==='physicalFollowUp'||id.endsWith('Rank')?'change':'input',e=>{const previous=s[key];if(key==='meditate'&&E.player(s).id!=='yi')return;if(key==='ap'){const entered=Number(e.target.value);if(!e.target.value.trim()||!Number.isFinite(entered)||entered<0){return;}s[powerKey()]=E.apValue(entered,s[powerKey()]);}else s[key]=min!==undefined?E.clamp(e.target.value,min,max):e.target.value;if(key==='shieldState')s.shieldState=S.shieldState(s.shieldState);if(key==='physicalFollowUp')s.physicalFollowUp=S.followUpValue(s.physicalFollowUp);if(key==='level'){if(s.enemyLevelLinked!==false)s.veigarLevel=s.level;Object.assign(s,autoRanks());}update();});});
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('modalRoot').hidden)closeModal();if(e.key==='/'&&!e.ctrlKey&&document.activeElement?.tagName!=='INPUT'&&!modalTarget){e.preventDefault();showModal('test');}});
+ window.addEventListener('hashchange',()=>{if(location.hash.startsWith('#experiment=')){const data=decodeState(location.hash.slice(12));if(data){adopt(data);update();navigate('lab');toast('Opened shared experiment.')}}});
+}
+// Embedded (the hosted artifact page) has no sw.js beside it and blocks outside requests; the weekly update job keeps that copy current.
+const LAB_FRAMED=(()=>{try{return window.top!==window.self}catch{return true}})();
+if('serviceWorker' in navigator && location.protocol!=='file:' && !LAB_FRAMED)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+restoreState();wire();update();navigate('lab');
+// Data Dragon: the bundled patch is the verified model. Online, check whether Riot shipped a newer
+// patch; if so, say so plainly (the model is never silently re-labelled or mixed with new numbers).
+async function checkLivePatch(){
+ if(LAB_FRAMED)return;
+ try{
+  const resp=await fetch('https://ddragon.leagueoflegends.com/api/versions.json',{cache:'no-cache'});
+  if(!resp.ok)return;const versions=await resp.json();const live=Array.isArray(versions)?versions[0]:null;if(!live)return;
+  const pill=$('patchPill'),text=$('patchText');
+  if(E.versionNumber(live)>E.versionNumber(E.DD_PATCH)){
+   const label=(()=>{const [a,b]=String(live).split('.');return (Number(a)+10)+'.'+b;})();
+   pill.classList.add('stale');text.textContent=`MODEL ${E.PATCH} · LIVE ${label} NOT YET VERIFIED`;
+   pill.title=`Riot has published patch ${label} (${live}). This model is verified for ${E.PATCH}; numbers that changed in ${label} are not reflected until the data files are updated.`;
+  }else{pill.title=`Verified for the current live patch ${E.PATCH} (${live}).`;}
+ }catch(err){ /* Offline: the bundled, versioned model is used. */ }
+}
+if(location.protocol!=='file:'||navigator.onLine)checkLivePatch();
+window.__LAB_TEST__={getState:()=>({...s,sharedItems:[...(s.sharedItems||[]) ]}),getResult:()=>result?E.evaluate(s):null,setState:p=>{s={...s,...p};update()},getNotes,getSupport:()=>E.getSupport(s),getRoster:()=>E.ROSTER_LIST};
+})();
