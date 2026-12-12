@@ -27,7 +27,7 @@ Python is only needed for the local server. There's no build step and no depende
 
 ## Patch updates
 
-On GitHub Pages, `.github/workflows/pages.yml` runs every Thursday at 09:33 Istanbul time (06:33 UTC). It runs `tools/update_patch.sh`, which refreshes champion stats, the roster (new champions appear automatically), the item catalog and the images when Riot has a new patch, then runs every test and republishes only if they pass. Ability formulas and hand-modeled items still need a person to read the patch notes. To build a hostable folder by hand: `tools/build_public.sh` makes `public/`. See `HOSTING.md` and `docs/UPDATING_A_PATCH.md`.
+On GitHub Pages, `.github/workflows/pages.yml` runs every day at 09:33 Istanbul time (06:33 UTC). It runs `tools/update_patch.sh` and `tools/check_drift.sh` (which flags champions whose ability numbers changed on the League Wiki with an on-screen warning), which refreshes champion stats, the roster (new champions appear automatically), the item catalog and the images when Riot has a new patch, then runs every test and republishes only if they pass. Ability formulas and hand-modeled items still need a person to read the patch notes. To build a hostable folder by hand: `tools/build_public.sh` makes `public/`. See `HOSTING.md` and `docs/UPDATING_A_PATCH.md`.
 
 ## Run the tests
 

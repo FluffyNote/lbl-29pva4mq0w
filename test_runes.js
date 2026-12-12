@@ -36,3 +36,13 @@ for(const ru of [{bonePlating:'yes'},{nullifyingOrb:'yes'},{keystone:'guardian'}
 // Perfect Timing stopwatch: stasis holds the hit.
 {const r=sim({stopwatchAt:'R'});assert(r.events.some(e=>e.negated==='stasis'),'Stopwatch stasis');}
 console.log('test_runes: ok');
+// Summoner spells: Barrier 100-460, Heal 80-318 by level, Exhaust -35% for 3 s.
+{const st={...E.DEFAULT,player:'ahri',opponent:'zed',level:11,veigarLevel:11};Object.assign(st,E.ABILITIES.autoRanks('zed',11));
+ const h=x=>x.dead?-x.overkill:x.remaining;const none=h(E.simulate(st,'none'));
+ const heal=E.simulate({...st,summoners:{healAt:'R'}},'none');near(heal.summonerHealed,80+238*10/17,'Heal at 11',1e-6);
+ for(const k of ['barrierAt','exhaustAt'])assert(h(E.simulate({...st,summoners:{[k]:'start'}},'none'))>none,k+' helps');
+ near(h(E.simulate({...st,summoners:{barrierAt:'bogus'}},'none')),none,'unknown timing does nothing');}
+// The catalog now has epic components and lane/support starters, all with pictures.
+{const fs=require('fs');const items=Object.values(E.ITEMS).filter(i=>i.id!=='none');assert(items.some(i=>i.name==='Kindlegem')&&items.some(i=>i.name==="Doran's Bow"),'components and starters');
+ assert.deepEqual(items.filter(i=>!fs.existsSync(__dirname+'/assets/item/'+i.dd+'.webp')).map(i=>i.name),[],'every item has a picture');}
+console.log('test_runes: summoners and catalog ok');

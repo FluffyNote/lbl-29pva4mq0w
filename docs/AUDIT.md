@@ -2,7 +2,9 @@
 
 ## Test results
 
-All **45 of 45** suites pass (30 Node, 15 browser Playwright suites in Chromium). The full run passed on Dec 12, 2026, after all 173 enemies were modeled. `test_all_threats.js` runs every enemy model at every option value and level 1–18 (6,088 scenarios, all finite and non-negative), the `test_v21_batch*.js` suites hand-check formulas for each batch against the wiki's 26.24 ability data, and `test_all_threats_ui.py` picks every one of the 173 enemies in the browser.
+All **46 of 46** suites pass (31 Node, 15 browser Playwright suites in Chromium).
+
+**Full bug hunt (Dec 12, 2026):** every one of the 173 champions as you against every one of the 173 as the enemy, at levels 3, 11 and 18 (89,787 fights); every item in five matchups; every analysis panel for every enemy; every champion with all its defenses and all survival runes on. No crash, no NaN or infinite number, no negative damage. In the browser, every button and popup on desktop and phone: no page errors, no broken pictures, no sideways scrolling, no "undefined" or "NaN" text. The one finding that looks odd but is correct: with Guardian Angel, dying and reviving can end with more health than barely surviving. The full run passed on Dec 12, 2026, after all 173 enemies were modeled. `test_all_threats.js` runs every enemy model at every option value and level 1–18 (6,088 scenarios, all finite and non-negative), the `test_v21_batch*.js` suites hand-check formulas for each batch against the wiki's 26.24 ability data, and `test_all_threats_ui.py` picks every one of the 173 enemies in the browser.
 
 | Suite | Covers |
 |---|---|
@@ -67,7 +69,9 @@ These are documented in the app's Method page too.
 - **Your champion's own defenses:** all 173 champions were checked; 116 have tools you can switch on (shields, damage reduction, resists, heals, untargetable windows, spell shields, health floors, revives). The other 57 have nothing in their kit that reduces damage in a short fight, so their list is empty on purpose. Each tool's note gives its numbers. Approximate ones say so: Zac's revive ignores enemies killing his blobs, Mordekaiser's shield counts only damage he takes, Trundle's steal uses the enemy's level stats, Kled's Skaarl uses the wiki's combined health.
 - **Pets and damage over time** now counted for the seconds or counts you choose (each is an option on screen): Heimerdinger turrets, Yorick's Mist Walkers and Maiden, Zyra's plants, Annie's Tibbers, Ivern's Daisy, Bard's meeps, Naafiri's Packmates (the wiki marks their damage formula as a placeholder, so it is an estimate), Urgot's Echoing Flames, Brand's Ablaze burn, Lillia's Dream Dust, Darius' Hemorrhage, Twitch's Deadly Venom, Amumu's Cursed Touch and Lulu's Pix AP ratio. Healing that only happens after the last enemy hit is not added to your final health.
 - **New item effects:** Protoplasm Harness Lifeline (bonus health as a 5-second shield plus the heal over 5 s), Locket of the Iron Solari's Devotion shield (pick when you press it), Winter's Approach Awe health. Rod of Ages counts its purchase stats only (Timeless stacks are not assumed).
-- **Catalog items (70) are "stats only"**, as are these hand-listed ones: Doran's items, Dark Seal, Abyssal Mask, Mercurial Scimitar, Hollow Radiance, Thornmail, Randuin's, Frozen Heart, Dead Man's, Sunfire, Unending Despair, Iceborn, Heartsteel, Seraph's. Their passives are not counted.
+- **Summoner spells:** Barrier, Heal and Exhaust (on the enemy) can be timed in Advanced assumptions. Flash and Ghost help you dodge, which a damage test cannot model.
+- **Item catalog** now also has epic components (Kindlegem, Phage, Seeker's Armguard...) and lane/support starters (Doran's Bow, Cull, the support item line), all with pictures.
+- **Catalog items (115) are "stats only"**, as are these hand-listed ones: Doran's items, Dark Seal, Abyssal Mask, Mercurial Scimitar, Hollow Radiance, Thornmail, Randuin's, Frozen Heart, Dead Man's, Sunfire, Unending Despair, Iceborn, Heartsteel, Seraph's. Their passives are not counted.
 - **Partly modeled items:**
   - Death's Dance: the delay is modeled; the cleanse on takedown is not.
   - Cryptbloom and Shadowflame: penetration only.

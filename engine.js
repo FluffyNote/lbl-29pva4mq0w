@@ -144,7 +144,7 @@ function getSupport(s){
 /* ---------------- State ---------------- */
 function apValue(v,fallback=0){const n=Number(v);return Number.isFinite(n)&&n>=0?Math.floor(n):fallback;}
 const DEFAULT={player:'yi',opponent:'veigar',level:11,veigarLevel:11,ap:610,hpPct:82,q:true,w:true,r:true,eSpell:true,pSpell:false,meditate:'none',base:'wits',test:'maw',qRank:5,wRank:3,rRank:2,eSpellRank:1,gold:3200,window:4,ult:true,e:true,enemyHpPct:100,activeEvent:'R',tab:'survive',shieldState:'prepared',physicalFollowUp:0,playerRole:'none',enemyRole:'none',playerQuest:false,enemyQuest:false,playerBoot:'none',enemyBoot:'none',playerTeleportShield:false,sharedItems:INVENTORY.EMPTY(),botBoot:'none',
- enemyBonusAd:0,enemyGear:[],modelOptions:{},garenW:'none',defUse:{},zhonyaAt:'none',locketAt:'none',runes:{},inCombat:false,forceStacks:0};
+ enemyBonusAd:0,enemyGear:[],modelOptions:{},garenW:'none',defUse:{},zhonyaAt:'none',locketAt:'none',runes:{},summoners:{},inCombat:false,forceStacks:0};
 function clamp(v,lo,hi){return Math.max(lo,Math.min(hi,Number(v)||0))}
 function lv(base,growth,level){const n=clamp(level,1,20)-1;return base+growth*n*(0.7025+0.0175*n)}
 function magic(raw,mr){return raw*(mr>=0?100/(100+mr):2-100/(100-mr))}
@@ -287,9 +287,14 @@ function simulate(s,itemId,options={}){
  const defActs=[];
  for(const tool of defTools){const use=Object.hasOwn(defUse,tool.key)?defUse[tool.key]:(tool.passive?'start':'none');if(!use||use==='none')continue;
   const at=use==='start'?(tool.firstHit&&allEvents.length?Math.max(0,allEvents[0].time-.01):0):firstTime(use);if(at===null)continue;defActs.push({tool,at,done:false});}
- const drWins=[],resWins=[],untWins=[],floorWins=[],hots=[],flats=[];let defSpell=null,defRevive=null,defReviveUsed=false,defHealed=0,itemHealed=0,defBlocked=0,lastHealT=0;const defLog=[],dmgLog=[];
+ const drWins=[],resWins=[],untWins=[],floorWins=[],hots=[],flats=[];let defSpell=null,defRevive=null,defReviveUsed=false,defHealed=0,itemHealed=0,summonerHealed=0,defBlocked=0,lastHealT=0;const defLog=[],dmgLog=[];
  const dval=(f,c)=>ABILITIES.defenseValue(f,c);
  if(RU.keystone==='aftershock'&&RU.aftershockAt!=='none'){const t0=RU.aftershockAt==='start'?0:firstTime(RU.aftershockAt);if(t0!==null){const cap=byLevel(80,150,stats.level);resWins.push({start:t0,end:t0+2.5,armor:Math.min(cap,45+.75*stats.bonusArmor),mr:Math.min(cap,45+.75*stats.bonusMr),label:'Aftershock'});defLog.push({time:t0,label:'Aftershock'});}}
+ // Summoner spells (League Wiki spell data, patch 26.24): Barrier, Heal, Exhaust on the enemy.
+ const SU=s.summoners&&typeof s.summoners==='object'?s.summoners:{};const sumAt=k=>typeof SU[k]==='string'&&SU[k]!=='none'?(SU[k]==='start'?0:firstTime(SU[k])):null;const sLv=clamp(stats.level||s.level,1,18);
+ {const b=sumAt('barrierAt');if(b!==null)addShield('barrier','Barrier',100+360*(sLv-1)/17,'all',b,2.5);
+  const h=sumAt('healAt');if(h!==null)hots.push({start:h,end:h+.01,rate:(80+238*(sLv-1)/17)/.01,summ:true});
+  const x=sumAt('exhaustAt');if(x!==null)drWins.push({start:x,end:x+3,pct:.35,types:'all',label:'Exhaust'});}
  let bone=RU.bonePlating?{state:'ready',until:0,left:0}:null,orbUsed=false,guardUsed=false,windUsed=false,runeHealed=0;const guardLog=[];
  const foe=(()=>{try{const st=threatStats(encounter(s).id),L=enemyLevel(s);if(!st||!Number.isFinite(st.hp))return null;return {maxHp:lv(st.hp,st.hpGrowth||0,L),armor:lv(st.armor,st.armorGrowth||0,L)+(Number(s.enemyBonusArmor)||0),mr:lv(st.mr,st.mrGrowth||0,L)+(Number(s.enemyBonusMr)||0),bonusHp:Number(s.enemyBonusHp)||0};}catch(e){return null;}})();
  const activate=(act,time)=>{act.done=true;const tool=act.tool,c=ABILITIES.defenseContext(tool,stats,Math.max(0,hp),foe),lbl=tool.name+' ('+tool.key+')';
@@ -308,7 +313,7 @@ function simulate(s,itemId,options={}){
    else if(fx.t==='flat')flats.push({amount:dval(fx.amount,c),types:fx.types,cap:fx.cap,label:lbl});
   }
   defLog.push(`${lbl} used at ${time.toFixed(2)} s`);};
- const healOverTime=time=>{for(const h of hots){const a=Math.max(h.start,lastHealT),b=Math.min(h.end,time);if(b>a){const amt=Math.min(maxHp-hp,h.rate*(b-a));if(amt>0){hp+=amt;if(h.rune)runeHealed+=amt;else if(h.item)itemHealed+=amt;else defHealed+=amt;}}}lastHealT=Math.max(lastHealT,time);};
+ const healOverTime=time=>{for(const h of hots){const a=Math.max(h.start,lastHealT),b=Math.min(h.end,time);if(b>a){const amt=Math.min(maxHp-hp,h.rate*(b-a));if(amt>0){hp+=amt;if(h.summ)summonerHealed+=amt;else if(h.rune)runeHealed+=amt;else if(h.item)itemHealed+=amt;else defHealed+=amt;}}}lastHealT=Math.max(lastHealT,time);};
  for(const act of defActs)if(act.at<=0)activate(act,0);
  let reviveAt=null,revived=false;
  const guardian=has('guardian')&&itemShieldsEnabled;
@@ -440,7 +445,7 @@ function simulate(s,itemId,options={}){
  const hits=events.length-1;
  const dead=hp<=0;
  return {stats,item,hp,maxHp,startHp,remaining:Math.max(0,hp),dead,overkill:Math.max(0,-hp),events,total,absorbed:shieldAbsorbed,magicAbsorbed,mitigated:reduceAmount,hits,
-  delayed:delayedTotal,spellShieldBlocked:blockedBySpellShield,revived,offense:off,kitHealed:defHealed,itemHealed,runeHealed,runes:RU,kitLog:defLog,kitTools:defTools.map(t=>t.key),
+  delayed:delayedTotal,spellShieldBlocked:blockedBySpellShield,revived,offense:off,kitHealed:defHealed,itemHealed,runeHealed,summonerHealed,runes:RU,kitLog:defLog,kitTools:defTools.map(t=>t.key),
   endTime:events.length?events[events.length-1].time:0};
 }
 /* ---------------- Outgoing estimate ---------------- */

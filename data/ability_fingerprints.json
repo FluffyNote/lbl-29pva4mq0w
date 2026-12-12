@@ -1,0 +1,1421 @@
+{
+"aatrox": {
+"E:Umbral Dash": "0ad9cc92d12d5a75",
+"P:Deathbringer Stance": "95f98fb53e8dba2c",
+"Q:The Darkin Blade": "28c187385bff3563",
+"Q:The Darkin Blade 2": "28c187385bff3563",
+"Q:The Darkin Blade 3": "28c187385bff3563",
+"R:World Ender": "920f95ad10dc1bb9",
+"W:Infernal Chains": "580bb6af04336f19"
+},
+"ahri": {
+"E:Charm": "ed0e4b40fd74aa5c",
+"P:Essence Theft": "03c8c1812778f0b5",
+"Q:Orb of Deception": "8b7b5206f5119984",
+"R:Spirit Rush": "3fedabe609c4e129",
+"W:Fox-Fire": "c24ed9649a3fd5d0"
+},
+"akali": {
+"E:Shuriken Flip": "52e039c827c6148a",
+"E:Shuriken Flip 2": "52e039c827c6148a",
+"P:Assassin's Mark": "9564dd7cfd57b67b",
+"Q:Five Point Strike": "3a95cc668a0ee4ba",
+"Q:Five Point Strike 2": "3a95cc668a0ee4ba",
+"R:Perfect Execution": "2b5bdfda3f472513",
+"R:Perfect Execution 2": "2b5bdfda3f472513",
+"W:Twilight Shroud": "a78d5b50423134ba"
+},
+"akshan": {
+"E:Heroic Swing": "42f2c19c49db7ecb",
+"E:Heroic Swing 2": "42f2c19c49db7ecb",
+"P:Dirty Fighting": "7815b93388745a03",
+"Q:Avengerang": "34fd14cf33ca29de",
+"R:Comeuppance": "98d0d212e2013140",
+"W:Going Rogue": "2b99f607d8c40cbd"
+},
+"alistar": {
+"E:Trample": "e12e739b1f1dd8b7",
+"P:Triumphant Roar": "d6320ff8bfdbc58f",
+"Q:Pulverize": "6eb4ad5096c5d00d",
+"R:Unbreakable Will": "8f8b9fab2258d0db",
+"W:Headbutt": "bd7c2c2a2f0129ee"
+},
+"ambessa": {
+"E:Lacerate": "c17082cf6d8625dd",
+"P:Drakehound's Step": "aa4ee720c6187e6d",
+"Q:Cunning Sweep": "4dc45252d5126c65",
+"Q:Sundering Slam": "3de7c67c9257e7cd",
+"R:Public Execution": "74ea25686a272866",
+"W:Repudiation": "82934e53c420a2cf"
+},
+"amumu": {
+"E:Tantrum": "93a8aadbebace5c2",
+"P:Cursed Touch": "44876063685da131",
+"Q:Bandage Toss": "f205689f3e29b1c9",
+"R:Curse of the Sad Mummy": "5756e2e2b2b48432",
+"W:Despair": "9a84dff877a7a514"
+},
+"anivia": {
+"E:Frostbite": "fb3193bfc5b1c84f",
+"P:Rebirth": "c36c0dde756e9aba",
+"Q:Flash Frost": "773bd6f25647fb34",
+"R:Glacial Storm": "825e459562f256c3",
+"W:Crystallize": "74329d5d8c2b9ff2"
+},
+"annie": {
+"E:Molten Shield": "d65d4e1b87c94bb3",
+"P:Pyromania": "0cae849af9c6bcc1",
+"Q:Disintegrate": "4592c06b9a8ddfdf",
+"R:Summon: Tibbers": "da516b70ad7535c5",
+"R:Summon: Tibbers 2": "da516b70ad7535c5",
+"W:Incinerate": "db26b52ce11c2695"
+},
+"aphelios": {
+"E:Weapon Queue System": "f394ea00b066411f",
+"P:Calibrum": "b603adbdfcc6623f",
+"P:Crescendum": "e5c6b55da433c67e",
+"P:Gravitum": "3afd13af26d3694c",
+"P:Infernum": "284cc94cbc5b9131",
+"P:Severum": "2f8f261cc8ad96a6",
+"P:The Hitman and the Seer": "260fbe07f1d916d3",
+"Q:Binding Eclipse": "94dd538362cca96e",
+"Q:Duskwave": "5ce96e94f007dfd5",
+"Q:Moonshot": "d0380e59ca45b381",
+"Q:Onslaught": "1ab016d107d00576",
+"Q:Sentry": "3ca734646c942e66",
+"Q:Weapons of the Faithful": "664ff7f7bdf3c4db",
+"R:Moonlight Vigil": "020890233226e7aa",
+"W:Phase": "543a006bc0735668"
+},
+"ashe": {
+"E:Hawkshot": "d2de62272e90f6e3",
+"P:Frost Shot": "61a1ed981a562c94",
+"P:Frost Shot 2": "61a1ed981a562c94",
+"Q:Ranger's Focus": "f2f5db8e7df396e5",
+"Q:Ranger's Focus 2": "f2f5db8e7df396e5",
+"R:Enchanted Crystal Arrow": "2cf538ef36d46840",
+"W:Volley": "f6d9e735672e7cda"
+},
+"aurelionsol": {
+"E:Singularity": "29bd768cb595130a",
+"P:Cosmic Creator": "99f90c9696452fb9",
+"Q:Breath of Light": "14b817bf92a4b871",
+"R:Falling Star": "b4e3f2392c20a0ee",
+"R:The Skies Descend": "1898a79a87bf78e6",
+"W:Astral Flight": "edba9bcd1e3bce13"
+},
+"aurora": {
+"E:The Weirding": "46dc11443c455fab",
+"P:Spirit Abjuration": "15ba8ff30419410e",
+"Q:Twofold Hex": "8bc389dc579ff37f",
+"Q:Twofold Hex 2": "8bc389dc579ff37f",
+"R:Between Worlds": "66d53f9104ee863f",
+"W:Across the Veil": "44be17a57bdbdbfd"
+},
+"azir": {
+"E:Shifting Sands": "880eff13a7728874",
+"P:Shurima's Legacy": "54fec570480b26e7",
+"Q:Conquering Sands": "1c69e038b13376b1",
+"R:Emperor's Divide": "076f8d94fd221e79",
+"W:Arise!": "95b87d6cc45bc6f5"
+},
+"bard": {
+"E:Magical Journey": "f4ebedfd171cd15b",
+"P:Traveler's Call": "02e0a2e5999b1488",
+"P:Traveler's Call 2": "02e0a2e5999b1488",
+"Q:Cosmic Binding": "dca7853c2e2fc416",
+"R:Tempered Fate": "e73607e41d11e3b5",
+"W:Caretaker's Shrine": "63015bb5f527ecec"
+},
+"belveth": {
+"E:Royal Maelstrom": "556fa6ed1e101f71",
+"P:Death in Lavender": "a07512b7b8964865",
+"Q:Void Surge": "1b20a7111b6be016",
+"R:Endless Banquet": "eb583b3ccc84f7a2",
+"W:Above and Below": "572db8d8334f8521"
+},
+"blitzcrank": {
+"E:Power Fist": "82ecacfaa4618849",
+"P:Mana Barrier": "7975bb0a70e82f85",
+"P:Mana Barrier 2": "7975bb0a70e82f85",
+"Q:Rocket Grab": "b7786b59125fc51d",
+"R:Static Field": "1b8daa7b0e17b846",
+"W:Overdrive": "bf315897a5efd72b"
+},
+"brand": {
+"E:Conflagration": "98957e8721c8b9c3",
+"P:Blaze": "ab1c34c880cde53d",
+"P:Blaze 2": "da39a3ee5e6b4b0d",
+"Q:Sear": "c0ce70b8650ce1b1",
+"R:Pyroclasm": "00685bc2ec2d9468",
+"W:Pillar of Flame": "2ce8204566c3f2e8"
+},
+"braum": {
+"E:Unbreakable": "d8b9b6b92f1430b4",
+"P:Concussive Blows": "b097b4c0fd328ce5",
+"Q:Winter's Bite": "242b7bb3d4ccd90b",
+"R:Glacial Fissure": "4ba140b4c654aab0",
+"W:Stand Behind Me": "fc662065784668dd"
+},
+"briar": {
+"E:Chilling Scream": "5aab89d4cce7b0e0",
+"P:Crimson Curse": "9c76ddc73fa4b3b4",
+"Q:Head Rush": "bbf80c82c9ed8a60",
+"R:Certain Death": "33da7a5bf19e77dd",
+"R:Certain Death 2": "33da7a5bf19e77dd",
+"W:Blood Frenzy": "b1e08f010cb44aa6",
+"W:Snack Attack": "a5269e3c7471b92c"
+},
+"caitlyn": {
+"E:90 Caliber Net": "f4af3dee4242bc7c",
+"P:Headshot": "b5b6ff9ab1ebdf88",
+"Q:Piltover Peacemaker": "f22f7f6454fbf16f",
+"R:Ace in the Hole": "b914b31331ddecd8",
+"W:Yordle Snap Trap": "49759dfc524f97bc"
+},
+"camille": {
+"E:Hookshot": "22c5826734a3f08c",
+"E:Wall Dive": "6ac4382ea7437062",
+"P:Adaptive Defenses": "c6451176bfd1b070",
+"Q:Precision Protocol": "c1f6d01d7df2ef56",
+"Q:Precision Protocol 2": "c1f6d01d7df2ef56",
+"Q:Precision Protocol 3": "c1f6d01d7df2ef56",
+"R:The Hextech Ultimatum": "5f5808f8400a4f88",
+"W:Tactical Sweep": "048187c1abe903c5"
+},
+"cassiopeia": {
+"E:Twin Fang": "b1f77f3d4dc598a7",
+"P:Serpentine Grace": "4005863dc7aa45db",
+"P:Serpentine Grace 2": "4005863dc7aa45db",
+"Q:Noxious Blast": "f4095d2c88f25f4e",
+"R:Petrifying Gaze": "0296fb46986bc044",
+"W:Miasma": "3c1ae5e64cdfc584"
+},
+"chogath": {
+"E:Vorpal Spikes": "866c063ab84775b7",
+"P:Carnivore": "092118c1d46ff5f2",
+"Q:Rupture": "173a17f02e205d3a",
+"R:Feast": "2bc8aacce63c4aeb",
+"W:Feral Scream": "0c4fe2cd627abc37"
+},
+"corki": {
+"E:Gatling Gun": "af822ae49f5960bf",
+"P:Hextech Munitions": "79425465680131db",
+"Q:Phosphorus Bomb": "24f172cb11a7dea7",
+"R:Big One": "9a987620158e28eb",
+"R:Missile Barrage": "9a987620158e28eb",
+"W:Valkyrie": "cfe3b2f654563f4b"
+},
+"darius": {
+"E:Apprehend": "4255b74031b34e16",
+"P:Hemorrhage": "069cea5d6a044854",
+"Q:Decimate": "25960ab90a27a119",
+"R:Noxian Guillotine": "58ddf704c8465b66",
+"W:Crippling Strike": "36b33ff107c481b8"
+},
+"diana": {
+"E:Lunar Rush": "2d3700a109297d7c",
+"P:Moonsilver Blade": "1bf0f1a143fbbaf5",
+"Q:Crescent Strike": "3bab578b49b5ec78",
+"R:Moonfall": "18c18e917c05f1e5",
+"W:Pale Cascade": "aff051b0c02bda49"
+},
+"draven": {
+"E:Stand Aside": "4977cd435a2f0310",
+"P:League of Draven": "b0d02d96fa666c32",
+"Q:Spinning Axe": "d1c85279cf1bd3ea",
+"R:Whirling Death": "a5da582ef21fe6d8",
+"R:Whirling Death 2": "a5da582ef21fe6d8",
+"W:Blood Rush": "2d7b5da7d7d4a130"
+},
+"drmundo": {
+"E:Blunt Force Trauma": "cfa5b990de358991",
+"P:Goes Where He Pleases": "521be0adc838c5c1",
+"Q:Infected Bonesaw": "32255a9627030060",
+"R:Maximum Dosage": "23d2795c58785984",
+"W:Heart Zapper": "921cf8b3b7696167"
+},
+"ekko": {
+"E:Phase Dive": "d561a1202bea9536",
+"P:Z-Drive Resonance": "aa3cc9d5c33df1a4",
+"Q:Timewinder": "70332459e0105a77",
+"R:Chronobreak": "0dbf6b7f778e2f29",
+"W:Parallel Convergence": "80aa187b86ae2e72"
+},
+"elise": {
+"E:Cocoon": "c4127d0d4b51416a",
+"E:Rappel": "51faf557092bb882",
+"P:Spider Queen": "8bf60760691c88f6",
+"Q:Neurotoxin": "4a2636164e22babc",
+"Q:Venomous Bite": "5eb8a3876d475338",
+"R:Human Form": "3876576616783cc9",
+"R:Spider Form": "3876576616783cc9",
+"W:Skittering Frenzy": "2dc0edc1c85547cb",
+"W:Volatile Spiderling": "1159166d44d92919"
+},
+"evelynn": {
+"E:Empowered Whiplash": "e3802b6c4dcecd38",
+"E:Whiplash": "8601f54097536c45",
+"P:Demon Shade": "f0a91199db9c19b6",
+"Q:Hate Spike": "39113bc5523b5592",
+"R:Last Caress": "a2c86aac6f262ab7",
+"W:Allure": "7a94bcd70d2b6bcf"
+},
+"ezreal": {
+"E:Arcane Shift": "e94321e7211174f8",
+"P:Rising Spell Force": "a9a6dd6f0da1fcc4",
+"Q:Mystic Shot": "2d2c8a3663bfea16",
+"R:Trueshot Barrage": "c882f52894ce5d12",
+"W:Essence Flux": "b1564f0afbe08ac0"
+},
+"fiddlesticks": {
+"E:Reap": "33e59696478b3f36",
+"P:A Harmless Scarecrow": "7695c9bdbc2e0741",
+"Q:Terrify": "029bf587eb7b0f23",
+"R:Crowstorm": "f8b0efe226fd2f11",
+"W:Bountiful Harvest": "eda72cbbfaba0fb0"
+},
+"fiora": {
+"E:Bladework": "215cac146525603b",
+"P:Duelist's Dance": "6603c3b62a98cd17",
+"P:Duelist's Dance 2": "6603c3b62a98cd17",
+"Q:Lunge": "9a48f989e9735362",
+"R:Grand Challenge": "6ac3b3a88168400b",
+"R:Grand Challenge 2": "6ac3b3a88168400b",
+"W:Riposte": "e1f05a19e8dc2a4a"
+},
+"fizz": {
+"E:Playful": "5eaa2ec0ec166032",
+"E:Trickster": "6226c8cc210496fc",
+"P:Nimble Fighter": "ba92ec56ad8c2e32",
+"Q:Urchin Strike": "655a7ff3e3956b5a",
+"R:Chum the Waters": "227e2963a50ea5f8",
+"W:Seastone Trident": "60b69efd877b4a2d"
+},
+"galio": {
+"E:Justice Punch": "6a9bfe6a85c95644",
+"P:Colossal Smash": "51e989c7ee58753b",
+"Q:Winds of War": "cae847b35247018c",
+"R:Hero's Entrance": "779ea2f005ca8ecb",
+"W:Shield of Durand": "6333cfdfbae04fd7",
+"W:Shield of Durand 2": "6333cfdfbae04fd7"
+},
+"gangplank": {
+"E:Powder Keg": "f6e9cbc4027ff900",
+"P:Trial by Fire": "2a1828aa29526de7",
+"P:Trial by Fire 2": "da39a3ee5e6b4b0d",
+"Q:Parrrley": "00feab36c37e78b0",
+"Q:Silver Serpents": "00feab36c37e78b0",
+"R:Cannon Barrage": "f9265f5aeae26313",
+"W:Remove Scurvy": "e8fa4e4a078bc650"
+},
+"garen": {
+"E:Judgment": "7f75592343b5b1eb",
+"E:Judgment 2": "7f75592343b5b1eb",
+"P:Perseverance": "5f933fed1a7f4207",
+"Q:Decisive Strike": "e5619ddd68a8e316",
+"R:Demacian Justice": "439bce1ae32b7a51",
+"W:Courage": "a81fa2e4fdb2d493"
+},
+"gnar": {
+"E:Crunch": "aaeb290f49807fa6",
+"E:Hop": "745fae0b7c01b95b",
+"E:Hop and Crunch": "aaeb290f49807fa6",
+"P:Rage Gene": "feb5dc21946888fd",
+"Q:Boomerang Throw": "8f641a712b4374e9",
+"Q:Boulder Toss": "845d8956ec07d634",
+"R:GNAR!": "f6578f77b9bd41e1",
+"W:Hyper": "cb45ae1bc18d8db0",
+"W:Wallop": "d90eb880fdacd63b"
+},
+"gragas": {
+"E:Body Slam": "ef28e5d3b7415cc2",
+"P:Happy Hour": "12c91f153a830166",
+"Q:Barrel Roll": "29ec35f34b6106e4",
+"Q:Barrel Roll 2": "da39a3ee5e6b4b0d",
+"R:Explosive Cask": "2bfbcbb34f4d4c21",
+"W:Drunken Rage": "461645f54358068d",
+"W:Drunken Rage 2": "da39a3ee5e6b4b0d"
+},
+"graves": {
+"E:Quickdraw": "00cb34471d522881",
+"P:New Destiny": "f2cdfb0940ee1bd1",
+"Q:End of the Line": "0a9e5122defa71cf",
+"R:Collateral Damage": "c8d9db0b011346a0",
+"W:Smoke Screen": "4b413098021102a2"
+},
+"gwen": {
+"E:Skip 'n Slash": "8b83e7febdbc7869",
+"P:A Thousand Cuts": "c4ff670ef3972f9f",
+"Q:Snip Snip!": "a7d5a3e75260412a",
+"R:Needlework": "5e746141c111c84e",
+"W:Hallowed Mist": "1029c0c8638fa110"
+},
+"hecarim": {
+"E:Devastating Charge": "b745e8be2c199c95",
+"P:Warpath": "04574de16b461dfb",
+"Q:Rampage": "7aaf3ff67db8cad5",
+"R:Onslaught of Shadows": "f78b1fc8df75aea8",
+"W:Spirit of Dread": "4dacda86f0cc5506"
+},
+"heimerdinger": {
+"E:CH-2 Electron Storm Grenade": "28546125d0a38095",
+"E:CH-3X Lightning Grenade": "5bc970996b5b5f95",
+"P:Hextech Affinity": "c2bcb1b521e36dbd",
+"Q:H-28G Evolution Turret": "31cc4c301013c685",
+"Q:H-28Q Apex Turret": "843680b2a4ebfb1c",
+"R:UPGRADE!!!": "3ddccf5bf86b492a",
+"W:Hextech Micro-Rockets": "038cfecc785a788a",
+"W:Hextech Rocket Swarm": "3ffed76d466b4ef6"
+},
+"hwei": {
+"E:Crushing Maw": "ac6f47ca38fdc78f",
+"E:Gaze of the Abyss": "14b65f309ddf8ec4",
+"E:Grim Visage": "3a55580ecf41a061",
+"E:Subject: Torment": "f1b540e3581a7f15",
+"P:Signature of the Visionary": "c27fc06c9e8dcc36",
+"Q:Devastating Fire": "68a54c4df15c7b0f",
+"Q:Molten Fissure": "3d6cbcf28eac3ee4",
+"Q:Severing Bolt": "2420c2a8976f859a",
+"Q:Subject: Disaster": "7b581aa88e7aaf33",
+"R:Spiraling Despair": "0f1cdb7e46f07326",
+"R:Wash Brush": "9f79904aac30d78b",
+"W:Fleeting Current": "a1a330f472476d80",
+"W:Pool of Reflection": "d59fe6807aef71d7",
+"W:Stirring Lights": "f6a4cdfc4fe839af",
+"W:Subject: Serenity": "110f7714d322c14b"
+},
+"illaoi": {
+"E:Test of Spirit": "65a7873da306424f",
+"E:Vessel": "65a7873da306424f",
+"P:Prophet of an Elder God": "d9deac4943f533c4",
+"Q:Tentacle Smash": "a5125f1e6725cce2",
+"R:Leap of Faith": "245c3274556f97a4",
+"W:Harsh Lesson": "b6de88ce1f0ba63f"
+},
+"irelia": {
+"E:Flawless Duet": "0314c081664d6f0a",
+"P:Ionian Fervor": "ca098a4e38bb7892",
+"Q:Bladesurge": "8e35e926a808a995",
+"R:Vanguard's Edge": "fff5811b94a4f671",
+"W:Defiant Dance": "3f985d33341269f6"
+},
+"ivern": {
+"E:Triggerseed": "54b66bdac1aeece6",
+"P:Friend of the Forest": "6ef1d0675d3844da",
+"Q:Rootcaller": "1a77ef7750d44247",
+"R:Daisy!": "7220dc0727cdfa31",
+"R:Daisy, wait!": "7220dc0727cdfa31",
+"W:Brushmaker": "4ba70e544b0fa498"
+},
+"janna": {
+"E:Eye of the Storm": "56b6db79a68903b5",
+"P:Tailwind": "1984085854c03dee",
+"Q:Howling Gale": "2338b04e3cc6b253",
+"R:Monsoon": "afa4eba800a6ddb1",
+"W:Zephyr": "cbf243658c679410"
+},
+"jarvaniv": {
+"E:Demacian Standard": "389eb28592eaac1d",
+"P:Martial Cadence": "ef832f1ccfcc25d7",
+"Q:Dragon Strike": "f004114131a4814e",
+"R:Cataclysm": "247393a57ecc00b7",
+"W:Golden Aegis": "be338f9244d5f776"
+},
+"jax": {
+"E:Counter Strike": "9a18a5a54464872c",
+"P:Relentless Assault": "58f880c287451046",
+"Q:Leap Strike": "a2a95187b597767b",
+"R:Grandmaster-at-Arms": "873a1b272cedc648",
+"W:Empower": "e173a5cccbe9f775"
+},
+"jayce": {
+"E:Acceleration Gate": "6fdbdf840b151098",
+"E:Thundering Blow": "58106dae50bc1a2a",
+"P:Hextech Capacitor": "325c6faa20218b98",
+"P:Hextech Capacitor 2": "b202433cfe542f78",
+"Q:Shock Blast": "c6636fcbc6e8a142",
+"Q:To the Skies!": "3be3e17a342821c9",
+"R:Transform Mercury Cannon": "9486c39429d36bbf",
+"R:Transform Mercury Hammer": "cc69a32e507989e5",
+"W:Hyper Charge": "a5415fd328176b8f",
+"W:Lightning Field": "1498091ea91c6136"
+},
+"jhin": {
+"E:Captive Audience": "6a44a1db0fdc31d1",
+"P:Whisper": "29e036e990dcadb0",
+"Q:Dancing Grenade": "419a4342ebfec11b",
+"R:Curtain Call": "2b078c41aad08756",
+"R:Curtain Call 2": "2b078c41aad08756",
+"R:Curtain Call 3": "2b078c41aad08756",
+"W:Caught Out": "db1a28582cd2e7ae",
+"W:Deadly Flourish": "db1a28582cd2e7ae"
+},
+"jinx": {
+"E:Flame Chompers!": "e586e49e736d51a6",
+"E:Flame Chompers! 2": "e586e49e736d51a6",
+"P:Get Excited!": "208581818a382527",
+"Q:Fishbones": "c780d6c175cf4faf",
+"Q:Pow-Pow": "c780d6c175cf4faf",
+"Q:Rev'd up": "c780d6c175cf4faf",
+"Q:Switcheroo!": "c780d6c175cf4faf",
+"R:Super Mega Death Rocket!": "14cd035b495f474a",
+"W:Zap!": "9eef9f259cbf6d36"
+},
+"kaisa": {
+"E:Supercharge": "3b43d036896d3d40",
+"E:Supercharge 2": "da39a3ee5e6b4b0d",
+"P:Second Skin": "f077251eb6b039fd",
+"Q:Icathian Rain": "247c31b4261aac03",
+"Q:Icathian Rain 2": "247c31b4261aac03",
+"R:Killer Instinct": "0b6ccc3232ea8f19",
+"W:Void Seeker": "30635d6845a8c2fe",
+"W:Void Seeker 2": "30635d6845a8c2fe"
+},
+"kalista": {
+"E:Rend": "0f957a830b2dffd2",
+"P:Martial Poise": "f3215b31e264934c",
+"Q:Pierce": "7b057637b09b7207",
+"R:Fate's Call": "7661f32870eb09e1",
+"W:Sentinel": "e64e2cce10e4cd0d"
+},
+"karma": {
+"E:Defiance": "15be53474e22fa65",
+"E:Inspire": "fc14b2aecb095114",
+"P:Gathering Fire": "87d4e1d0042b733e",
+"Q:Inner Flame": "475f228ae98981e0",
+"Q:Soulflare": "01162b6b9d56be9c",
+"R:Mantra": "3cf482a1c12be6b6",
+"W:Focused Resolve": "ab6621fc0721defe",
+"W:Renewal": "82b98023ab84c471"
+},
+"karthus": {
+"E:Defile": "3a74278a3d52e290",
+"P:Death Defied": "02b6cdc50d6942b2",
+"Q:Lay Waste": "1f7955537e2eb73f",
+"R:Requiem": "c66357b70dc9b677",
+"W:Wall of Pain": "018aac3daf014f0e"
+},
+"kassadin": {
+"E:Force Pulse": "b2106c4a6360051e",
+"P:Void Stone": "8e3b6bd045700347",
+"Q:Null Sphere": "633dfaddb22e4234",
+"R:Riftwalk": "5d9449d06fddd511",
+"W:Nether Blade": "7b86a8567818bb87"
+},
+"katarina": {
+"E:Shunpo": "939260463cde4ddb",
+"P:Sinister Steel": "199734a83ae1cdcb",
+"P:Voracity": "199734a83ae1cdcb",
+"Q:Bouncing Blade": "64f0194a1094f71d",
+"R:Death Lotus": "ccfbb1b24c3122ea",
+"W:Preparation": "5fb4266f2050a06c"
+},
+"kayle": {
+"E:Starfire Spellblade": "3eb9f850c14e004b",
+"P:Divine Ascent": "86c58fcd221f6261",
+"P:Divine Ascent 2": "86c58fcd221f6261",
+"Q:Radiant Blast": "1debde3f82feb2ea",
+"R:Divine Judgment": "7d652206fa2f44ac",
+"W:Celestial Blessing": "29b158ea338f978c"
+},
+"kayn": {
+"E:Shadow Step": "6cf1cadca591f57c",
+"E:Shadow Step A": "6cf1cadca591f57c",
+"E:Shadow Step R": "6cf1cadca591f57c",
+"P:The Darkin Scythe": "16d882bb6d8ee608",
+"P:The Darkin Scythe A": "16d882bb6d8ee608",
+"P:The Darkin Scythe R": "16d882bb6d8ee608",
+"Q:Reaping Slash": "09028daf4359a3d6",
+"Q:Reaping Slash A": "09028daf4359a3d6",
+"Q:Reaping Slash R": "09028daf4359a3d6",
+"R:Umbral Trespass": "da4c408e7b6743d1",
+"R:Umbral Trespass 2": "da4c408e7b6743d1",
+"R:Umbral Trespass 2 R": "da4c408e7b6743d1",
+"R:Umbral Trespass R": "da4c408e7b6743d1",
+"W:Blade's Reach": "3d2b4cb0882d14b5",
+"W:Blade's Reach A": "3d2b4cb0882d14b5",
+"W:Blade's Reach R": "3d2b4cb0882d14b5"
+},
+"kennen": {
+"E:Lightning Rush": "bc6db83b4d1a22a3",
+"P:Mark of the Storm": "c42435e733196f5b",
+"Q:Thundering Shuriken": "5b48c2b287840fe1",
+"R:Slicing Maelstrom": "5137fe71e323d07b",
+"W:Electrical Surge": "e29550f67ead8d26"
+},
+"khazix": {
+"E:Evolved Wings": "5ed74104f6bef40f",
+"E:Leap": "b13170443fabc383",
+"P:Unseen Threat": "accab48baae8bb41",
+"Q:Evolved Reaper Claws": "07066e7f0077f8a7",
+"Q:Taste Their Fear": "0887695c313add54",
+"R:Evolved Adaptive Cloaking": "52104d8b6a45bda2",
+"R:Void Assault": "e780a37ac3c8f50e",
+"W:Evolved Spike Racks": "c00a15d8ed3a7b87",
+"W:Void Spike": "6f7fec6938bceb81"
+},
+"kindred": {
+"E:Mounting Dread": "dec1de3318129376",
+"P:Mark of the Kindred": "2218bf05d7bbeaf8",
+"Q:Dance of Arrows": "3921dc22d9008e8b",
+"R:Lamb's Respite": "1e295d192f6c2cbf",
+"W:Wolf's Frenzy": "9b320d299f0131ac"
+},
+"kled": {
+"E:Dismounted Jousting": "0df50d000abdb3cf",
+"E:Jousting": "10ab7c11205b854b",
+"P:Dismounted Skaarl the Cowardly Lizard": "b647e93899b4bc88",
+"P:Skaarl the Cowardly Lizard": "7bf68f35dfc77e97",
+"Q:Bear Trap on a Rope": "f11b826e46dac49e",
+"Q:Pocket Pistol": "83922a63ea888e8f",
+"R:Chaaaaaaaarge!!!": "98c6353fcfdcf013",
+"R:Dismounted Chaaaaaaaarge!!!": "0df50d000abdb3cf",
+"W:Violent Tendencies": "2b04ba2edc7c7fe8"
+},
+"kogmaw": {
+"E:Void Ooze": "f2a7b2d0388ceaf0",
+"P:Icathian Surprise": "b37c869f81410ece",
+"Q:Caustic Spittle": "2889ab3c2c2e9b5a",
+"R:Living Artillery": "2e5edf8875305480",
+"W:Bio-Arcane Barrage": "af238c52b2326279"
+},
+"ksante": {
+"E:Footwork": "aee996489ca69e83",
+"P:Dauntless Instinct": "85f14d1aad05b8b0",
+"Q:Ntofo Strikes": "2ed2a966e7055013",
+"R:All Out": "153eefca748b18fa",
+"W:Path Maker": "99efcc7c9d207a61"
+},
+"leblanc": {
+"E:Ethereal Chains": "7c3b7b624d589fd3",
+"P:Mirror Image": "3f2cc52b015666e9",
+"P:Mirror Image 2": "3f2cc52b015666e9",
+"Q:Sigil of Malice": "ebb376a7d51f5bb4",
+"R:Mimic": "763d6789dfdec154",
+"R:Mimic: Distortion": "763d6789dfdec154",
+"R:Mimic: Ethereal Chains": "763d6789dfdec154",
+"R:Mimic: Sigil of Malice": "763d6789dfdec154",
+"W:Distortion": "b2bb675be62af395",
+"W:Distortion 2": "b2bb675be62af395"
+},
+"leesin": {
+"E:Cripple": "95a7b7198168dd40",
+"E:Tempest": "429259e2b9d5b437",
+"P:Flurry": "c3cdfd51b503d316",
+"Q:Resonating Strike": "ad2648a5d48f92dc",
+"Q:Sonic Wave": "45cd6ea99133ca33",
+"R:Dragon's Rage": "368b90c3985dc403",
+"W:Iron Will": "fa61d22bed295fe4",
+"W:Safeguard": "59a61dc860c12d99"
+},
+"leona": {
+"E:Zenith Blade": "cd790f6c4450bed7",
+"P:Sunlight": "cf0739be119158e7",
+"Q:Shield of Daybreak": "d4c622485a87d917",
+"R:Solar Flare": "ec5d6f404d8bb526",
+"W:Eclipse": "dfcdcfddcfe2bda0"
+},
+"lillia": {
+"E:Swirlseed": "7eb094e9f7716ca4",
+"P:Dream-Laden Bough": "024d3dbe7bd1aa1e",
+"Q:Blooming Blows": "6924b12828d1dd39",
+"Q:Prance": "6924b12828d1dd39",
+"R:Lilting Lullaby": "bb02bfbb14178da5",
+"W:Watch Out! Eep!": "98dd15670fddf743"
+},
+"lissandra": {
+"E:Glacial Path": "41e131f4f1699e1a",
+"P:Iceborn Subjugation": "bbb78b100f5a23eb",
+"Q:Ice Shard": "fcb900ef5a0725b7",
+"R:Frozen Tomb": "18b8a2ac8588de23",
+"W:Ring of Frost": "e0f53279e702bc7a"
+},
+"locke": {
+"E:Ashen Pursuit": "12c34941078c7ce2",
+"P:Silver Stake": "3e1edd7d23f6438f",
+"Q:Ritual Nails": "97c8af684b14c613",
+"R:Purgatory": "59776764256550d3",
+"W:Soul Ignition": "fcfb4c730a73a8dc"
+},
+"lucian": {
+"E:Relentless Pursuit": "ec7f676ce50ccd44",
+"P:Lightslinger": "69209a39cb065b4a",
+"Q:Piercing Light": "1a5e2a72d50059d6",
+"R:The Culling": "66ff705cb2ffc8d6",
+"W:Ardent Blaze": "ee3b2cdc6157ce1e",
+"W:Ardent Blaze 2": "ee3b2cdc6157ce1e",
+"W:Ardent Blaze 3": "ee3b2cdc6157ce1e"
+},
+"lulu": {
+"E:Help, Pix!": "5ebf662c910336ea",
+"P:Pix, Faerie Companion": "e823184da55ee645",
+"Q:Glitterlance": "4900b6c8e2703e06",
+"R:Wild Growth": "7740264dc5a37a54",
+"W:Whimsy": "e327b8a6f14c5c4f"
+},
+"lux": {
+"E:Lucent Singularity": "1c15b1d9b8a3356e",
+"P:Illumination": "6e30f006f1a2a111",
+"Q:Light Binding": "b01467a791802fdd",
+"R:Final Spark": "e6dfc5c3d6dbe0ca",
+"W:Prismatic Barrier": "78b0f76e5a79cd9e"
+},
+"malphite": {
+"E:Ground Slam": "16e81ea331ed9f9f",
+"P:Granite Shield": "80067bf0d40ce1c2",
+"Q:Seismic Shard": "d8d21a9770027dfc",
+"R:Unstoppable Force": "89b43dbac4f8dd33",
+"W:Thunderclap": "165e7a246b03d6a4"
+},
+"malzahar": {
+"E:Malefic Visions": "88566676b64ecd5c",
+"P:Void Shift": "cd67287602a4b81a",
+"Q:Call of the Void": "dc146cdca4bb4699",
+"R:Nether Grasp": "d84404a20d65b9d6",
+"W:Void Swarm": "710250029926886e"
+},
+"maokai": {
+"E:Sapling Toss": "579c33a60614cd59",
+"P:Sap Magic": "e3bcdcd64239708e",
+"P:Sap Magic 2": "e3bcdcd64239708e",
+"Q:Bramble Smash": "a4e02702de565c1f",
+"R:Nature's Grasp": "d1327188bf345bce",
+"W:Twisted Advance": "5afa4f423aea8d5e"
+},
+"mel": {
+"E:Solar Snare": "760617e1a8ea7520",
+"P:Searing Brilliance": "4f5b6bf408c73117",
+"Q:Radiant Barrage": "67a9979c88ba13cf",
+"R:Golden Eclipse": "d2f23d3bfb1c6813",
+"W:Rebuttal": "fdafc3652a85d8c6"
+},
+"milio": {
+"E:Warm Hugs": "b0a42695a5762d6d",
+"P:Fired Up!": "399e368cf5796ee5",
+"Q:Ultra Mega Fire Kick": "db88aae9af5960f6",
+"R:Breath of Life": "aa30d3bd3259a0af",
+"W:Cozy Campfire": "0f5ccfe6e841d5ee",
+"W:Cozy Campfire 2": null
+},
+"missfortune": {
+"E:Make It Rain": "5a62e96184466fea",
+"P:Love Tap": "de76aa27ba9cd48d",
+"Q:Double Up": "b9223be6ec43140d",
+"R:Bullet Time": "384f26e12f377c77",
+"W:Guns Blazing": "729808a71a8695e6",
+"W:Impure Shots": "729808a71a8695e6",
+"W:Strut": "729808a71a8695e6"
+},
+"mordekaiser": {
+"E:Death's Grasp": "b07d256f64092438",
+"P:Darkness Rise": "eb146de77a7ec26f",
+"Q:Obliterate": "f7affd766cf42ede",
+"R:Realm of Death": "efa1146a109c9e54",
+"W:Indestructible": "0e9be74573277808",
+"W:Indestructible 2": "0e9be74573277808"
+},
+"morgana": {
+"E:Black Shield": "64a3c9338be75fbe",
+"P:Soul Siphon": "824f4d5d911f8e5a",
+"Q:Dark Binding": "df4e088530cd9713",
+"R:Soul Shackles": "7225ff2e6220e2de",
+"W:Tormented Shadow": "d399c268d14240b4"
+},
+"naafiri": {
+"E:Eviscerate": "f850625034c3c9b2",
+"P:We Are More": "5667760de318f9b4",
+"Q:Darkin Daggers": "23f1e3abe3ea1328",
+"R:Hounds' Pursuit": "14971e1a9ffbab97",
+"W:The Call of the Pack": "182465fcace3c479"
+},
+"nami": {
+"E:Tidecaller's Blessing": "4e84044b312541c0",
+"P:Surging Tides": "a952002a246f6894",
+"Q:Aqua Prison": "baed28f0a3b97320",
+"R:Tidal Wave": "9d4faeb62af2adc4",
+"W:Ebb and Flow": "b60c422ab03f3b73"
+},
+"nasus": {
+"E:Spirit Fire": "0542ef8941aebce9",
+"P:Soul Eater": "effd6e9618724671",
+"Q:Siphoning Strike": "4808e51a9af8ae19",
+"R:Fury of the Sands": "95fba94afdaa8367",
+"W:Wither": "f541274c86dbf2ae"
+},
+"nautilus": {
+"E:Riptide": "c50b3e73de8b2d6c",
+"P:Staggering Blow": "a88f6ae0da89f280",
+"Q:Dredge Line": "ff148db1df1edba6",
+"R:Depth Charge": "79596979586debca",
+"R:Depth Charge 2": "79596979586debca",
+"W:Titan's Wrath": "31788588856e4d5b"
+},
+"neeko": {
+"E:Tangle-Barbs": "ec40656252145d5e",
+"P:Inherent Glamour": "7daa09c4cf8b28f3",
+"Q:Blooming Burst": "71c5ad4290c6a08b",
+"R:Pop Blossom": "5a3e23f8515e555f",
+"W:Shapesplitter": "ce5cfca725811345"
+},
+"nidalee": {
+"E:Primal Surge": "42a8e5d9c40d53da",
+"E:Swipe": "6a7e193ae03899dd",
+"P:Prowl": "ee97866b470a0265",
+"Q:Javelin Toss": "7224f6d97a6a91cb",
+"Q:Takedown": "20facadd461b4ba9",
+"R:Aspect of the Cougar": "182e243cd4aa9897",
+"R:Aspect of the Cougar 2": "182e243cd4aa9897",
+"W:Bushwhack": "53cacb2965a234a4",
+"W:Pounce": "aeac36b25f65f6d5"
+},
+"nilah": {
+"E:Slipstream": "ba82860aa7812d03",
+"P:Joy Unending": "1e2fd9797f62b0e8",
+"Q:Formless Blade": "24d93eac3524f125",
+"R:Apotheosis": "388cb96aa4cc92ca",
+"W:Jubilant Veil": "195bec10d47bde08"
+},
+"nocturne": {
+"E:Unspeakable Horror": "df342ddf74c9058a",
+"P:Umbra Blades": "2208753f7ffaa9ac",
+"Q:Duskbringer": "f63f3264bfd338c9",
+"R:Paranoia": "bca515129fe52d81",
+"W:Shroud of Darkness": "bd32572c06356ebd"
+},
+"nunuwillump": {
+"E:Snowball Barrage": "8b07219b291dfaae",
+"P:Call of the Freljord": "fa41ccf18422507c",
+"Q:Consume": "cafcc5828da903ac",
+"R:Absolute Zero": "82476fbe850c166f",
+"W:Biggest Snowball Ever!": "64b5f4aa486e8fe5"
+},
+"olaf": {
+"E:Reckless Swing": "d15f900e05423bf1",
+"P:Berserker Rage": "fd87c0e00b372aee",
+"Q:Undertow": "5cf06c3de040b5ea",
+"R:Ragnarok": "1f71986e1f75e1c9",
+"W:Tough It Out": "0dd5bd6552666191"
+},
+"orianna": {
+"E:Command: Protect": "6e79f68d005ca464",
+"P:Clockwork Winding": "deff750795f3e045",
+"P:Clockwork Windup": "deff750795f3e045",
+"Q:Command: Attack": "cecfe2d99b14b5ee",
+"R:Command: Shockwave": "dc0a323e6f9ad330",
+"W:Command: Dissonance": "59a172a800825e47"
+},
+"ornn": {
+"E:Searing Charge": "09296b1915822d15",
+"P:Living Forge": "d357615e0c5cd8a0",
+"P:Master Craftsman": "d357615e0c5cd8a0",
+"Q:Volcanic Rupture": "65598be6f15c84ba",
+"R:Call of the Forge God": "a7df297cb14ba6f9",
+"W:Bellows Breath": "f731223677800dc7"
+},
+"pantheon": {
+"E:Aegis Assault": "66755bec71c3d247",
+"P:Mortal Will": "df257c7365d6ab83",
+"Q:Comet Spear": "b7df12332486ade7",
+"R:Grand Starfall": "189db9adf816c87e",
+"W:Shield Vault": "9570f4ca968fd157"
+},
+"poppy": {
+"E:Heroic Charge": "956a59ef1bb46387",
+"P:Iron Ambassador": "0f9da17d653ffc20",
+"P:Iron Ambassador 2": "0f9da17d653ffc20",
+"Q:Hammer Shock": "d2f877428aa74c90",
+"R:Keeper's Verdict": "3e420abe3f830f0d",
+"W:Steadfast Presence": "0fa394cefb157d41",
+"W:Steadfast Presence 2": "0fa394cefb157d41"
+},
+"pyke": {
+"E:Phantom Undertow": "94d822eab6fd9306",
+"P:Gift of the Drowned Ones": "21e43a88b2dc1b7b",
+"Q:Bone Skewer": "132b8cf98cf65bb1",
+"R:Death from Below": "d2952a8e22c9676f",
+"R:Death from Below 2": "d2952a8e22c9676f",
+"W:Ghostwater Dive": "5df0320935f897a9"
+},
+"qiyana": {
+"E:Audacity": "faacd4071bb35c29",
+"P:Royal Privilege": "88a779490847e642",
+"Q:Edge of Ixtal": "26382f72c38feef2",
+"Q:Elemental Wrath": "d754ca5a2d6e920f",
+"R:Supreme Display of Talent": "082179bb156508fc",
+"W:Terrashape": "20621ef0122aad1c"
+},
+"quinn": {
+"E:Vault": "8808b4aa2a406741",
+"P:Harrier": "66a71d98811f79a1",
+"Q:Blinding Assault": "a77fddce6a58c218",
+"R:Behind Enemy Lines": "4556e3f9008d9667",
+"R:Skystrike": "25815fdfa80e0b05",
+"W:Heightened Senses": "5ea84417bb68e9b5"
+},
+"rakan": {
+"E:Battle Dance": "d2bbcab325d27009",
+"E:Battle Dance 2": "d2bbcab325d27009",
+"P:Fey Feathers": "58a91f45edd7ba02",
+"P:Lover's Leap": "58a91f45edd7ba02",
+"Q:Gleaming Quill": "9240173ef5e5974a",
+"R:The Quickness": "abbfe7dff0e993a0",
+"W:Grand Entrance": "c504ea84b580d272"
+},
+"rammus": {
+"E:Frenzying Taunt": "269cdddedee9ba04",
+"P:Spiked Shell": "73f9175ee5572002",
+"Q:Powerball": "be02daeb75d2cd10",
+"R:Soaring Slam": "0746254a4110686e",
+"W:Defensive Ball Curl": "6e5d3b06a8cb738c"
+},
+"reksai": {
+"E:Furious Bite": "f76ff9ad3cbf6de9",
+"E:Tunnel": "e0f79a3465e2ef92",
+"P:Fury of the Xer'Sai": "5b75ec09fba0a30c",
+"Q:Prey Seeker": "ffbd7ee2a7723036",
+"Q:Queen's Wrath": "cd08a663e82f2a8e",
+"R:Void Rush": "39bbcabf9c0d5946",
+"W:Burrow": "e29208962d2bedf0",
+"W:Unburrow": "5fc117ebc7da2aac"
+},
+"rell": {
+"E:Full Tilt": "b25db7af4b433c52",
+"P:Break the Mold": "30eb2030a4d20cee",
+"Q:Shattering Strike": "6d2e36d1d1a270b9",
+"R:Magnet Storm": "4adca9d1718d22db",
+"W:Ferromancy: Crash Down": "3add64abffee191a",
+"W:Ferromancy: Mount Up": "48ccdb3e1d1acbde"
+},
+"renataglasc": {
+"E:Loyalty Program": "deb5187017e9b68c",
+"P:Leverage": "c345bbf22d335d91",
+"Q:Handshake": "8e69e4ca0c961aa3",
+"R:Hostile Takeover": "bf7384fed5f82937",
+"W:Bailout": "2e21a009755ff660"
+},
+"renekton": {
+"E:Slice and Dice": "d19c64296e020584",
+"P:Reign of Anger": "df0cbfd6f0e80886",
+"Q:Cull the Meek": "1c50882808028961",
+"R:Dominus": "56f84afd8bf7e94e",
+"W:Ruthless Predator": "9ad3facfafa25093"
+},
+"rengar": {
+"E:Bola Strike": "b15280e835afa0ca",
+"P:Bonetooth Necklace": "271f31a21f303de4",
+"P:Head of Kha'Zix": "271f31a21f303de4",
+"P:Unseen Predator": "271f31a21f303de4",
+"Q:Savagery": "c29d1df5cacba9d1",
+"R:Thrill of the Hunt": "7c90dac4c443977a",
+"W:Battle Roar": "063680e9a369a204"
+},
+"riven": {
+"E:Valor": "20bc6090fb81db85",
+"P:Runic Blade": "ac6707f2b3f833cf",
+"Q:Broken Wings": "9410cdbf99892a42",
+"R:Blade of the Exile": "50a1c333a423b6ab",
+"R:Wind Slash": "90b87f44751b1cee",
+"W:Ki Burst": "1048f1e6f20989ef"
+},
+"rumble": {
+"E:Electro Harpoon": "c633dcf6f72d89b7",
+"E:Electro Harpoon 2": "c633dcf6f72d89b7",
+"P:Junkyard Titan": "c5edc19481ff0bb7",
+"P:Junkyard Titan 2": "c5edc19481ff0bb7",
+"P:Junkyard Titan 3": "c5edc19481ff0bb7",
+"Q:Flamespitter": "d95bcf6b97125dd4",
+"R:The Equalizer": "3039fc73346a7e54",
+"W:Scrap Shield": "6cbb21fe561341da",
+"W:Scrap Shield 2": "6cbb21fe561341da"
+},
+"ryze": {
+"E:Spell Flux": "4527f11dede11ef8",
+"P:Arcane Mastery": "173c53dec17c8118",
+"Q:Overload": "07975dea20687307",
+"Q:Overload 2": "07975dea20687307",
+"Q:Overload 3": "07975dea20687307",
+"Q:Overload 4": "07975dea20687307",
+"R:Realm Warp": "fb31ab60c117beda",
+"W:Rune Prison": "a985d953cc5b0b1b"
+},
+"samira": {
+"E:Wild Rush": "9b72958c1f3fd03b",
+"P:Daredevil Impulse": "da55980860bb24bd",
+"P:splash coin": null,
+"Q:Flair": "f51477e9961c1a21",
+"R:Inferno Trigger": "47d642ef9c83db96",
+"W:Blade Whirl": "0e57de36117fc845"
+},
+"sejuani": {
+"E:Permafrost": "0db21e1944685155",
+"P:Fury of the North": "1d660ecaa82c6da7",
+"Q:Arctic Assault": "7209812a6ccc3a77",
+"R:Glacial Prison": "1c4305c7305cbe74",
+"W:Winter's Wrath": "839ddc5ae1d642a7"
+},
+"senna": {
+"E:Curse of the Black Mist": "a1e05c9e3365e013",
+"P:Absolution": "3cf354b3ba195612",
+"Q:Piercing Darkness": "311fb70996b6058d",
+"R:Dawning Shadow": "eea05dc2e1805cbf",
+"W:Last Embrace": "0cd3b160013bb219"
+},
+"seraphine": {
+"E:Beat Drop": "65ff9449361b67ec",
+"P:Stage Presence": "86e0534380aa5641",
+"Q:High Note": "38bf9a24aae03132",
+"R:Encore": "97590a9c6d11c622",
+"W:Surround Sound": "3effc9421db20bc3"
+},
+"sett": {
+"E:Facebreaker": "c731206923cfe4e5",
+"P:Pit Grit": "989ee8f6c34f7fa6",
+"Q:Knuckle Down": "5792683c809fbe50",
+"Q:Looking for a Fight": "5792683c809fbe50",
+"R:The Show Stopper": "5c9de686c300a4a2",
+"W:Haymaker": "d2ee8918532c97d2"
+},
+"shaco": {
+"E:Two-Shiv Poison": "2588e4011fb53f6e",
+"P:Backstab": "45a81e9debf44463",
+"Q:Deceive": "ff31d9db66fdb194",
+"R:Hallucinate": "79d5e898137e777e",
+"R:Hallucinate 2": "79d5e898137e777e",
+"W:Jack in the Box": "8c780d7e47aca8bc"
+},
+"shen": {
+"E:Shadow Dash": "4ef4f71765a4773e",
+"P:Ki Barrier": "f0789d26e58a36b5",
+"Q:Twilight Assault": "f1bde06f196087c1",
+"Q:Twilight Assault 2": "f1bde06f196087c1",
+"Q:Twilight Assault 3": "f1bde06f196087c1",
+"R:Stand United": "cfa05195d561ef6f",
+"R:Stand United 2": "cfa05195d561ef6f",
+"W:Spirit's Refuge": "0ff0e0b3b7a9a8b4"
+},
+"shyvana": {
+"E:Molten Burst": "37e451300d6cb6b7",
+"P:Scalemail": "227cad756921e4a3",
+"Q:Emberstrike": "aaef6737d98a3487",
+"Q:Emberstrike 2": null,
+"Q:Emberstrike 3": null,
+"R:Dragon's Descent": "f90c46cbeee39e67",
+"W:Inferno Aegis": "48afa26443553067",
+"W:Inferno Aegis 2": null
+},
+"singed": {
+"E:Fling": "545d68172a42d58d",
+"P:Noxious Slipstream": "c02dd4e3a1c3c0db",
+"Q:Poison Trail": "f5641440292f19b6",
+"R:Insanity Potion": "e33cfa0d04002265",
+"W:Mega Adhesive": "39aa4a5034a23d1e"
+},
+"sion": {
+"E:Roar of the Slayer": "6670498bd951c9d6",
+"P:Death Surge": "9fa1a514910fbcd4",
+"P:Glory in Death": "caad12e7950f4115",
+"Q:Decimating Smash": "ee29aa4cf6ee1872",
+"R:Unstoppable Onslaught": "ff8d06532cf20653",
+"R:Unstoppable Onslaught 2": "ff8d06532cf20653",
+"W:Soul Furnace": "91e2e1266f6d009f",
+"W:Soul Furnace 2": "91e2e1266f6d009f"
+},
+"sivir": {
+"E:Spell Shield": "ff7f2b1d7919dcfc",
+"P:Fleet of Foot": "9bd704447ccf8e1c",
+"Q:Boomerang Blade": "09e94f1c462b9f03",
+"R:On the Hunt": "42b5146fa36bc61d",
+"W:Ricochet": "6fcf5fa39aeaef30"
+},
+"skarner": {
+"E:Ixtal's Impact": "07e90c00d1107ccb",
+"P:Threads of Vibration": "fa273ea57cf13edb",
+"Q:Shattered Earth": "0567bf22717cd48f",
+"Q:Upheaval": "74a0d4f53e0e561c",
+"R:Impale": "ae8886ce1dd67806",
+"W:Seismic Bastion": "fcdb434e81480c83"
+},
+"smolder": {
+"E:Flap, Flap, Flap": "e27711afdb696f58",
+"P:Dragon Practice": "fce2c704413be019",
+"Q:Super Scorcher Breath": "cb0eccb40c6665c1",
+"R:MMOOOMMMM!": "4fe9b6f3c4e936d4",
+"W:Achooo!": "574abbb2931b1412"
+},
+"sona": {
+"E:Song of Celerity": "8d7acd29d1dbb74a",
+"P:Power Chord": "62d5ba20d21e28de",
+"Q:Hymn of Valor": "4e1d1320c70695f3",
+"R:Crescendo": "bdfad6e640f06207",
+"W:Aria of Perseverance": "34a2bd24eb5b1c23"
+},
+"soraka": {
+"E:Equinox": "4796bb2bcfbcb7d5",
+"P:Salvation": "2534b76ebbfea4e3",
+"Q:Starcall": "20d9d2ad4bcfc62c",
+"R:Wish": "9fada361cb24ce02",
+"W:Astral Infusion": "b374a46dbff3cbce"
+},
+"swain": {
+"E:Nevermove": "13f46292a5f7e845",
+"P:Ravenous Flock": "3acd9d0d37fbb224",
+"Q:Death's Hand": "0ba2b3287fb8ea61",
+"R:Demonflare": "95fff1be3a104782",
+"R:Demonic Ascension": "adaca07ddcbc1a09",
+"W:Vision of Empire": "2b009854b1de1a66"
+},
+"sylas": {
+"E:Abduct": "bb5c97f259e60efe",
+"E:Abscond": "3c310c2cb8037875",
+"P:Petricite Burst": "e569e81ead43c0af",
+"Q:Chain Lash": "9ab5e6970c8553cb",
+"R:Hijack": "cdae2c1d3619319c",
+"W:Kingslayer": "e2424b050a7dd7cc"
+},
+"syndra": {
+"E:Scatter the Weak": "2fd85d97adbd46da",
+"P:Transcendent": "eb77e5eaa68bbf98",
+"Q:Dark Sphere": "798d5a2ed4345757",
+"R:Unleashed Power": "e96d3e2fd12440dd",
+"W:Force of Will": "0a4499409d11dd1e",
+"W:Force of Will 2": "0a4499409d11dd1e"
+},
+"tahmkench": {
+"E:Thick Skin": "5c3ee3359fa0ed0a",
+"P:An Acquired Taste": "e102e79135b8ce1f",
+"Q:Tongue Lash": "ad8158169974a813",
+"R:Devour": "df88a54fe5123ad7",
+"R:Regurgitate": "7b6b2d2317c94c30",
+"W:Abyssal Dive": "736df75addbc5003"
+},
+"taliyah": {
+"E:Unraveled Earth": "7fd3e0a542b5d4d8",
+"P:Rock Surfing": "a087af2d54c897b4",
+"Q:Threaded Volley": "1db0e03ec4937bb0",
+"Q:Threaded Volley 2": "1db0e03ec4937bb0",
+"R:Weaver's Wall": "e76675bc914b2231",
+"R:Weaver's Wall 2": "da39a3ee5e6b4b0d",
+"W:Seismic Shove": "2a6b363a0c8a1374"
+},
+"talon": {
+"E:Assassin's Path": "db726dde6299f18b",
+"P:Blade's End": "703d1e87e59af3ea",
+"Q:Noxian Diplomacy": "96d29120958383f0",
+"R:Shadow Assault": "e5d56e92ff4a2144",
+"W:Rake": "68ab0b859ae3a84a"
+},
+"taric": {
+"E:Dazzle": "23f88cfe7e9ff6e4",
+"P:Bravado": "511c03e6a66eebdb",
+"Q:Starlight's Touch": "d401d853e288ee61",
+"R:Cosmic Radiance": "cce52a7a63363aad",
+"W:Bastion": "91003a46ee44245f",
+"W:Bastion 2": "91003a46ee44245f"
+},
+"teemo": {
+"E:Toxic Shot": "b6ef5fba5f482afa",
+"P:Guerrilla Warfare": "f8f6b16269097c05",
+"Q:Blinding Dart": "b24d14824ffc9570",
+"R:Noxious Trap": "1a086d2832af8118",
+"W:Move Quick": "d4a2b4e1864d91ed"
+},
+"thresh": {
+"E:Flay": "b3de17023b40791c",
+"E:Flay 2": "b3de17023b40791c",
+"E:Flay 3": "b3de17023b40791c",
+"E:Flay 4": "b3de17023b40791c",
+"E:Flay 5": "b3de17023b40791c",
+"P:Damnation": "fe445f4eb8d99913",
+"Q:Death Sentence": "9d7bacd8ce1690f4",
+"Q:Deathly Leap": "9d7bacd8ce1690f4",
+"R:The Box": "4a552b1586b8a15e",
+"W:Dark Passage": "f3038f9883edb289"
+},
+"tristana": {
+"E:Explosive Charge": "55e4e641f1d2c1e6",
+"P:Draw a Bead": "4509e773e9a17279",
+"Q:Rapid Fire": "16c08e590834d0b0",
+"R:Buster Shot": "638d936eec07c951",
+"W:Rocket Jump": "31c6d7dd08eceac9"
+},
+"trundle": {
+"E:Pillar of Ice": "316c1835d84ede6d",
+"P:King's Tribute": "f7b4797e8e3f24f9",
+"Q:Chomp": "ce47f1274b52a66b",
+"R:Subjugate": "0604bc54b3be7055",
+"W:Frozen Domain": "3b3ccc9bc3f1fc0f"
+},
+"tryndamere": {
+"E:Spinning Slash": "df08ea5fbea2d5d0",
+"P:Battle Fury": "137bd990a6c335cf",
+"Q:Bloodlust": "9615ac942edbfb86",
+"R:Undying Rage": "1a504accf75522fe",
+"W:Mocking Shout": "72546eef39219165"
+},
+"twistedfate": {
+"E:Stacked Deck": "5a1f59a6f067f8d8",
+"P:Loaded Dice": "54d479b01c148582",
+"Q:Wild Cards": "1b9d42048dc38556",
+"R:Destiny": "160efe4d3514756a",
+"R:Gate": "160efe4d3514756a",
+"W:Blue Card": "53aeaf49e7b5239c",
+"W:Gold Card": "53aeaf49e7b5239c",
+"W:Pick a Card": "53aeaf49e7b5239c",
+"W:Red Card": "53aeaf49e7b5239c"
+},
+"twitch": {
+"E:Contaminate": "2c98d6a0e59538d5",
+"P:Deadly Venom": "1458096112ad03e1",
+"Q:Ambush": "27ad201f8698e34e",
+"Q:Ambush 2": "27ad201f8698e34e",
+"Q:Ambush 3": "27ad201f8698e34e",
+"R:Spray and Pray": "5f4ca52a7cca57e1",
+"W:Venom Cask": "18d368d7bee09fad"
+},
+"udyr": {
+"E:Blazing Stampede": "d82d704f0ee157ac",
+"P:Bridge Between": "65de7351b4f88b0c",
+"Q:Wilding Claw": "41af4995a2e76508",
+"R:Wingborne Storm": "eac9135660da020d",
+"W:Iron Mantle": "5d5dded0245491ea"
+},
+"urgot": {
+"E:Disdain": "3fade1a786ec6353",
+"P:Echoing Flames": "3e50513d5ee8db82",
+"Q:Corrosive Charge": "b69033f4481d7b73",
+"R:Fear Beyond Death": "45debef3bdc355b5",
+"W:Purge": "1f74bfb532affba8"
+},
+"varus": {
+"E:Hail of Arrows": "426aa9b88dd33d75",
+"P:Living Vengeance": "9bc79106ad606f61",
+"Q:Piercing Arrow": "22b0623b49d05fba",
+"R:Chain of Corruption": "e77a969733b2e52d",
+"W:Blighted Quiver": "d6855774725f6c72"
+},
+"vayne": {
+"E:Condemn": "28d58aafc30885ea",
+"P:Night Hunter": "3c64e7d1fe43e195",
+"Q:Tumble": "edb4762caaeb153f",
+"R:Final Hour": "a8f7344047ddf8ee",
+"W:Silver Bolts": "684aa6909417823b"
+},
+"veigar": {
+"E:Event Horizon": "07b74813ddacdd06",
+"P:Phenomenal Evil Power": "4da036da2b8cbcbd",
+"Q:Baleful Strike": "dfdf741c9108c7f1",
+"R:Primordial Burst": "d40c4e8c00bf0cfc",
+"W:Dark Matter": "5fd32cb5d279f9ff"
+},
+"velkoz": {
+"E:Tectonic Disruption": "3b3a4a1369ac64a3",
+"P:Organic Deconstruction": "b73b071dd3cc7285",
+"Q:Plasma Fission": "a6febfb73ff70049",
+"Q:Plasma Fission 2": "a6febfb73ff70049",
+"R:Life Form Disintegration Ray": "a5912ac95e516f49",
+"R:Researched": "a5912ac95e516f49",
+"W:Void Rift": "28bba8639a1104ca"
+},
+"vex": {
+"E:Looming Darkness": "f9ab790f35db58ce",
+"P:Doom 'n Gloom": "dd830a8ed710d6cc",
+"Q:Mistral Bolt": "d33df66bc8976106",
+"R:Shadow Surge": "4d49232814eef891",
+"W:Personal Space": "7940d595083c99ab"
+},
+"vi": {
+"E:Relentless Force": "b2c8754bdba86bfb",
+"E:Relentless Force 2": "b2c8754bdba86bfb",
+"P:Blast Shield": "8dbb76f3d1219fab",
+"Q:Vault Breaker": "6af02182a936d424",
+"R:Cease and Desist": "8c263edef90cd8c6",
+"W:Denting Blows": "a6a656133a72fdeb",
+"W:Denting Blows 2": "a6a656133a72fdeb"
+},
+"viego": {
+"E:Harrowed Path": "29f9df348da1cab3",
+"P:Sovereign's Domination": "c40d2a4c7eb6c7c5",
+"Q:Blade of the Ruined King": "e79395f8a81308a3",
+"R:Heartbreaker": "984e5c451bdda017",
+"W:Spectral Maw": "a441375970b263b4"
+},
+"viktor": {
+"E:Hextech Ray": "768ce20897625605",
+"P:Glorious Evolution": "5f1c427b6ac10627",
+"P:Glorious Evolution 2": null,
+"P:Glorious Evolution 3": null,
+"P:Glorious Evolution 4": null,
+"P:Glorious Evolution 5": null,
+"Q:Discharge": "99c3103209fd668d",
+"Q:Siphon Power": "99c3103209fd668d",
+"R:Arcane Storm": "133e38ed370938cf",
+"R:Arcane Storm 2": null,
+"R:Arcane Storm 3": null,
+"W:Gravity Field": "2897622933bb67ad"
+},
+"vladimir": {
+"E:Tides of Blood": "d7f1c9fbb5f6d5e0",
+"P:Crimson Pact": "a2b69b95fef3a019",
+"Q:Crimson Rush": "839f2f7723130be8",
+"Q:Transfusion": "839f2f7723130be8",
+"R:Hemoplague": "5f7c1a6b250337ae",
+"W:Sanguine Pool": "30b1670fcafb8420"
+},
+"volibear": {
+"E:Sky Splitter": "b03fb75f7fc5580e",
+"P:The Relentless Storm": "36231d5f085df1ea",
+"Q:Thundering Smash": "d4309bde910e0f38",
+"R:Stormbringer": "e32eb586ef729134",
+"W:Frenzied Maul": "224ceb997e89ef9d"
+},
+"warwick": {
+"E:Primal Howl": "f47b8fbe4012e176",
+"P:Eternal Hunger": "9c7e7f5eea27eede",
+"Q:Jaws of the Beast": "1156a41f38aa7ea9",
+"R:Infinite Duress": "da308485aa912162",
+"W:Blood Hunt": "609bd290b68c1138"
+},
+"wukong": {
+"E:Nimbus Strike": "12fbfc4137eea11a",
+"P:Stone Skin": "3e27a9b429c8f4e3",
+"Q:Crushing Blow": "709d41d3cd97cae2",
+"R:Cyclone": "9ae3104608c816eb",
+"W:Warrior Trickster": "77cc399a456611f1"
+},
+"xayah": {
+"E:Bladecaller": "5bb76ce446c465db",
+"P:Clean Cuts": "f765bf7c4912fa94",
+"P:Lover's Leap": "f765bf7c4912fa94",
+"Q:Double Daggers": "910fd1cdf3a6dbb3",
+"R:Featherstorm": "b29b44594132c5de",
+"W:Deadly Plumage": "71a16d03d336b408"
+},
+"xerath": {
+"E:Shocking Orb": "be7b36e78a192725",
+"P:Mana Surge": "27b3c0365ab505ab",
+"Q:Arcanopulse": "2a4cbbc5f92af80e",
+"R:Rite of the Arcane": "fd2462228e53299a",
+"W:Eye of Destruction": "2355ea5ba1dbff94"
+},
+"xinzhao": {
+"E:Audacious Charge": "270bfddc234aea38",
+"P:Challenged": "2adb418e5860d64b",
+"P:Determination": "2adb418e5860d64b",
+"Q:Three Talon Strike": "0e9871d3e958aa81",
+"R:Crescent Guard": "1ca19d939dc45cf3",
+"W:Wind Becomes Lightning": "29a8316f93e20769"
+},
+"yasuo": {
+"E:Sweeping Blade": "f4b6221cd81010a8",
+"P:Way of the Wanderer": "a391f0e47008909f",
+"Q:Steel Tempest": "bc6454ef0a7fafcb",
+"Q:Steel Tempest 2": "bc6454ef0a7fafcb",
+"Q:Steel Tempest 3": "bc6454ef0a7fafcb",
+"R:Last Breath": "a2f1b169c035d14a",
+"W:Wind Wall": "00f697e6341b250c"
+},
+"yi": {
+"E:Wuju Style": "8b698afeb8a7338c",
+"P:Double Strike": "5198c89e764ea287",
+"Q:Alpha Strike": "36b4af7353fcc383",
+"R:Highlander": "147ffd4cc7c02cf1",
+"W:Meditate": "e5bafbcd65a587e5"
+},
+"yone": {
+"E:Soul Unbound": "0faf986928af025f",
+"P:Way of the Hunter": "83953b89bf449c18",
+"Q:Mortal Steel": "09b3e429bc196c50",
+"R:Fate Sealed": "2c1e29080a1b8eee",
+"W:Spirit Cleave": "c4442f487af43fcc"
+},
+"yorick": {
+"E:Mourning Mist": "59849356d4393d01",
+"E:Mourning Mist 2": "59849356d4393d01",
+"P:Shepherd of Souls": "15cbc9c470652f74",
+"Q:Awakening": "5f28bb384ae63532",
+"Q:Last Rites": "5bb6d3e046dbe090",
+"R:Eulogy of the Isles": "82d06b877fb3c579",
+"W:Dark Procession": "358536e79b0c26e0"
+},
+"yunara": {
+"E:Kanmei's Steps": "e6a004484445ed52",
+"E:Untouchable Shadow": "9e034bb7a9491247",
+"P:Vow of the First Lands": "64f806379e777932",
+"Q:Cultivation of Spirit": "9624a5926f10da71",
+"R:Transcend One's Self": "34d4fca751d742d4",
+"W:Arc of Judgment": "84a28fc1357f5ba0",
+"W:Arc of Ruin": "ba6bca8e477226e6"
+},
+"yuumi": {
+"E:Zoomies": "85fd5c36787ec99d",
+"P:Feline Friendship": "d482ce60eeb4ebcf",
+"Q:Prowling Projectile": "7aa00ae5e2a0bc7c",
+"Q:Prowling Projectile 2": null,
+"R:Final Chapter": "b6c3005658165899",
+"W:Change of Plan": "bd65e870f50fc313",
+"W:You and Me!": "bd65e870f50fc313"
+},
+"zaahen": {
+"E:Aureate Rush": "bd249a3faf6e12b0",
+"P:Cultivation of War": "9f29dc19e61a8db5",
+"P:Determination": "9f29dc19e61a8db5",
+"Q:The Darkin Glaive": "f20e8a253385b251",
+"Q:The Darkin Glaive 2": "f20e8a253385b251",
+"R:Grim Deliverance": "68d3a907c10cd9aa",
+"W:Dreaded Return": "16b2b522fe1a2090"
+},
+"zac": {
+"E:Elastic Slingshot": "fe8a6a6f20a1e184",
+"P:Cell Division": "df04b2e3d2f775ce",
+"P:Cell Division 2": "df04b2e3d2f775ce",
+"Q:Stretching Strikes": "16e02fe31d4446a4",
+"R:Let's Bounce!": "94efdff7cbb6573f",
+"W:Unstable Matter": "39d22a331d93bfa4"
+},
+"zed": {
+"E:Shadow Slash": "f53d569107f9ceb2",
+"P:Contempt for the Weak": "9605675ee4f58e7e",
+"Q:Razor Shuriken": "a3aeb77980a40c88",
+"R:Death Mark": "43a05bdba5f69752",
+"R:Death Mark 2": "43a05bdba5f69752",
+"W:Living Shadow": "1b8a66007e4d7ddf",
+"W:Living Shadow 2": "1b8a66007e4d7ddf"
+},
+"zeri": {
+"E:Spark Surge": "fb683f123cae5ee8",
+"P:Living Battery": "4315247e465fbc62",
+"Q:Burst Fire": "a927582549ea8841",
+"R:Lightning Crash": "cf2a4a0aa603dd6b",
+"W:Ultrashock Laser": "f37592540b6f55a6"
+},
+"ziggs": {
+"E:Hexplosive Minefield": "23353d60ffbda404",
+"P:Short Fuse": "e1972cd84fe13d11",
+"Q:Bouncing Bomb": "c8f09c35ef98dca2",
+"R:Mega Inferno Bomb": "f5f500ebaa3ec8b6",
+"W:Satchel Charge": "93f69a188a603372"
+},
+"zilean": {
+"E:Time Warp": "aef0d3f03f934883",
+"P:Time in a Bottle": "57f5a6dd74877005",
+"Q:Time Bomb": "0b1b187753d959f8",
+"R:Chronoshift": "72f253fabfe54d80",
+"W:Rewind": "5c938693f7b978a5"
+},
+"zoe": {
+"E:Sleepy Trouble Bubble": "cec2375b3e443079",
+"P:More Sparkles!": "cd127f2cf4759e95",
+"Q:Paddle Star!": "685d8a826f6f2859",
+"Q:Paddle Star! 2": "685d8a826f6f2859",
+"R:Portal Jump": "8bf8785c2eed30ff",
+"W:Spell Thief": "45f854c232532cc1"
+},
+"zyra": {
+"E:Grasping Roots": "0a062843638ff594",
+"P:Garden of Thorns": "4083a2e046aa7720",
+"Q:Deadly Spines": "269c969e16cb1e3d",
+"R:Stranglethorns": "c2cdc604c5cbd849",
+"W:Rampant Growth": "bd68080bb7d387c4"
+}
+}

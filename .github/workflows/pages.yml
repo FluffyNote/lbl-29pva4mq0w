@@ -1,13 +1,15 @@
-# Publishes League Build Lab to GitHub Pages and refreshes it for each new League patch.
-# Runs: every Thursday 06:33 UTC (09:33 in Istanbul), whenever you push to main, or when you press
-# "Run workflow" on the Actions tab. If a patch update fails its tests, nothing is published and the
-# site keeps the last working version.
+# Publishes League Build Lab to GitHub Pages and keeps it current with no manual steps.
+# Runs: every day at 06:33 UTC (09:33 in Istanbul), whenever you push to main, or when you press
+# "Run workflow" on the Actions tab. Each run pulls Riot's public Data Dragon (champion stats, new
+# champions, items, pictures) and checks the League Wiki for changed ability numbers; champions whose
+# numbers changed get an on-screen "re-check pending" warning. If the tests fail, nothing is published
+# and the site keeps the last working version.
 name: Publish site
 on:
   push:
     branches: [main]
   schedule:
-    - cron: '33 6 * * 4'
+    - cron: '33 6 * * *'
   workflow_dispatch:
 permissions:
   contents: write
@@ -32,6 +34,9 @@ jobs:
       - name: Update to the newest patch (weekly run or manual run only)
         if: github.event_name != 'push'
         run: sh tools/update_patch.sh
+      - name: Flag champions whose ability numbers changed on the wiki
+        if: github.event_name != 'push'
+        run: sh tools/check_drift.sh || echo "Wiki check skipped (wiki unreachable); keeping earlier flags"
       - name: Save the updated patch data back to the repository
         if: github.event_name != 'push'
         run: |

@@ -1,5 +1,11 @@
 # What changed in v2 (patch 26.24)
 
+## v2.3 — bug hunt and hands-free updates (Dec 12, 2026)
+
+- **Bug hunt:** all 173 × 173 matchups at three levels, every item, every panel, every defense and rune, and every button on desktop and phone. Nothing broken was found; the results are in AUDIT.md.
+- **Missing pieces added:** 45 items (epic components, Doran's Bow, Cull, the support item line) with pictures, and the summoner spells Barrier, Heal and Exhaust.
+- **Hands-free updates:** on GitHub Pages the site checks Riot's public Data Dragon every day and updates champion stats, new champions, items and pictures by itself. It also checks the League Wiki every day: if a champion's ability numbers change, that champion shows a "re-check pending" warning until the formulas are re-verified. Tests run before every publish.
+
 ## v2.2 — everything that was missing (Dec 12, 2026)
 
 - **Your own champion's defenses for every champion.** Pick your champion and open Advanced assumptions: every shield, damage reduction, resist buff, heal, untargetable window, spell shield, health floor and revive in their kit is listed, and you choose when you use it (at fight start or just before a given enemy spell). 116 champions have tools; the rest have none that matter in a short fight. Using a defense never makes a result worse (tested for every champion against two enemies at three levels).

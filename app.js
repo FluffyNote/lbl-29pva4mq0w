@@ -36,7 +36,7 @@ const MODEL_BADGE={full:['Modeled','Every combat effect of this item that matter
 function badge(id){const m=MODEL_BADGE[(E.ITEMS[id]||{}).model||'stats'];return `<span class="model-badge ${safe((E.ITEMS[id]||{}).model||'stats')}" title="${safe(m[1])}">${safe(m[0])}</span>`;}
 function itemVisual(id){const item=E.ITEMS[id]||E.ITEMS.none;return `<div class="item-symbol ${item.kind}"><span>${icons[id]||KIND_GLYPH[item.kind]||'✦'}</span>${item.dd?`<img src="${img('item',item.dd)}" loading="lazy" alt="" onerror="window.__labImgFallback(this,'item','${item.dd}')">`:''}</div>`;}
 function toast(msg){let el=$('toast');el.textContent=msg;el.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),3000)}
-const STATE_KEYS=['player','opponent','level','veigarLevel','enemyLevelLinked','ap','enemyBonusAd','hpPct','q','w','r','eSpell','pSpell','meditate','base','test','qRank','wRank','rRank','eSpellRank','gold','window','ult','e','enemyHpPct','tab','enemyGear','modelOptions','garenW','defUse','zhonyaAt','locketAt','runes','inCombat','forceStacks'];
+const STATE_KEYS=['player','opponent','level','veigarLevel','enemyLevelLinked','ap','enemyBonusAd','hpPct','q','w','r','eSpell','pSpell','meditate','base','test','qRank','wRank','rRank','eSpellRank','gold','window','ult','e','enemyHpPct','tab','enemyGear','modelOptions','garenW','defUse','zhonyaAt','locketAt','runes','summoners','inCombat','forceStacks'];
 function modelState(){const out={patch:E.PATCH};for(const k of STATE_KEYS)out[k]=s[k];
  return {...out,shieldState:S.shieldState(s.shieldState),physicalFollowUp:S.followUpValue(s.physicalFollowUp),playerRole:Q.normalizeRole(s.playerRole),enemyRole:Q.normalizeRole(s.enemyRole),playerQuest:!!s.playerQuest,enemyQuest:!!s.enemyQuest,playerBoot:Q.normalizeBoot(s.playerBoot),enemyBoot:Q.normalizeBoot(s.enemyBoot),playerTeleportShield:!!s.playerTeleportShield,sharedItems:[...I.normalized(s,E.ITEMS).shared],botBoot:I.normalized(s,E.ITEMS).botBoot};}
 // Normalises any saved/shared/imported state, including v1 (patch 26.21) codes.
@@ -51,6 +51,7 @@ function fixState(raw){
  if(!Array.isArray(s.sharedItems))s.sharedItems=I.EMPTY();
  s.forceStacks=E.clamp(s.forceStacks,0,8);s.inCombat=!!s.inCombat;s.enemyLevelLinked=s.enemyLevelLinked!==false;
  for(const k of ['zhonyaAt','locketAt','garenW'])if(typeof s[k]!=='string')s[k]='none';
+ if(!s.summoners||typeof s.summoners!=='object'||Array.isArray(s.summoners))s.summoners={};else for(const [k,v] of Object.entries(s.summoners))if(typeof v!=='string')delete s.summoners[k];
  if(!s.runes||typeof s.runes!=='object'||Array.isArray(s.runes))s.runes={};else for(const [k,v] of Object.entries(s.runes))if(typeof v!=='string')s.runes[k]=String(v);
  if(!s.defUse||typeof s.defUse!=='object'||Array.isArray(s.defUse))s.defUse={};else for(const [k,v] of Object.entries(s.defUse))if(typeof v!=='string')delete s.defUse[k];
  if(!validRanks(s))Object.assign(s,autoRanks());
@@ -88,6 +89,10 @@ function renderRankFields(enemy){
  root.innerHTML=levelSel+rankedSlots(enemy).map(slot=>{const letter=enemy.spellKeys[slot],cap=rankCap(letter,lv);const val=Number(s[slot+'Rank'])||0;
   return `<label for="rank_${slot}">${safe(enemy.name)} ${safe(letter)} rank</label><select id="rank_${slot}" data-rank="${safe(slot)}">${Array.from({length:(letter==='R'?3:5)+1},(_,r)=>`<option value="${r}" ${r===val?'selected':''} ${r>cap?'disabled':''}>${r}${r>cap?' (needs a higher level)':''}</option>`).join('')}</select>`;}).join('');
 }
+// Summoner spells that change survival (Flash and Ghost dodge, which this test does not model).
+function summonersHtml(enemy){const u=s.summoners||{};const timing=[['none','Not used'],['start','At fight start'],...(enemy.slots||[]).map(sl=>[enemy.spellKeys[sl],'Just before '+enemy.spellKeys[sl]+' lands'])];
+ const sel=(key,label,note)=>`<label for="sum_${key}">${label}</label><select id="sum_${key}" data-adv="summoners" data-key="${key}">${timing.map(([v,t])=>`<option value="${safe(v)}" ${(u[key]||'none')===v?'selected':''}>${safe(t)}</option>`).join('')}</select><div class="small-note">${note}</div>`;
+ return `<div class="adv-group"><div class="adv-title">Your summoner spells</div>${sel('barrierAt','Barrier','Shield of 100–460 by level for 2.5 s.')}${sel('healAt','Heal','Heals 80–318 by level.')}${sel('exhaustAt','Exhaust (on the enemy)','The enemy deals 35% less damage for 3 s.')}<div class="small-note">Flash and Ghost help you dodge, which a damage test cannot model.</div></div>`;}
 // Runes that change survival. Values are strings so share codes stay simple.
 function runesHtml(enemy){const r=s.runes||{};const cur=(k,d='none')=>typeof r[k]==='string'?r[k]:d;
  const sel=(key,label,opts,note='')=>`<label for="rune_${key}">${label}</label><select id="rune_${key}" data-adv="runes" data-key="${key}">${opts.map(([v,t])=>`<option value="${safe(v)}" ${cur(key)===v?'selected':''}>${safe(t)}</option>`).join('')}</select>${note?`<div class="small-note">${note}</div>`:''}`;
@@ -128,6 +133,7 @@ function renderAdvancedExtra(enemy,hero){
  if(installedAny('jaksho'))extras.push(`<label class="gear-check"><input type="checkbox" data-adv="inCombat" ${s.inCombat?'checked':''}> Already in combat for 5+ seconds (Jak'Sho Voidborn Resilience)</label>`);
  if(kitHtml)html+=`<div class="adv-group"><div class="adv-title">${safe(hero.name)}'s defenses</div>${kitHtml}<div class="small-note">Ranks follow your level. Pick when you use each one; untargetable moves make the enemy hold their spells.</div></div>`;
  if(extras.length)html+=`<div class="adv-group"><div class="adv-title">Your timing</div>${extras.join('')}</div>`;
+ html+=summonersHtml(enemy);
  html+=runesHtml(enemy);
  $('advancedExtra').innerHTML=html;
 }
@@ -163,7 +169,9 @@ function setInputs(){
  const rf=$('rankFields');if(rf.dataset.sig!==enemy.id+':'+E.enemyLevel(s)+':'+rankedSlots(enemy).map(x=>s[x+'Rank']).join(',')+':'+Q.status(s,'enemy').maxLevel+':'+s.enemyLevelLinked){renderRankFields(enemy);rf.dataset.sig=enemy.id+':'+E.enemyLevel(s)+':'+rankedSlots(enemy).map(x=>s[x+'Rank']).join(',')+':'+Q.status(s,'enemy').maxLevel+':'+s.enemyLevelLinked;}
  renderAdvancedExtra(enemy,hero);
  const heroCaveat=isYi?'Yi Meditate reduces one chosen hit; healing excluded.':hero.id==='garen'?'Garen Courage is modeled when you set its timing; passive regeneration is not.':(E.ABILITIES.defensesFor(hero.id).length?`${hero.name}'s defenses (${E.ABILITIES.defensesFor(hero.id).map(t=>t.name).join(', ')}) count when you set when to use them under Advanced → ${hero.name}'s defenses; damage-based healing such as life steal is not counted.`:'Your champion uses patch '+E.PATCH+' base stats with your items; their own abilities are not modeled.');
- $('rankNote').textContent=enemy.generic?`${enemy.notes||''} ${heroCaveat}`:`${enemy.notes||''} Ranks follow ${enemy.name}'s usual skill order for the selected level; change them above. ${heroCaveat}`;
+ const REV=(window.LabAbilityReview&&window.LabAbilityReview.changed)||{};const revWarn=[enemy,hero].filter((c,i,a)=>c&&REV[c.id]&&a.findIndex(x=>x&&x.id===c.id)===i).map(c=>`⚠ ${c.name}'s ability numbers changed on the League Wiki (${REV[c.id].join(', ')}) and have not been re-checked yet, so treat ${c.name}'s numbers as possibly out of date. `).join('');
+ $('rankNote').textContent=revWarn+(enemy.generic?`${enemy.notes||''} ${heroCaveat}`:`${enemy.notes||''} Ranks follow ${enemy.name}'s usual skill order for the selected level; change them above. ${heroCaveat}`);
+ {const pill=$('patchPill'),txt=$('patchText');if(pill&&txt&&!pill.classList.contains('stale')){if(revWarn){pill.classList.add('review');txt.textContent=`PATCH ${E.PATCH} · RE-CHECK PENDING`;pill.title=revWarn;}else if(pill.classList.contains('review')){pill.classList.remove('review');txt.textContent=`PATCH ${E.PATCH} · VERIFIED MODEL`;pill.title='Model data version';}}}
  const range=$('apRange');
  const dynamicMax=ad?(power<=500?500:Math.ceil(power*1.2/50)*50):(power<=1200?1200:Math.ceil(Math.max(power*1.2,power+200)/200)*200);
  range.max=dynamicMax;range.step=1;
@@ -616,7 +624,7 @@ function handleAction(b){const action=b.dataset.action;
   if(!E.ROSTER[b.dataset.opponent])return;
   s.opponent=b.dataset.opponent;
   const nm=A.get(s.opponent);
-  if(nm){Object.assign(s,autoRanks());for(const sl of nm.slots)s[sl]=sl!=='pSpell'||!!nm.pDefault;s.modelOptions={};s.enemyGear=[];s.zhonyaAt='none';s.locketAt='none';s.garenW='none';s.defUse={};if(s.runes){s.runes={...s.runes,aftershockAt:'none',stopwatchAt:'none'};}
+  if(nm){Object.assign(s,autoRanks());for(const sl of nm.slots)s[sl]=sl!=='pSpell'||!!nm.pDefault;s.modelOptions={};s.enemyGear=[];s.zhonyaAt='none';s.locketAt='none';s.garenW='none';s.defUse={};if(s.runes){s.runes={...s.runes,aftershockAt:'none',stopwatchAt:'none'};}s.summoners={};
    if(nm.scales[0]==='bonusAd'&&!s.enemyBonusAd)s.enemyBonusAd=nm.defaultBonusAd||100;if(nm.scales[0]==='ap'&&s.ap===E.DEFAULT.ap&&nm.defaultAp)s.ap=nm.defaultAp;
    if(!(nm.slots||[]).some(sl=>s.meditate===nm.spellKeys[sl]))s.meditate='none';}
   s.activeEvent='R';closeModal();update();toast('Now testing '+E.player(s).name+' vs '+E.encounter(s).name+'.');return;
@@ -662,6 +670,7 @@ function wire(){
   else if(adv==='option'){const o=modelOptions().find(x=>x.key===el.dataset.key);if(o){const v=o.values.find(x=>String(x)===el.value);s.modelOptions={...s.modelOptions,[o.key]:v===undefined?o.default:v};}}
   else if(adv==='optnum'){const o=modelOptions().find(x=>x.key===el.dataset.key);if(o){const n=Math.max(0,Math.min(Number(o.max)||50000,Math.round(Number(el.value)||0)));s.modelOptions={...s.modelOptions,[o.key]:n};}}
   else if(adv==='zhonyaAt'||adv==='locketAt'||adv==='garenW')s[adv]=el.value;
+  else if(adv==='summoners'){s.summoners={...(s.summoners||{}),[el.dataset.key]:el.value};}
   else if(adv==='runes'){s.runes={...(s.runes||{}),[el.dataset.key]:el.value};}
   else if(adv==='defUse'){s.defUse={...(s.defUse||{}),[el.dataset.key]:el.value};}
   else if(adv==='forceStacks')s.forceStacks=E.clamp(el.value,0,8);

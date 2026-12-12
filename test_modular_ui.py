@@ -30,7 +30,7 @@ with sync_playwright() as p:
         old.screenshot(path=str(ROOT/'_baseline_default.png'),animations='disabled')
         old.close()
     page=ctx.new_page();page.on('pageerror',lambda e:errors.append(str(e)))
-    load(page,(ROOT/'index.html').read_text(),(ROOT/'style.css').read_text(),[(ROOT/f).read_text() for f in ['data/champion_stats.js','data/items_catalog.js','data/items.js','roster.js','ability_models.js','sequence_conditions.js','role_quests.js','inventory.js','engine.js','offense_models.js','tradeoff_models.js','reliability_models.js','response_models.js','app.js']])
+    load(page,(ROOT/'index.html').read_text(),(ROOT/'style.css').read_text(),[(ROOT/f).read_text() for f in ['data/champion_stats.js','data/items_catalog.js','data/items.js','roster.js','ability_models.js','data/ability_review.js','sequence_conditions.js','role_quests.js','inventory.js','engine.js','offense_models.js','tradeoff_models.js','reliability_models.js','response_models.js','app.js']])
     page.screenshot(path=str(ROOT/'_current_default.png'),animations='disabled')
     if OLD.exists():
         prev=Image.open(ROOT/'_baseline_default.png').convert('RGBA')

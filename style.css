@@ -180,6 +180,7 @@ body.focus .hero-section{display:none}body.focus .encounter-bar{min-height:70px}
 .tick-note{font-size:10px;color:#8998aa;align-self:center;margin-left:4px}
 .threat-list li{margin-bottom:6px}
 .patch-pill.stale{border-color:#8a6a3d;color:#f0d29a}
+.patch-pill.review{border-color:#8a6a3d;color:#f0d29a}
 .event-tabs{flex-wrap:wrap;justify-content:flex-start;gap:6px}
 .modal-group{background:#141c2a}
 .modal-item strong .model-badge{font-weight:700}

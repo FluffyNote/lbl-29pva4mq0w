@@ -6,7 +6,7 @@ from playwright.sync_api import sync_playwright
 import re
 ROOT=Path(__file__).resolve().parent
 BASELINE=Path('/mnt/data/League_Build_Lab_Modular_Ability_Website.zip')
-SCRIPT=['data/champion_stats.js','data/items_catalog.js','data/items.js','roster.js','ability_models.js','sequence_conditions.js','role_quests.js','inventory.js','engine.js','offense_models.js','tradeoff_models.js','reliability_models.js','response_models.js','app.js']
+SCRIPT=['data/champion_stats.js','data/items_catalog.js','data/items.js','roster.js','ability_models.js','data/ability_review.js','sequence_conditions.js','role_quests.js','inventory.js','engine.js','offense_models.js','tradeoff_models.js','reliability_models.js','response_models.js','app.js']
 def install(page, html, css, files):
     html=re.sub(r'<script src="[^"]+"></script>','',html)
     page.set_content(html.replace('<link rel="stylesheet" href="style.css">','<style>'+css+'</style>'))
@@ -22,7 +22,7 @@ with sync_playwright() as p:
         with ZipFile(BASELINE) as z:
             def read(n):return z.read('league-build-lab/'+n).decode()
             old=ctx.new_page();old.on('pageerror',lambda e:errors.append('original '+str(e)))
-            install(old,read('index.html'),read('style.css'),[read(n) for n in ['roster.js','ability_models.js','engine.js','app.js']])
+            install(old,read('index.html'),read('style.css'),[read(n) for n in ['roster.js','ability_models.js','data/ability_review.js','engine.js','app.js']])
             old.screenshot(path=str(ROOT/'_before_offense.png'),animations='disabled')
             old.close()
     page=ctx.new_page();page.on('pageerror',lambda e:errors.append('new '+str(e)))

@@ -6,8 +6,8 @@ from playwright.sync_api import sync_playwright
 import re
 ROOT=Path(__file__).resolve().parent
 OLD=Path('/mnt/data/League_Build_Lab_Tradeoff_Lens_Website.zip')
-CURRENT=['data/champion_stats.js','data/items_catalog.js','data/items.js','roster.js','ability_models.js','sequence_conditions.js','role_quests.js','inventory.js','engine.js','offense_models.js','tradeoff_models.js','reliability_models.js','response_models.js','app.js']
-PREVIOUS=['data/champion_stats.js','data/items_catalog.js','data/items.js','roster.js','ability_models.js','engine.js','offense_models.js','tradeoff_models.js','app.js']
+CURRENT=['data/champion_stats.js','data/items_catalog.js','data/items.js','roster.js','ability_models.js','data/ability_review.js','sequence_conditions.js','role_quests.js','inventory.js','engine.js','offense_models.js','tradeoff_models.js','reliability_models.js','response_models.js','app.js']
+PREVIOUS=['data/champion_stats.js','data/items_catalog.js','data/items.js','roster.js','ability_models.js','data/ability_review.js','engine.js','offense_models.js','tradeoff_models.js','app.js']
 def load(page, html, css, scripts):
     clean=re.sub(r'<script src="[^"]+"></script>','',html)
     page.set_content(clean.replace('<link rel="stylesheet" href="style.css">','<style>'+css+'</style>'))
