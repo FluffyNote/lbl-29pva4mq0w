@@ -97,3 +97,10 @@ v2 builds on the handoff project. Every earlier feature is still there: the thre
 ## v2.6
 - **Empty start.** No champions are picked on a fresh visit; a "Pick both champions" card shows until both are chosen.
 - **Item damage passives (batch 1).** 42 items now apply their damage passive or active in both directions: Sheen, Trinity Force, Lich Bane, Iceborn Gauntlet, Essence Reaver, Bloodsong (and its Expose Weakness), Dusk and Dawn, Nashor's Tooth, Guinsoo's Rageblade, Terminus, Blade of the Ruined King, Titanic Hydra, Kraken Slayer, Hullbreaker, Statikk Shiv, Rapid Firecannon, Stormrazor, Voltaic Cyclosword, Luden's Echo, Zaz'Zak's Realmspike, Bastionbreaker, Hextech Alternator, Tiamat, Ravenous Hydra, Profane Hydra, Stridebreaker, Hextech Gunblade, Hextech Rocketbelt, Liandry's Torment, Blackfire Torch, Malignance, Riftmaker, Haunting Guise, Lord Dominik's Regards, Spear of Shojin, Shadowflame, Black Cleaver, Bloodletter's Curse, The Collector, Eclipse, Stormsurge. Effects that need other targets, range or stealth (cleave, Runaan's, Horizon Focus, Umbral Glaive) do nothing one-on-one and are left out.
+
+## v2.7 (item passives, batch 2)
+- **Stat passives:** Rabadon's Deathcap (+30% AP), Riftmaker (AP from health), Archangel's Staff and Seraph's Embrace (AP from mana), Manamune (AD from mana), and for the enemy also Sterak's Gage and Overlord's Bloodmail.
+- **Damage the holder deals:** Sunfire Aegis, Hollow Radiance and Bami's Cinder (Immolate), Unending Despair, Zeke's Convergence, Fated Ashes, Heartsteel, Dead Man's Plate.
+- **The enemy's defensive items now protect them in My damage:** spell shields (Banshee's Veil, Edge of Night, Verdant Barrier), Lifeline shields (Sterak's, Shieldbow, Maw, Hexdrinker, Protoplasm, Seraph's), Kaenic Rookern, Warden's Mail, Jak'Sho and Guardian Angel.
+- **Your Warden's Mail** cuts enemy basic attacks; **Abyssal Mask** in either build adds 12% magic damage taken by the other champion.
+- Still not simulated: healing and life steal, crits, attack speed and movement effects, Thornmail-style reflect damage, and effects that need other targets or vision.

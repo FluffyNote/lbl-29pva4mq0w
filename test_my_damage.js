@@ -52,3 +52,19 @@ console.log(`test_my_damage: ok (${shown}/${n} combos)`);
  const lia=E.simulate({...E.DEFAULT,player:'garen',opponent:'veigar',ap:0,level:11,veigarLevel:11,base:'none',test:'none',enemyItems:[keyOf(6653)]},'none');
  assert(lia.events.some(e=>/Liandry/.test(e.title||''))&&lia.hp<plain.hp,'enemy Liandry burns you');
  console.log('test_my_damage item passives: ok');}
+// Batch 2: stat passives, holder auras, and the enemy's defensive items.
+{const b={...E.DEFAULT,player:'ahri',opponent:'garen',level:11,veigarLevel:11,base:'none',test:'none'};
+ assert(Math.abs(E.effectiveStats({...b,sharedItems:['i3089','none','none','none','none']},'void').ap-1.3*(E.ITEMS.i3089.ap+E.ITEMS.void.ap))<1e-6,"Rabadon's +30% AP");
+ assert(E.enemyOffense({...b,opponent:'veigar',ap:0,enemyItems:['i3089']}).ap>E.ITEMS.i3089.ap,"enemy Rabadon's");
+ const sun=O.combo({...E.DEFAULT,player:'garen',opponent:'ahri',level:11,veigarLevel:11,base:'none',test:'none'},'sunfire');
+ assert(sun.hits.filter(h=>/Sunfire/.test(h.title)).length>=3,'Sunfire Immolate ticks');
+ const plain=O.combo(b,'none'),veil=O.combo({...b,enemyItems:['banshee']},'none');
+ assert(veil.hits.some(h=>/blocked by their spell shield/.test(h.title))&&veil.total<plain.total,"enemy Banshee's Veil blocks your first ability");
+ const big={...E.DEFAULT,player:'veigar',opponent:'yi',level:18,veigarLevel:3,base:'i3089',test:'none',sharedItems:['void','shadowflame','none','none','none']};
+ const ga=O.combo({...big,enemyItems:['guardian']},'i3089');
+ const big2={...big,sharedItems:['void','shadowflame','i3089','none','none']};
+ assert(O.combo(big2,'none').coversTarget,'big Veigar combo takes Yi down');
+ assert(O.combo({...big2,enemyItems:['guardian']},'none').hits.some(h=>/Guardian Angel revives/.test(h.title)),'enemy Guardian Angel revives');
+ const war=E.simulate({...E.DEFAULT,player:'garen',opponent:'yi',level:11,veigarLevel:11,base:'none',test:'none',enemyBonusAd:100,pSpell:true},'i3082');
+ assert(war.events.some(e=>/Warden/.test(e.detail||'')),"your Warden's Mail cuts basic attacks");
+ console.log('test_my_damage batch 2: ok');}

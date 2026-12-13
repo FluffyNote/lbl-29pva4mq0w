@@ -177,27 +177,35 @@ function enemyItems(s){const raw=Array.isArray(s?.enemyItems)?s.enemyItems:[];co
    else if(ITEMS[k]&&!out.includes(k))v=k;}
   out.push(v);}
  return out;}
-function enemyItemStats(s){const sum={hp:0,mr:0,armor:0,ad:0,ap:0,lethality:0,armorPenPct:0,magicPenFlat:0,magicPenPct:0,cost:0};
+function enemyItemStats(s){const sum={hp:0,mr:0,armor:0,ad:0,ap:0,mana:0,lethality:0,armorPenPct:0,magicPenFlat:0,magicPenPct:0,cost:0};
  for(const k of enemyItems(s)){if(k==='none')continue;
   const src=INVENTORY.isBoot(k)?QUESTS.BOOTS[INVENTORY.bootId(k)].base:ITEMS[k];
   for(const key of Object.keys(sum))if(key==='magicPenPct'||key==='armorPenPct'){const v=(Number(src[key])||0)/100;if(v)sum[key]=1-(1-sum[key])*(1-v);}else sum[key]+=Number(src[key])||0;}
+ const ids=enemyItems(s);sum.ap=itemAp(sum.ap,ids,sum.hp,sum.mana);sum.rabadon=ids.includes('i3089');
+ if(ids.includes('bloodmail'))sum.ad+=.025*sum.hp;if(ids.includes('i3004'))sum.ad+=.02*sum.mana;sum.steraks=ids.includes('steraks');
+ sum.abyssal=ids.includes('abyssal');
  return sum;}
 // Threat offensive profile: AP, AD and penetration actually used by its hits.
 function enemyOffense(s){
  const enemy=encounter(s),quest=QUESTS.status(s,'enemy'),level=enemyLevel(s);
  const st=threatStats(enemy.id);
  const EI=enemyItemStats(s);
- const bonusAd=(apValue(s.enemyBonusAd)+EI.ad)*quest.bonusADMultiplier;
  const baseAd=st&&st.adGrowth!==null&&st.adGrowth!==undefined?lv(st.ad,st.adGrowth,level):NaN;
+ const bonusAd=(apValue(s.enemyBonusAd)+EI.ad+(EI.steraks&&Number.isFinite(baseAd)?.5*baseAd:0))*quest.bonusADMultiplier;
  let magicPenFlat=(quest.bonuses.flatMagicPen||0)+EI.magicPenFlat,magicPenPct=1-(1-(typeof enemy.magicPen==='function'?enemy.magicPen(s):0))*(1-(quest.bonuses.percentMagicPen||0))*(1-EI.magicPenPct);
  let lethality=EI.lethality,armorPenPct=1-(1-(typeof enemy.armorPen==='function'?enemy.armorPen(s):0))*(1-EI.armorPenPct),magicAmp=0;
  const gear=gearList(s);
+ if(EI.abyssal&&!gear.includes('abyssal'))magicAmp+=.12; // the enemy's Abyssal Mask curses you
  for(const g of gear){const d=ITEM_DATA.ENEMY_GEAR[g];
   if(d.group==='boots'&&quest.bootId!=='none')continue; // mid-quest boots already equipped
   magicPenFlat+=d.magicPenFlat||0;if(d.magicPenPct)magicPenPct=1-(1-magicPenPct)*(1-d.magicPenPct);
   lethality+=d.lethality||0;if(d.armorPenPct)armorPenPct=1-(1-armorPenPct)*(1-d.armorPenPct);magicAmp+=d.magicAmp||0;}
- return {level,ap:(apValue(s.ap)+EI.ap)*quest.apMultiplier,bonusAd,baseAd,totalAd:baseAd+bonusAd,magicPenFlat,magicPenPct,lethality,armorPenPct,magicAmp,gear};
+ return {level,ap:(apValue(s.ap)+EI.ap)*quest.apMultiplier*(EI.rabadon?1.3:1),bonusAd,baseAd,totalAd:baseAd+bonusAd,magicPenFlat,magicPenPct,lethality,armorPenPct,magicAmp,gear};
 }
+// AP from item passives that convert other stats: Riftmaker (2% bonus health), Archangel's Staff (1% bonus mana),
+// Seraph's Embrace (2% bonus mana). Rabadon's Deathcap (+30% AP) is applied by the caller after this.
+function itemAp(ap,ids,bonusHp,bonusMana){let out=ap;const h=id=>ids.includes(id);
+ if(h('i4633'))out+=.02*Math.max(0,bonusHp);if(h('i3003'))out+=.01*bonusMana;if(h('seraph'))out+=.02*bonusMana;return out;}
 /* ---------------- Your stats ---------------- */
 function rankAt(order,letter,level){return Math.min(letter==='R'?3:5,order.slice(0,clamp(level,1,18)).split('').filter(x=>x===letter).length);}
 const GAREN_ORDER='QEWEEREQEQRQQWWRWW';
@@ -223,6 +231,7 @@ function effectiveStats(s,itemId){
  let bonusAd=sum.ad;
  if(has('steraks'))bonusAd+=.50*baseAd; // The Claws That Catch
  if(has('bloodmail'))bonusAd+=.025*bonusHp; // Tyranny
+ if(has('i3004'))bonusAd+=.02*(sum.mana||0); // Manamune Awe: 2% of mana (item mana counted)
  bonusAd*=quest.bonusADMultiplier;
  let bonusArmor=sum.armor+(boot.armor||0),bonusMr=sum.mr+(boot.mr||0);
  const voidborn=has('jaksho')&&!!s.inCombat;
@@ -235,7 +244,7 @@ function effectiveStats(s,itemId){
   baseHp,bonusHp,maxHp:baseHp+bonusHp,
   baseMr,bonusMr,mr:baseMr+bonusMr,baseArmor,bonusArmor,armor:baseArmor+bonusArmor,
   baseAd,ad:baseAd+bonusAd,bonusAd,adGrowthKnown,asGrowthKnown,
-  ap:sum.ap*quest.apMultiplier,crit:Math.min(100,sum.crit),lethality:sum.lethality,armorPenPct:sum.armorPenPct/100,
+  ap:itemAp(sum.ap,ids,bonusHp,sum.mana||0)*quest.apMultiplier*(has('i3089')?1.3:1),crit:Math.min(100,sum.crit),lethality:sum.lethality,armorPenPct:sum.armorPenPct/100,
   magicPenFlat:sum.magicPenFlat+(boot.flatMagicPen||0),magicPenPct:1-(1-sum.magicPenPct/100)*(1-(boot.percentMagicPen||0)),
   as:champion.as*(1+lv(0,asGrowthKnown?champion.asGrowth:0,level)/100+sum.as/100+(boot.as||0)/100),voidborn};
  return out;
@@ -297,7 +306,7 @@ function simulate(s,itemId,options={}){
  const enemyEvents=ABILITIES.getEvents(enemy,s,ap,off);
  // The enemy's items: damage passives and actives (same rules as your items in My damage).
  const foeIds=ITEM_PROCS?ITEM_PROCS.idsFor(enemyItems(s),ITEMS):new Set();
- const foeCaster=(()=>{const st=threatStats(enemy.id)||{};const EI=enemyItemStats(s);return {ap,baseAd:Number.isFinite(off.baseAd)?off.baseAd:0,bonusAd:off.bonusAd||0,totalAd:Number.isFinite(off.totalAd)?off.totalAd:0,level:off.level,maxHp:(Number.isFinite(st.hp)?lv(st.hp,st.hpGrowth||0,off.level):0)+EI.hp,melee:st.melee!==false,lethality:off.lethality||0,crit:0};})();
+ const foeCaster=(()=>{const st=threatStats(enemy.id)||{};const EI=enemyItemStats(s);return {ap,baseAd:Number.isFinite(off.baseAd)?off.baseAd:0,bonusAd:off.bonusAd||0,totalAd:Number.isFinite(off.totalAd)?off.totalAd:0,level:off.level,maxHp:(Number.isFinite(st.hp)?lv(st.hp,st.hpGrowth||0,off.level):0)+EI.hp,melee:st.melee!==false,lethality:off.lethality||0,crit:0,bonusHp:EI.hp};})();
  const foeProcs=ITEM_PROCS&&foeIds.size?ITEM_PROCS.procEvents(foeIds,foeCaster,enemyEvents):[];
  const foeT=ITEM_PROCS&&foeIds.size?ITEM_PROCS.tracker(foeIds,foeCaster):null;
  const allEvents=[...enemyEvents,...foeProcs,...SEQUENCE.additionalEvents(s)].sort((a,b)=>a.time-b.time);
@@ -421,6 +430,7 @@ function simulate(s,itemId,options={}){
   let mitigated=damageType==='true'?rawIn:damageType==='physical'?physical(rawIn,effArmor):magic(rawIn,effMr)*(1+off.magicAmp);
   if(foeT&&event.kind==='hit'){const m=foeT.amp(event,time,hp,maxHp,stats.bonusHp,allEvents.length?allEvents[0].time:0);if(m!==1){mitigated*=m;notes.push('Enemy items +'+Math.round((m-1)*100)+'%');}}
   if(plating&&event.basicAttack){mitigated*=1-plating;notes.push('Plating −10%');}
+  if(has('i3082')&&event.basicAttack&&event.kind==='hit'){const cut=Math.min(15,.2*mitigated);mitigated-=cut;reduceAmount+=cut;notes.push("Warden's Mail −"+Math.round(cut));}
   const meditate=hero.id==='yi'&&s.meditate===String(stateKey||'').toUpperCase()&&event.meditateEligible!==false&&event.kind==='hit';
   if(meditate){const reduced=mitigated*.70;mitigated-=reduced;reduceAmount+=reduced;}
   // Courage reduces all incoming damage, true damage included, for 4 s.

@@ -61,10 +61,22 @@ const ACTIVES={
  i3146:{name:'Hextech Gunblade (Lightning Bolt)',type:'magic',raw:c=>byLv(175,253,c.level)+.30*c.ap},
  i3152:{name:'Hextech Rocketbelt (Supersonic)',type:'magic',raw:c=>135+.15*c.ap}
 };
+// Immolate auras: a tick every second while you deal or take damage (lasts 3 s after the last hit).
+const IMMOLATE={
+ i3068:{name:'Sunfire Aegis (Immolate)',raw:c=>20+.015*(c.bonusHp||0)},
+ i6664:{name:'Hollow Radiance (Immolate)',raw:c=>15+.01*(c.bonusHp||0)},
+ i6660:{name:"Bami's Cinder (Immolate)",raw:()=>15}
+};
+// The first basic attack, with the effect assumed fully charged before the fight.
+const CHARGED={
+ i3084:{name:'Heartsteel (Colossal Consumption)',type:'physical',raw:c=>70+.06*c.maxHp},
+ i3742:{name:"Dead Man's Plate (Shipwrecker)",type:'physical',raw:c=>40+c.baseAd}
+};
 // Burns: applied by ability damage, 3 seconds, refreshed by later abilities.
 const BURNS={
  i6653:{name:"Liandry's Torment burn",type:'magic',every:.5,raw:(c,hp,maxHp)=>.01*maxHp},
- i2503:{name:'Blackfire Torch burn',type:'magic',every:.5,raw:c=>10+.01*c.ap}
+ i2503:{name:'Blackfire Torch burn',type:'magic',every:.5,raw:c=>10+.01*c.ap},
+ i2508:{name:'Fated Ashes burn',type:'magic',every:.5,raw:()=>2.5}
 };
 // Map catalog keys (which may be friendly names) onto wiki ids by item name.
 function idsFor(keys,items){
@@ -111,6 +123,14 @@ function procEvents(ids,c,events){
   const apps=abil.map(e=>e.time);const end=apps[apps.length-1]+3;
   for(let t=apps[0]+b.every;t<=end+1e-9;t+=b.every){if(apps.some(a=>a<t-1e-9&&t<=a+3+1e-9))out.push(mk(t,b.name,b.type,(hp,maxHp)=>b.raw(c,hp,maxHp),{tick:true}));}
  }
+ // Immolate auras.
+ if(events.length){const tEnd=events[events.length-1].time+3;for(const [id,o] of Object.entries(IMMOLATE))if(ids.has(id))for(let t=t0+1;t<=tEnd+1e-9;t+=1)out.push(mk(t,o.name,'magic',()=>o.raw(c),{tick:true}));}
+ // Unending Despair: every 4 seconds in combat.
+ if(ids.has('i2502')&&events.length){const tEnd=events[events.length-1].time+3;for(let t=t0+4;t<=tEnd+1e-9;t+=4)out.push(mk(t,'Unending Despair (Anguish)','magic',()=>.03*(c.bonusHp||0),{tick:true}));}
+ // Zeke's Convergence: a 5-second storm after the ultimate.
+ if(ids.has('i3050')){const r=events.find(e=>e.stateKey==='r');if(r)for(let k=1;k<=20;k++)out.push(mk(r.time+.25*k,"Zeke's Convergence (Frostfire Tempest)",'magic',()=>7.5,{tick:true}));}
+ // Charged first attack.
+ if(autos.length)for(const [id,o] of Object.entries(CHARGED))if(ids.has(id))out.push(mk(autos[0].time+.004,o.name,o.type,(hp,maxHp)=>o.raw(c,hp,maxHp)));
  // Malignance: the first ultimate hit leaves a zone, 3 seconds of ticks, and −10 MR.
  if(has(ids,'Malignance')){const r=events.find(e=>e.stateKey==='r');if(r)for(let k=1;k<=12;k++)out.push(mk(r.time+.25*k,'Malignance (Hatefog)','magic',()=>15+.0125*c.ap,{tick:true,mrFlatCut:10,mrCutFrom:r.time,mrCutTo:r.time+3}));}
  return out;
@@ -158,9 +178,36 @@ function tracker(ids,c){
  };
  return T;
 }
-const ALL={...SPELLBLADE,...ONHIT,...ENERGIZED,...ABILITY_ONCE,...FIRST_DAMAGE,...ACTIVES,...BURNS};
+const ALL={...SPELLBLADE,...ONHIT,...ENERGIZED,...ABILITY_ONCE,...FIRST_DAMAGE,...ACTIVES,...BURNS,...IMMOLATE,...CHARGED,i2502:1,i3050:1};
 const SPECIAL=Object.values(NAME_TO_ID);
 function modeledIds(){return [...new Set([...Object.keys(ALL),...SPECIAL])];}
-const API={idsFor,procEvents,tracker,modeledIds,NAME_TO_ID};
+// The defending champion's item defenses against a combo (used for the enemy in My damage).
+// keys: item catalog keys the defender holds; d: {level, maxHp, bonusHp, bonusAd, mana, melee}; items: catalog.
+function defender(keys,d,items,lifelineAmount){
+ const has=k=>keys.includes(k);const st={shields:[],annul:keys.some(k=>items[k]&&items[k].limit==='Annul'),lifeUsed:false,revived:false};
+ if(has('kaenic'))st.shields.push({label:'Kaenic Rookern shield',types:['magic'],left:.15*d.maxHp,until:Infinity});
+ const lifeKey=keys.find(k=>items[k]&&items[k].limit==='Lifeline'&&items[k].lifeline);
+ const D={
+  notes:[],
+  // A spell shield blocks the first ability.
+  blocks(ev){if(st.annul&&ev.ability!==false&&!ev.basicAttack&&!ev.itemProc&&!ev.tick){st.annul=false;D.notes.push('Spell shield blocked '+ev.title);return true;}return false;},
+  // Damage after the defender's shields and reductions.
+  absorb(ev,dealt,time,hp,start){
+   let x=dealt;
+   if(has('i3082')&&ev.basicAttack){const cut=Math.min(15,.2*x);x-=cut;}
+   if(!st.lifeUsed&&lifeKey&&hp-x<.3*d.maxHp){const L=items[lifeKey].lifeline;st.lifeUsed=true;
+    const amt=lifelineAmount?lifelineAmount(lifeKey,{level:d.level},{champion:{melee:d.melee},bonusAd:d.bonusAd,bonusHp:d.bonusHp}):0;
+    if(amt>0){st.shields.push({label:items[lifeKey].name+' Lifeline',types:L.types,left:amt,until:time+(L.duration||3)});D.notes.push(items[lifeKey].name+' Lifeline shield '+Math.round(amt));}}
+   if(!st.lifeUsed&&has('seraph')&&hp-x<.3*d.maxHp){st.lifeUsed=true;const amt=.18*(d.mana||0);st.shields.push({label:"Seraph's Embrace Lifeline",types:['magic','physical','true'],left:amt,until:time+3});D.notes.push("Seraph's Embrace Lifeline shield "+Math.round(amt));}
+   for(const sh of st.shields){if(x<=0)break;if(time>sh.until||sh.left<=0||!sh.types.includes(ev.damageType||'magic'))continue;const take=Math.min(sh.left,x);sh.left-=take;x-=take;}
+   return x;
+  },
+  // Guardian Angel: once, back to 50% of base health.
+  revive(hp,baseHp){if(hp<=0&&has('guardian')&&!st.revived){st.revived=true;D.notes.push('Guardian Angel revived them');return .5*baseHp;}return null;},
+  resistMult(time,start){return has('jaksho')&&time>=start+5?1.3:1;}
+ };
+ return D;
+}
+const API={idsFor,procEvents,tracker,defender,modeledIds,NAME_TO_ID};
 root.LabItemPassives=API;if(typeof module!=='undefined')module.exports=API;
 })(typeof window!=='undefined'?window:globalThis);

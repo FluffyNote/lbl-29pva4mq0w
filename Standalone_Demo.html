@@ -2909,10 +2909,22 @@ const ACTIVES={
  i3146:{name:'Hextech Gunblade (Lightning Bolt)',type:'magic',raw:c=>byLv(175,253,c.level)+.30*c.ap},
  i3152:{name:'Hextech Rocketbelt (Supersonic)',type:'magic',raw:c=>135+.15*c.ap}
 };
+// Immolate auras: a tick every second while you deal or take damage (lasts 3 s after the last hit).
+const IMMOLATE={
+ i3068:{name:'Sunfire Aegis (Immolate)',raw:c=>20+.015*(c.bonusHp||0)},
+ i6664:{name:'Hollow Radiance (Immolate)',raw:c=>15+.01*(c.bonusHp||0)},
+ i6660:{name:"Bami's Cinder (Immolate)",raw:()=>15}
+};
+// The first basic attack, with the effect assumed fully charged before the fight.
+const CHARGED={
+ i3084:{name:'Heartsteel (Colossal Consumption)',type:'physical',raw:c=>70+.06*c.maxHp},
+ i3742:{name:"Dead Man's Plate (Shipwrecker)",type:'physical',raw:c=>40+c.baseAd}
+};
 // Burns: applied by ability damage, 3 seconds, refreshed by later abilities.
 const BURNS={
  i6653:{name:"Liandry's Torment burn",type:'magic',every:.5,raw:(c,hp,maxHp)=>.01*maxHp},
- i2503:{name:'Blackfire Torch burn',type:'magic',every:.5,raw:c=>10+.01*c.ap}
+ i2503:{name:'Blackfire Torch burn',type:'magic',every:.5,raw:c=>10+.01*c.ap},
+ i2508:{name:'Fated Ashes burn',type:'magic',every:.5,raw:()=>2.5}
 };
 // Map catalog keys (which may be friendly names) onto wiki ids by item name.
 function idsFor(keys,items){
@@ -2959,6 +2971,14 @@ function procEvents(ids,c,events){
   const apps=abil.map(e=>e.time);const end=apps[apps.length-1]+3;
   for(let t=apps[0]+b.every;t<=end+1e-9;t+=b.every){if(apps.some(a=>a<t-1e-9&&t<=a+3+1e-9))out.push(mk(t,b.name,b.type,(hp,maxHp)=>b.raw(c,hp,maxHp),{tick:true}));}
  }
+ // Immolate auras.
+ if(events.length){const tEnd=events[events.length-1].time+3;for(const [id,o] of Object.entries(IMMOLATE))if(ids.has(id))for(let t=t0+1;t<=tEnd+1e-9;t+=1)out.push(mk(t,o.name,'magic',()=>o.raw(c),{tick:true}));}
+ // Unending Despair: every 4 seconds in combat.
+ if(ids.has('i2502')&&events.length){const tEnd=events[events.length-1].time+3;for(let t=t0+4;t<=tEnd+1e-9;t+=4)out.push(mk(t,'Unending Despair (Anguish)','magic',()=>.03*(c.bonusHp||0),{tick:true}));}
+ // Zeke's Convergence: a 5-second storm after the ultimate.
+ if(ids.has('i3050')){const r=events.find(e=>e.stateKey==='r');if(r)for(let k=1;k<=20;k++)out.push(mk(r.time+.25*k,"Zeke's Convergence (Frostfire Tempest)",'magic',()=>7.5,{tick:true}));}
+ // Charged first attack.
+ if(autos.length)for(const [id,o] of Object.entries(CHARGED))if(ids.has(id))out.push(mk(autos[0].time+.004,o.name,o.type,(hp,maxHp)=>o.raw(c,hp,maxHp)));
  // Malignance: the first ultimate hit leaves a zone, 3 seconds of ticks, and −10 MR.
  if(has(ids,'Malignance')){const r=events.find(e=>e.stateKey==='r');if(r)for(let k=1;k<=12;k++)out.push(mk(r.time+.25*k,'Malignance (Hatefog)','magic',()=>15+.0125*c.ap,{tick:true,mrFlatCut:10,mrCutFrom:r.time,mrCutTo:r.time+3}));}
  return out;
@@ -3006,10 +3026,37 @@ function tracker(ids,c){
  };
  return T;
 }
-const ALL={...SPELLBLADE,...ONHIT,...ENERGIZED,...ABILITY_ONCE,...FIRST_DAMAGE,...ACTIVES,...BURNS};
+const ALL={...SPELLBLADE,...ONHIT,...ENERGIZED,...ABILITY_ONCE,...FIRST_DAMAGE,...ACTIVES,...BURNS,...IMMOLATE,...CHARGED,i2502:1,i3050:1};
 const SPECIAL=Object.values(NAME_TO_ID);
 function modeledIds(){return [...new Set([...Object.keys(ALL),...SPECIAL])];}
-const API={idsFor,procEvents,tracker,modeledIds,NAME_TO_ID};
+// The defending champion's item defenses against a combo (used for the enemy in My damage).
+// keys: item catalog keys the defender holds; d: {level, maxHp, bonusHp, bonusAd, mana, melee}; items: catalog.
+function defender(keys,d,items,lifelineAmount){
+ const has=k=>keys.includes(k);const st={shields:[],annul:keys.some(k=>items[k]&&items[k].limit==='Annul'),lifeUsed:false,revived:false};
+ if(has('kaenic'))st.shields.push({label:'Kaenic Rookern shield',types:['magic'],left:.15*d.maxHp,until:Infinity});
+ const lifeKey=keys.find(k=>items[k]&&items[k].limit==='Lifeline'&&items[k].lifeline);
+ const D={
+  notes:[],
+  // A spell shield blocks the first ability.
+  blocks(ev){if(st.annul&&ev.ability!==false&&!ev.basicAttack&&!ev.itemProc&&!ev.tick){st.annul=false;D.notes.push('Spell shield blocked '+ev.title);return true;}return false;},
+  // Damage after the defender's shields and reductions.
+  absorb(ev,dealt,time,hp,start){
+   let x=dealt;
+   if(has('i3082')&&ev.basicAttack){const cut=Math.min(15,.2*x);x-=cut;}
+   if(!st.lifeUsed&&lifeKey&&hp-x<.3*d.maxHp){const L=items[lifeKey].lifeline;st.lifeUsed=true;
+    const amt=lifelineAmount?lifelineAmount(lifeKey,{level:d.level},{champion:{melee:d.melee},bonusAd:d.bonusAd,bonusHp:d.bonusHp}):0;
+    if(amt>0){st.shields.push({label:items[lifeKey].name+' Lifeline',types:L.types,left:amt,until:time+(L.duration||3)});D.notes.push(items[lifeKey].name+' Lifeline shield '+Math.round(amt));}}
+   if(!st.lifeUsed&&has('seraph')&&hp-x<.3*d.maxHp){st.lifeUsed=true;const amt=.18*(d.mana||0);st.shields.push({label:"Seraph's Embrace Lifeline",types:['magic','physical','true'],left:amt,until:time+3});D.notes.push("Seraph's Embrace Lifeline shield "+Math.round(amt));}
+   for(const sh of st.shields){if(x<=0)break;if(time>sh.until||sh.left<=0||!sh.types.includes(ev.damageType||'magic'))continue;const take=Math.min(sh.left,x);sh.left-=take;x-=take;}
+   return x;
+  },
+  // Guardian Angel: once, back to 50% of base health.
+  revive(hp,baseHp){if(hp<=0&&has('guardian')&&!st.revived){st.revived=true;D.notes.push('Guardian Angel revived them');return .5*baseHp;}return null;},
+  resistMult(time,start){return has('jaksho')&&time>=start+5?1.3:1;}
+ };
+ return D;
+}
+const API={idsFor,procEvents,tracker,defender,modeledIds,NAME_TO_ID};
 root.LabItemPassives=API;if(typeof module!=='undefined')module.exports=API;
 })(typeof window!=='undefined'?window:globalThis);
 
@@ -3193,27 +3240,35 @@ function enemyItems(s){const raw=Array.isArray(s?.enemyItems)?s.enemyItems:[];co
    else if(ITEMS[k]&&!out.includes(k))v=k;}
   out.push(v);}
  return out;}
-function enemyItemStats(s){const sum={hp:0,mr:0,armor:0,ad:0,ap:0,lethality:0,armorPenPct:0,magicPenFlat:0,magicPenPct:0,cost:0};
+function enemyItemStats(s){const sum={hp:0,mr:0,armor:0,ad:0,ap:0,mana:0,lethality:0,armorPenPct:0,magicPenFlat:0,magicPenPct:0,cost:0};
  for(const k of enemyItems(s)){if(k==='none')continue;
   const src=INVENTORY.isBoot(k)?QUESTS.BOOTS[INVENTORY.bootId(k)].base:ITEMS[k];
   for(const key of Object.keys(sum))if(key==='magicPenPct'||key==='armorPenPct'){const v=(Number(src[key])||0)/100;if(v)sum[key]=1-(1-sum[key])*(1-v);}else sum[key]+=Number(src[key])||0;}
+ const ids=enemyItems(s);sum.ap=itemAp(sum.ap,ids,sum.hp,sum.mana);sum.rabadon=ids.includes('i3089');
+ if(ids.includes('bloodmail'))sum.ad+=.025*sum.hp;if(ids.includes('i3004'))sum.ad+=.02*sum.mana;sum.steraks=ids.includes('steraks');
+ sum.abyssal=ids.includes('abyssal');
  return sum;}
 // Threat offensive profile: AP, AD and penetration actually used by its hits.
 function enemyOffense(s){
  const enemy=encounter(s),quest=QUESTS.status(s,'enemy'),level=enemyLevel(s);
  const st=threatStats(enemy.id);
  const EI=enemyItemStats(s);
- const bonusAd=(apValue(s.enemyBonusAd)+EI.ad)*quest.bonusADMultiplier;
  const baseAd=st&&st.adGrowth!==null&&st.adGrowth!==undefined?lv(st.ad,st.adGrowth,level):NaN;
+ const bonusAd=(apValue(s.enemyBonusAd)+EI.ad+(EI.steraks&&Number.isFinite(baseAd)?.5*baseAd:0))*quest.bonusADMultiplier;
  let magicPenFlat=(quest.bonuses.flatMagicPen||0)+EI.magicPenFlat,magicPenPct=1-(1-(typeof enemy.magicPen==='function'?enemy.magicPen(s):0))*(1-(quest.bonuses.percentMagicPen||0))*(1-EI.magicPenPct);
  let lethality=EI.lethality,armorPenPct=1-(1-(typeof enemy.armorPen==='function'?enemy.armorPen(s):0))*(1-EI.armorPenPct),magicAmp=0;
  const gear=gearList(s);
+ if(EI.abyssal&&!gear.includes('abyssal'))magicAmp+=.12; // the enemy's Abyssal Mask curses you
  for(const g of gear){const d=ITEM_DATA.ENEMY_GEAR[g];
   if(d.group==='boots'&&quest.bootId!=='none')continue; // mid-quest boots already equipped
   magicPenFlat+=d.magicPenFlat||0;if(d.magicPenPct)magicPenPct=1-(1-magicPenPct)*(1-d.magicPenPct);
   lethality+=d.lethality||0;if(d.armorPenPct)armorPenPct=1-(1-armorPenPct)*(1-d.armorPenPct);magicAmp+=d.magicAmp||0;}
- return {level,ap:(apValue(s.ap)+EI.ap)*quest.apMultiplier,bonusAd,baseAd,totalAd:baseAd+bonusAd,magicPenFlat,magicPenPct,lethality,armorPenPct,magicAmp,gear};
+ return {level,ap:(apValue(s.ap)+EI.ap)*quest.apMultiplier*(EI.rabadon?1.3:1),bonusAd,baseAd,totalAd:baseAd+bonusAd,magicPenFlat,magicPenPct,lethality,armorPenPct,magicAmp,gear};
 }
+// AP from item passives that convert other stats: Riftmaker (2% bonus health), Archangel's Staff (1% bonus mana),
+// Seraph's Embrace (2% bonus mana). Rabadon's Deathcap (+30% AP) is applied by the caller after this.
+function itemAp(ap,ids,bonusHp,bonusMana){let out=ap;const h=id=>ids.includes(id);
+ if(h('i4633'))out+=.02*Math.max(0,bonusHp);if(h('i3003'))out+=.01*bonusMana;if(h('seraph'))out+=.02*bonusMana;return out;}
 /* ---------------- Your stats ---------------- */
 function rankAt(order,letter,level){return Math.min(letter==='R'?3:5,order.slice(0,clamp(level,1,18)).split('').filter(x=>x===letter).length);}
 const GAREN_ORDER='QEWEEREQEQRQQWWRWW';
@@ -3239,6 +3294,7 @@ function effectiveStats(s,itemId){
  let bonusAd=sum.ad;
  if(has('steraks'))bonusAd+=.50*baseAd; // The Claws That Catch
  if(has('bloodmail'))bonusAd+=.025*bonusHp; // Tyranny
+ if(has('i3004'))bonusAd+=.02*(sum.mana||0); // Manamune Awe: 2% of mana (item mana counted)
  bonusAd*=quest.bonusADMultiplier;
  let bonusArmor=sum.armor+(boot.armor||0),bonusMr=sum.mr+(boot.mr||0);
  const voidborn=has('jaksho')&&!!s.inCombat;
@@ -3251,7 +3307,7 @@ function effectiveStats(s,itemId){
   baseHp,bonusHp,maxHp:baseHp+bonusHp,
   baseMr,bonusMr,mr:baseMr+bonusMr,baseArmor,bonusArmor,armor:baseArmor+bonusArmor,
   baseAd,ad:baseAd+bonusAd,bonusAd,adGrowthKnown,asGrowthKnown,
-  ap:sum.ap*quest.apMultiplier,crit:Math.min(100,sum.crit),lethality:sum.lethality,armorPenPct:sum.armorPenPct/100,
+  ap:itemAp(sum.ap,ids,bonusHp,sum.mana||0)*quest.apMultiplier*(has('i3089')?1.3:1),crit:Math.min(100,sum.crit),lethality:sum.lethality,armorPenPct:sum.armorPenPct/100,
   magicPenFlat:sum.magicPenFlat+(boot.flatMagicPen||0),magicPenPct:1-(1-sum.magicPenPct/100)*(1-(boot.percentMagicPen||0)),
   as:champion.as*(1+lv(0,asGrowthKnown?champion.asGrowth:0,level)/100+sum.as/100+(boot.as||0)/100),voidborn};
  return out;
@@ -3313,7 +3369,7 @@ function simulate(s,itemId,options={}){
  const enemyEvents=ABILITIES.getEvents(enemy,s,ap,off);
  // The enemy's items: damage passives and actives (same rules as your items in My damage).
  const foeIds=ITEM_PROCS?ITEM_PROCS.idsFor(enemyItems(s),ITEMS):new Set();
- const foeCaster=(()=>{const st=threatStats(enemy.id)||{};const EI=enemyItemStats(s);return {ap,baseAd:Number.isFinite(off.baseAd)?off.baseAd:0,bonusAd:off.bonusAd||0,totalAd:Number.isFinite(off.totalAd)?off.totalAd:0,level:off.level,maxHp:(Number.isFinite(st.hp)?lv(st.hp,st.hpGrowth||0,off.level):0)+EI.hp,melee:st.melee!==false,lethality:off.lethality||0,crit:0};})();
+ const foeCaster=(()=>{const st=threatStats(enemy.id)||{};const EI=enemyItemStats(s);return {ap,baseAd:Number.isFinite(off.baseAd)?off.baseAd:0,bonusAd:off.bonusAd||0,totalAd:Number.isFinite(off.totalAd)?off.totalAd:0,level:off.level,maxHp:(Number.isFinite(st.hp)?lv(st.hp,st.hpGrowth||0,off.level):0)+EI.hp,melee:st.melee!==false,lethality:off.lethality||0,crit:0,bonusHp:EI.hp};})();
  const foeProcs=ITEM_PROCS&&foeIds.size?ITEM_PROCS.procEvents(foeIds,foeCaster,enemyEvents):[];
  const foeT=ITEM_PROCS&&foeIds.size?ITEM_PROCS.tracker(foeIds,foeCaster):null;
  const allEvents=[...enemyEvents,...foeProcs,...SEQUENCE.additionalEvents(s)].sort((a,b)=>a.time-b.time);
@@ -3437,6 +3493,7 @@ function simulate(s,itemId,options={}){
   let mitigated=damageType==='true'?rawIn:damageType==='physical'?physical(rawIn,effArmor):magic(rawIn,effMr)*(1+off.magicAmp);
   if(foeT&&event.kind==='hit'){const m=foeT.amp(event,time,hp,maxHp,stats.bonusHp,allEvents.length?allEvents[0].time:0);if(m!==1){mitigated*=m;notes.push('Enemy items +'+Math.round((m-1)*100)+'%');}}
   if(plating&&event.basicAttack){mitigated*=1-plating;notes.push('Plating −10%');}
+  if(has('i3082')&&event.basicAttack&&event.kind==='hit'){const cut=Math.min(15,.2*mitigated);mitigated-=cut;reduceAmount+=cut;notes.push("Warden's Mail −"+Math.round(cut));}
   const meditate=hero.id==='yi'&&s.meditate===String(stateKey||'').toUpperCase()&&event.meditateEligible!==false&&event.kind==='hit';
   if(meditate){const reduced=mitigated*.70;mitigated-=reduced;reduceAmount+=reduced;}
   // Courage reduces all incoming damage, true damage included, for 4 s.
@@ -3792,18 +3849,24 @@ function combo(s,itemId){
  // Your items' damage passives and actives (same rules as the enemy's items against you).
  const IP=root.LabItemPassives||(typeof require==='function'?require('./item_passives.js'):null);
  const ownIds=IP?IP.idsFor(E.INVENTORY.installed(s,itemId,E.ITEMS),E.ITEMS):new Set();
- const caster={ap,baseAd:st.baseAd,bonusAd:st.bonusAd,totalAd:st.ad,level,maxHp:st.maxHp,melee:hero.melee!==false,lethality:st.lethality||0,crit:st.crit||0};
+ const caster={ap,baseAd:st.baseAd,bonusAd:st.bonusAd,totalAd:st.ad,level,maxHp:st.maxHp,bonusHp:st.bonusHp,melee:hero.melee!==false,lethality:st.lethality||0,crit:st.crit||0};
  const queue=[...base,...(IP?IP.procEvents(ownIds,caster,base):[])].sort((a,b)=>a.time-b.time);
  const T=IP?IP.tracker(ownIds,caster):null;
+ // The enemy's item defenses: spell shields, Lifeline shields, Kaenic, Warden's Mail, Jak'Sho, Guardian Angel.
+ const EI=E.enemyItemStats(s),foe=E.threatStats(E.encounter(s).id)||{};
+ const D=IP&&IP.defender?IP.defender(E.enemyItems(s),{level:target.level,maxHp:target.maxHp,bonusHp:EI.hp,bonusAd:EI.ad,mana:EI.mana,melee:foe.melee!==false},E.ITEMS,E.lifelineAmount):null;
+ const ownAbyssal=E.INVENTORY.installed(s,itemId,E.ITEMS).includes('abyssal');
  const startPct=healthPct(s),maxHp=target.maxHp;let hp=maxHp*startPct/100;const startHp=hp;
  const t0=queue.length?queue[0].time:0;
- let priorRaw=0,priorAbilityHits=0,lastDealt=0,priorDealt=0,approx=false,executed=false;const hits=[];
+ let priorRaw=0,priorAbilityHits=0,lastDealt=0,priorDealt=0,approx=false,executed=false,revivedHp=0;const hits=[];
  for(let qi=0;qi<queue.length;qi++){
   const ev=queue[qi];if(hp<=0)break;
   const ctx={...ctx0,priorRaw,priorAbilityHits,lastDealt,priorDealt,s:sp};
   let raw=Number(ev.raw(Math.max(0,hp),maxHp,ctx))||0;if(!(raw>0))raw=0;
-  const armor=E.armorAfterPen(target.armor,{reductionPct:T?T.armorCut():0,penPct:1-(1-(st.armorPenPct||0))*(1-(ev.armorPenPct||0)),lethality:st.lethality||0});
-  const mrNow=Math.max(0,target.mr*(1-(T?T.mrCutPct():0))-(T?T.mrCutFlat(ev.time):0));
+  const rm=D?D.resistMult(ev.time,t0):1;
+  if(D&&D.blocks(ev)){hits.push({id:ev.id,title:ev.title+' (blocked by their spell shield)',time:ev.time,type:ev.damageType||'magic',raw:0,damage:0,extras:[],approx:false,item:false});if(ev.ability!==false)priorAbilityHits++;continue;}
+  const armor=E.armorAfterPen(target.armor+EI.armor*(rm-1),{reductionPct:T?T.armorCut():0,penPct:1-(1-(st.armorPenPct||0))*(1-(ev.armorPenPct||0)),lethality:st.lethality||0});
+  const mrNow=Math.max(0,(target.mr+EI.mr*(rm-1))*(1-(T?T.mrCutPct():0))-(T?T.mrCutFlat(ev.time):0));
   const magicMR=E.QUESTS.magicPenetratedMR(mrNow,st.magicPenFlat||0,st.magicPenPct||0);
   const type=ev.damageType||'magic';
   let dealt=type==='true'?raw:type==='physical'?E.physical(raw,armor):E.magic(raw,magicMR);
@@ -3813,8 +3876,11 @@ function combo(s,itemId){
    if(st.onHit){const d=E.magic(st.onHit,magicMR);dealt+=d;extras.push('item magic on-hit');}
   }
   if(T){const m=T.amp(ev,ev.time,hp,maxHp,target.itemHp||0,t0);if(m!==1){dealt*=m;extras.push('+'+Math.round((m-1)*100)+'% from items');}}
+  if(ownAbyssal&&type==='magic'){dealt*=1.12;extras.push('Abyssal Mask +12%');}
+  if(D){const after=D.absorb(ev,dealt,ev.time,hp,t0);if(after<dealt)extras.push('−'+Math.round(dealt-after)+' by their items');dealt=after;}
   if(type!=='true')priorRaw+=raw;if(ev.ability!==false)priorAbilityHits++;
   lastDealt=dealt;priorDealt+=dealt;hp-=dealt;if(ev.approx)approx=true;
+  if(D&&hp<=0){const back=D.revive(hp,target.maxHp-EI.hp);if(back!==null){hits.push({id:ev.id,title:ev.title,time:ev.time,type,raw,damage:dealt,extras,approx:!!ev.approx,item:!!ev.itemProc});hits.push({id:'GA',title:'Guardian Angel revives them ('+Math.round(back)+' HP)',time:ev.time,type:'true',raw:0,damage:0,extras:[],approx:false,item:true});revivedHp+=back;hp=back;continue;}}
   hits.push({id:ev.id,title:ev.title,time:ev.time,type,raw,damage:dealt,extras,approx:!!ev.approx,item:!!ev.itemProc});
   if(T){const r=T.after(ev,dealt,ev.time,hp,maxHp);
    if(r.execute){hits.push({id:'EXECUTE',title:'The Collector execute (below 5% health)',time:ev.time,type:'true',raw:hp,damage:hp,extras:[],approx:false,item:true});hp=0;executed=true;}
@@ -3824,8 +3890,8 @@ function combo(s,itemId){
  const by={physical:0,magic:0,true:0};for(const h of hits)by[h.type]=(by[h.type]||0)+h.damage;
  const ranks=['q','w','eSpell','r'].map(k=>({q:'Q',w:'W',eSpell:'E',r:'R'})[k]+' '+(sp[k+'Rank']||0)).join(' · ');
  return {ready:true,player:hero.name,item:(E.ITEMS[itemId]||E.ITEMS.none).name,target,level,ap,ad:st.ad,hits,total,byType:by,
-  executed,itemHits:hits.filter(h=>h.item).length,startHp,targetPctLeft:Math.max(0,(startHp-total)/maxHp*100),coversTarget:total>=startHp,approx,ranks,notes:model.notes||'',
-  scope:'Your ability combo with the same patch-verified formulas used when this champion is your enemy. Items: damage passives and actives are included (energized items start charged, actives are used once at the start). Not included: rune and keystone damage, crits, and the target\'s item passives, shields, healing or dodging. The target\'s stats are its level-based stats plus the enemy items you set.'};
+  executed,revivedHp,defenseNotes:D?D.notes:[],itemHits:hits.filter(h=>h.item).length,startHp,targetPctLeft:Math.max(0,hp/maxHp*100),coversTarget:hp<=0,approx,ranks,notes:model.notes||'',
+  scope:'Your ability combo with the same patch-verified formulas used when this champion is your enemy. Items: damage passives and actives are included (energized items start charged, actives are used once at the start). Not included: rune and keystone damage, crits, and the target\'s healing, Zhonya\'s timing or dodging. The enemy\'s defensive items (spell shields, Lifeline shields, Kaenic Rookern, Warden\'s Mail, Jak\'Sho, Guardian Angel) are included. The target\'s stats are its level-based stats plus the enemy items you set.'};
 }
 function comboCompare(s){
  const current=combo(s,s.base),alternative=combo(s,s.test);
