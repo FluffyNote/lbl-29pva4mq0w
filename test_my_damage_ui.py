@@ -25,6 +25,15 @@ with sync_playwright() as p:
     for word in ['Orb of Deception','ITEM SWITCH CHANGE','rune and keystone damage']:
         assert word in modal,(word,modal[:600])
     assert 'NaN' not in modal and 'undefined' not in modal
+    assert 'Counted in these numbers' in modal and 'no role quest reward' in modal,modal[:900]
+    # Items and quests you set are counted.
+    page.locator(".modal [data-action=\"close-modal\"]").first.click();page.wait_for_timeout(150)
+    page.evaluate("()=>window.__LAB_TEST__.setState({sharedItems:['shadowflame','none','none','none','none'],playerRole:'mid',playerQuest:true})");page.wait_for_timeout(150)
+    page.locator('#myDamageBtn').click();page.wait_for_timeout(200)
+    modal2=page.locator('#modalRoot').inner_text()
+    i=modal2.find('Counted in');assert 'Shadowflame' in modal2 and 'quest reward' in modal2[i:i+300] and 'no role quest' not in modal2[i:i+300],modal2[i:i+300]
+    page.locator('.modal [data-action="inventory"]').click();page.wait_for_timeout(200)
+    assert page.locator('#modalRoot').is_visible()
     assert not errors,errors
     b.close()
 print('test_my_damage_ui: ok')

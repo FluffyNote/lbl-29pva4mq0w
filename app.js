@@ -504,6 +504,11 @@ function viewTradeoffs(){
  <div class="disc-buttons"><button class="button-primary" data-action="view-decision">← Back to item explanation</button><button class="button-secondary" data-action="view-offense">Inspect individual abilities</button><button class="button-secondary" data-action="view-response">Can I respond after the burst?</button></div>`;
  popup('Find your trade-off',body,'Focused '+E.PATCH+' mechanics snapshot · no full-build or win prediction');
 }
+function buildLine(){
+ const inv=E.INVENTORY.normalized(s,E.ITEMS).shared.filter(x=>x!=='none').map(k=>(E.ITEMS[k]||{}).name).filter(Boolean);
+ const q=E.QUESTS.status(s,'player');
+ return `Counted in these numbers: ${inv.length?'your other items ('+inv.join(', ')+')':'no other items yet'}, the item being compared in each column, and ${q.completed?'your completed '+q.roleName+' quest reward':'no role quest reward'}.`;
+}
 function comboHtml(){
  const c=O.comboCompare?O.comboCompare(s):{ready:false,reason:'Combo model not loaded.'};
  if(!c.ready)return `<h3>Your full combo</h3><p class="disc-caveat">${safe(c.reason)}</p>`;
@@ -514,6 +519,7 @@ function comboHtml(){
  <p>Every ability you have at level ${a.level} (${safe(a.ranks)}), using the same patch-verified formulas as when ${safe(a.player)} is the enemy, with your items' AP ${fmt(a.ap)} and AD ${fmt(a.ad)}.</p>
  <div class="disc-stats"><div><small>${safe(a.item)}</small><strong>${fmt(a.total)}</strong><small>${safe(left(a))}</small></div><div><small>${safe(b.item)}</small><strong>${fmt(b.total)}</strong><small>${safe(left(b))}</small></div><div><small>ITEM SWITCH CHANGE</small><strong class="${c.change>=0?'positive':'danger'}">${signed(c.change)}</strong></div></div>
  <div class="disc-table-wrap"><table class="disc-table"><thead><tr><th>Hit</th><th>Type</th><th>${safe(a.item)}</th><th>${safe(b.item)}</th></tr></thead><tbody>${rows}</tbody></table></div>
+ <p>${safe(buildLine())}</p><div class="disc-buttons"><button class="button-secondary" data-action="inventory">Change my items</button><button class="button-secondary" data-action="role-quests">Change my role quest</button></div>
  <p class="disc-caveat">${safe(a.scope)}${a.approx?' * Some by-level values are estimates between the level 1 and 18 numbers.':''}</p>`;
 }
 function viewOffense(){
