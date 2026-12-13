@@ -22,7 +22,7 @@ def init(page,html,css,scripts):
     html=re.sub(r'<script src="[^"]+"></script>','',html)
     html=html.replace('<link rel="stylesheet" href="style.css">','<style>'+css+'</style>')
     page.set_content(html)
-    page.evaluate("() => {const store={};Object.defineProperty(window,'localStorage',{configurable:true,value:{getItem:k=>store[k]??null,setItem:(k,v)=>store[k]=String(v),removeItem:k=>delete store[k]}})}")
+    page.evaluate("() => {const store={'lbl:last':'{}'};Object.defineProperty(window,'localStorage',{configurable:true,value:{getItem:k=>store[k]??null,setItem:(k,v)=>store[k]=String(v),removeItem:k=>delete store[k]}})}")
     for code in scripts:page.add_script_tag(content=code)
 
 with sync_playwright() as p:

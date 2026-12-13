@@ -11,7 +11,7 @@ CURRENT=PRIOR[:3]+['role_quests.js','inventory.js']+PRIOR[3:-1]+['response_model
 def inject(page,html,css,script_sources):
     shell=re.sub(r'<script src="[^"]+"></script>','',html)
     page.set_content(shell.replace('<link rel="stylesheet" href="style.css">','<style>'+css+'</style>'))
-    page.evaluate("() => {const store={};Object.defineProperty(window,'localStorage',{configurable:true,value:{getItem:k=>store[k]??null,setItem:(k,v)=>store[k]=String(v),removeItem:k=>delete store[k]}})}")
+    page.evaluate("() => {const store={'lbl:last':'{}'};Object.defineProperty(window,'localStorage',{configurable:true,value:{getItem:k=>store[k]??null,setItem:(k,v)=>store[k]=String(v),removeItem:k=>delete store[k]}})}")
     for src in script_sources:page.add_script_tag(content=src)
 with sync_playwright() as p:
     browser=p.chromium.launch(headless=True,executable_path=(__import__('os').environ.get('CHROMIUM_PATH') or None),args=['--no-sandbox','--disable-gpu'])
@@ -102,7 +102,7 @@ with sync_playwright() as p:
     standalone=context.new_page();standalone.on('pageerror',lambda e:errors.append('standalone: '+str(e)))
     standalone.set_content((ROOT/'Standalone_Demo.html').read_text())
     assert standalone.evaluate("typeof window.LabResponse.inspect")=='function'
-    assert standalone.locator('#testHealth').inner_text()=='+121 HP'
+    assert standalone.evaluate('window.__LAB_TEST__.getState().level')==1  # a fresh visit starts blank
     assert not errors,errors
     print('PASS: unchanged original homepage, shield gating, 1/2/4 sec events, Q/R independent actions, detail inspection, new controls, full roster, mobile, standalone')
     browser.close()

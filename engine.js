@@ -144,7 +144,7 @@ function getSupport(s){
 /* ---------------- State ---------------- */
 function apValue(v,fallback=0){const n=Number(v);return Number.isFinite(n)&&n>=0?Math.floor(n):fallback;}
 const DEFAULT={player:'yi',opponent:'veigar',level:11,veigarLevel:11,ap:610,hpPct:82,q:true,w:true,r:true,eSpell:true,pSpell:false,meditate:'none',base:'wits',test:'maw',qRank:5,wRank:3,rRank:2,eSpellRank:1,gold:3200,window:4,ult:true,e:true,enemyHpPct:100,activeEvent:'R',tab:'survive',shieldState:'prepared',physicalFollowUp:0,playerRole:'none',enemyRole:'none',playerQuest:false,enemyQuest:false,playerBoot:'none',enemyBoot:'none',playerTeleportShield:false,sharedItems:INVENTORY.EMPTY(),botBoot:'none',
- enemyBonusAd:0,enemyGear:[],modelOptions:{},garenW:'none',defUse:{},zhonyaAt:'none',locketAt:'none',runes:{},summoners:{},consumables:{},inCombat:false,forceStacks:0};
+ enemyBonusAd:0,enemyGear:[],modelOptions:{},garenW:'none',defUse:{},zhonyaAt:'none',locketAt:'none',runes:{},summoners:{},consumables:{},inCombat:false,forceStacks:0,enemyItems:[]};
 function clamp(v,lo,hi){return Math.max(lo,Math.min(hi,Number(v)||0))}
 function lv(base,growth,level){const n=clamp(level,1,20)-1;return base+growth*n*(0.7025+0.0175*n)}
 function magic(raw,mr){return raw*(mr>=0?100/(100+mr):2-100/(100-mr))}
@@ -163,20 +163,36 @@ function byLevel(min,max,level){return min+(max-min)*(clamp(level,1,18)-1)/17;}
 function gearList(s){const raw=Array.isArray(s?.enemyGear)?s.enemyGear:[];const seen=new Set();const out=[];
  for(const g of raw){const def=ITEM_DATA.ENEMY_GEAR[g];if(!def||seen.has(g))continue;
   if(def.group&&out.some(o=>ITEM_DATA.ENEMY_GEAR[o].group===def.group))continue;seen.add(g);out.push(g);}return out;}
+// The enemy's own build: up to 6 items from the same patch catalog (plus one pair of boots).
+// Their AP/AD/penetration add to what you entered; their HP/armor/MR make the enemy tougher.
+const ENEMY_SLOTS=6;
+function enemyItems(s){const raw=Array.isArray(s?.enemyItems)?s.enemyItems:[];const out=[];let boots=false;
+ for(let i=0;i<ENEMY_SLOTS;i++){const k=raw[i];let v='none';
+  if(typeof k==='string'&&k!=='none'){
+   if(INVENTORY.isBoot(k)){if(!boots){boots=true;v=k;}}
+   else if(ITEMS[k]&&!out.includes(k))v=k;}
+  out.push(v);}
+ return out;}
+function enemyItemStats(s){const sum={hp:0,mr:0,armor:0,ad:0,ap:0,lethality:0,armorPenPct:0,magicPenFlat:0,magicPenPct:0,cost:0};
+ for(const k of enemyItems(s)){if(k==='none')continue;
+  const src=INVENTORY.isBoot(k)?QUESTS.BOOTS[INVENTORY.bootId(k)].base:ITEMS[k];
+  for(const key of Object.keys(sum))if(key==='magicPenPct'||key==='armorPenPct'){const v=(Number(src[key])||0)/100;if(v)sum[key]=1-(1-sum[key])*(1-v);}else sum[key]+=Number(src[key])||0;}
+ return sum;}
 // Threat offensive profile: AP, AD and penetration actually used by its hits.
 function enemyOffense(s){
  const enemy=encounter(s),quest=QUESTS.status(s,'enemy'),level=enemyLevel(s);
  const st=threatStats(enemy.id);
- const bonusAd=apValue(s.enemyBonusAd)*quest.bonusADMultiplier;
+ const EI=enemyItemStats(s);
+ const bonusAd=(apValue(s.enemyBonusAd)+EI.ad)*quest.bonusADMultiplier;
  const baseAd=st&&st.adGrowth!==null&&st.adGrowth!==undefined?lv(st.ad,st.adGrowth,level):NaN;
- let magicPenFlat=quest.bonuses.flatMagicPen||0,magicPenPct=1-(1-(typeof enemy.magicPen==='function'?enemy.magicPen(s):0))*(1-(quest.bonuses.percentMagicPen||0));
- let lethality=0,armorPenPct=typeof enemy.armorPen==='function'?enemy.armorPen(s):0,magicAmp=0;
+ let magicPenFlat=(quest.bonuses.flatMagicPen||0)+EI.magicPenFlat,magicPenPct=1-(1-(typeof enemy.magicPen==='function'?enemy.magicPen(s):0))*(1-(quest.bonuses.percentMagicPen||0))*(1-EI.magicPenPct);
+ let lethality=EI.lethality,armorPenPct=1-(1-(typeof enemy.armorPen==='function'?enemy.armorPen(s):0))*(1-EI.armorPenPct),magicAmp=0;
  const gear=gearList(s);
  for(const g of gear){const d=ITEM_DATA.ENEMY_GEAR[g];
   if(d.group==='boots'&&quest.bootId!=='none')continue; // mid-quest boots already equipped
   magicPenFlat+=d.magicPenFlat||0;if(d.magicPenPct)magicPenPct=1-(1-magicPenPct)*(1-d.magicPenPct);
   lethality+=d.lethality||0;if(d.armorPenPct)armorPenPct=1-(1-armorPenPct)*(1-d.armorPenPct);magicAmp+=d.magicAmp||0;}
- return {level,ap:apValue(s.ap)*quest.apMultiplier,bonusAd,baseAd,totalAd:baseAd+bonusAd,magicPenFlat,magicPenPct,lethality,armorPenPct,magicAmp,gear};
+ return {level,ap:(apValue(s.ap)+EI.ap)*quest.apMultiplier,bonusAd,baseAd,totalAd:baseAd+bonusAd,magicPenFlat,magicPenPct,lethality,armorPenPct,magicAmp,gear};
 }
 /* ---------------- Your stats ---------------- */
 function rankAt(order,letter,level){return Math.min(letter==='R'?3:5,order.slice(0,clamp(level,1,18)).split('').filter(x=>x===letter).length);}
@@ -301,7 +317,7 @@ function simulate(s,itemId,options={}){
   const hp1=coAt('potionAt');if(hp1!==null)hots.push({start:hp1,end:hp1+15,rate:8,cons:true}); // Health Potion: 120 over 15 s
   const hp2=coAt('refillAt');if(hp2!==null)hots.push({start:hp2,end:hp2+12,rate:100/12,cons:true});} // Refillable Potion: 100 over 12 s
  let bone=RU.bonePlating?{state:'ready',until:0,left:0}:null,orbUsed=false,guardUsed=false,windUsed=false,runeHealed=0;const guardLog=[];
- const foe=(()=>{try{const st=threatStats(encounter(s).id),L=enemyLevel(s);if(!st||!Number.isFinite(st.hp))return null;return {maxHp:lv(st.hp,st.hpGrowth||0,L),armor:lv(st.armor,st.armorGrowth||0,L)+(Number(s.enemyBonusArmor)||0),mr:lv(st.mr,st.mrGrowth||0,L)+(Number(s.enemyBonusMr)||0),bonusHp:Number(s.enemyBonusHp)||0};}catch(e){return null;}})();
+ const foe=(()=>{try{const st=threatStats(encounter(s).id),L=enemyLevel(s);if(!st||!Number.isFinite(st.hp))return null;const EI=enemyItemStats(s);return {maxHp:lv(st.hp,st.hpGrowth||0,L)+EI.hp,armor:lv(st.armor,st.armorGrowth||0,L)+(Number(s.enemyBonusArmor)||0)+EI.armor,mr:lv(st.mr,st.mrGrowth||0,L)+(Number(s.enemyBonusMr)||0)+EI.mr,bonusHp:(Number(s.enemyBonusHp)||0)+EI.hp};}catch(e){return null;}})();
  const activate=(act,time)=>{act.done=true;const tool=act.tool,c=ABILITIES.defenseContext(tool,stats,Math.max(0,hp),foe),lbl=tool.name+' ('+tool.key+')';
   for(const fx of tool.fx){
    if(fx.t==='shield')addShield('def_'+tool.key,lbl,dval(fx.amount,c),fx.types==='all'?'all':new Set([].concat(fx.types)),time,fx.dur,fx.decay);
@@ -460,8 +476,9 @@ function autoSample(s,id){
  const enemyQuest=QUESTS.status(s,'enemy');
  const level=enemyLevel(s);
  const t=threatStats(enemy.id);
- const targetArmor=lv(t.armor,t.armorGrowth,level)+(enemyQuest.bonuses.armor||0);
- const targetMR=lv(t.mr,t.mrGrowth,level)+(enemyQuest.bonuses.mr||0);
+ const EI=enemyItemStats(s);
+ const targetArmor=lv(t.armor,t.armorGrowth,level)+(enemyQuest.bonuses.armor||0)+EI.armor;
+ const targetMR=lv(t.mr,t.mrGrowth,level)+(enemyQuest.bonuses.mr||0)+EI.mr;
  const isYi=stats.champion.id==='yi';
  if(!PLAYERS[stats.champion.id]&&(!stats.adGrowthKnown||!stats.asGrowthKnown))
   return {damage:0,hitCount:0,perHit:0,approximate:true,available:false,reason:`${stats.champion.name}'s AD or attack-speed growth is not verified in this bundle, so no attack estimate is shown.`};
@@ -626,7 +643,7 @@ function explainDecision(s){
   thresholds:{current:survivalThreshold(s,s.base),alternative:survivalThreshold(s,s.test)},
   scope:`Deterministic selected events against ${enemy.name}; modeled item effects only. Autos are an illustrative 4-second sample.`,};
 }
-const API={QUESTS,ABILITIES,SEQUENCE,INVENTORY,ITEMS,ITEM_DATA,STATS,PATCH,ROSTER,ROSTER_LIST:rosterAPI.CHAMPIONS,PLAYERS,player,threatStats,ENCOUNTERS,encounter,enemyOffense,enemyLevel,gearList,apValue,DEFAULT,SOURCES,clamp,lv,magic,physical,armorAfterPen,effectiveStats,runesOf,lifelineAmount,
+const API={QUESTS,ABILITIES,SEQUENCE,INVENTORY,ITEMS,ITEM_DATA,STATS,PATCH,ROSTER,ROSTER_LIST:rosterAPI.CHAMPIONS,PLAYERS,player,threatStats,ENCOUNTERS,encounter,enemyOffense,enemyLevel,gearList,enemyItems,enemyItemStats,ENEMY_SLOTS,apValue,DEFAULT,SOURCES,clamp,lv,magic,physical,armorAfterPen,effectiveStats,runesOf,lifelineAmount,
  simulate,evaluate,suggestions,discoveries,legalAlternatives,breakpoint,breakpointFor,survivalThreshold,damageProfile,autoSample,exploreThreatAP,explainDecision,importRiotData,getRiotStatus,getSupport,CHAMPION_URL:rosterAPI.CHAMPION_URL,DD_PATCH:rosterAPI.PATCH,versionNumber};
 root.LabEngine=API;if(typeof module!=='undefined')module.exports=API;
 })(typeof window!=='undefined'?window:globalThis);

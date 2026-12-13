@@ -18,7 +18,7 @@ def install(page, source):
     html=re.sub(r'<script src="[^"]+"></script>','',html)
     html=html.replace('<link rel="stylesheet" href="style.css">','<style>'+read('style.css')+'</style>')
     page.set_content(html)
-    page.evaluate("""() => {const store={};Object.defineProperty(window,'localStorage',{configurable:true,value:{getItem:k=>store[k]??null,setItem:(k,v)=>store[k]=String(v),removeItem:k=>delete store[k]}})}""")
+    page.evaluate("""() => {const store={'lbl:last':'{}'};Object.defineProperty(window,'localStorage',{configurable:true,value:{getItem:k=>store[k]??null,setItem:(k,v)=>store[k]=String(v),removeItem:k=>delete store[k]}})}""")
     for script in SCRIPTS:
         if not isinstance(source,Path) and script=='inventory.js':continue
         page.add_script_tag(content=read(script))
@@ -100,7 +100,7 @@ with sync_playwright() as p:
     # Shipped standalone exactly matches split sources and default UI.
     standalone=context.new_page();standalone.on('pageerror',lambda e:errors.append('standalone: '+str(e)))
     standalone.set_content((ROOT/'Standalone_Demo.html').read_text())
-    assert standalone.locator('#baseHealth').inner_text()=='−126 HP'
+    assert standalone.evaluate('window.__LAB_TEST__.getState().level')==1  # a fresh visit starts blank
     standalone.locator('#roleQuestStatus').click()
     standalone.locator('#playerRole').select_option('top')
     assert standalone.locator('#playerBoot').count()==0

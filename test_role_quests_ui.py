@@ -15,7 +15,7 @@ with sync_playwright() as p:
     html=(ROOT/'index.html').read_text()
     shell=re.sub(r'<script src="[^"]+"></script>','',html).replace('<link rel="stylesheet" href="style.css">','<style>'+(ROOT/'style.css').read_text()+'</style>')
     page.set_content(shell)
-    page.evaluate("""() => {const store={};Object.defineProperty(window,'localStorage',{configurable:true,value:{getItem:k=>store[k]??null,setItem:(k,v)=>store[k]=String(v),removeItem:k=>delete store[k]}})}""")
+    page.evaluate("""() => {const store={'lbl:last':'{}'};Object.defineProperty(window,'localStorage',{configurable:true,value:{getItem:k=>store[k]??null,setItem:(k,v)=>store[k]=String(v),removeItem:k=>delete store[k]}})}""")
     for name in SCRIPTS:page.add_script_tag(content=(ROOT/name).read_text())
     assert page.locator('#baseHealth').inner_text()=='−126 HP'
     assert page.locator('#testHealth').inner_text()=='+121 HP'
@@ -68,13 +68,14 @@ with sync_playwright() as p:
     page.screenshot(path=str(ROOT/'Role_Quests_Mobile.png'),animations='disabled')
     page.locator('[data-action="close-modal"]').click()
     page.locator('[data-action="reset"]').click()
-    assert page.locator('#testHealth').inner_text()=='+121 HP'
+    st=page.evaluate('window.__LAB_TEST__.getState()')
+    assert st['level']==1 and st['base']=='none' and st['test']=='none' and st['ap']==0,st
     assert 'Not set' in page.locator('#roleQuestStatus').inner_text()
     # Standalone output has all modules in the right order and same live page.
     standalone=context.new_page();standalone.on('pageerror',lambda e:errors.append('standalone: '+str(e)))
     standalone.set_content((ROOT/'Standalone_Demo.html').read_text())
     assert standalone.evaluate('window.LabRoleQuests.ROLES.mid.points')==1350
-    assert standalone.locator('#testHealth').inner_text()=='+121 HP'
+    assert standalone.evaluate('window.__LAB_TEST__.getState().level')==1  # a fresh visit starts blank
     assert standalone.locator('[data-action="role-quests"]').count()==1
     assert not errors,errors
     print('PASS: role quest desktop/mobile controls, levels 19–20, mid boots/AP, survival, save/share, reset, standalone, no errors')

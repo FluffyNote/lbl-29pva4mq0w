@@ -10,7 +10,7 @@ SCRIPT=['data/champion_stats.js','data/items_catalog.js','data/items.js','roster
 def install(page, html, css, files):
     html=re.sub(r'<script src="[^"]+"></script>','',html)
     page.set_content(html.replace('<link rel="stylesheet" href="style.css">','<style>'+css+'</style>'))
-    page.evaluate("() => {const store={};Object.defineProperty(window,'localStorage',{configurable:true,value:{getItem:k=>store[k]||null,setItem:(k,v)=>store[k]=String(v),removeItem:k=>delete store[k]}})}")
+    page.evaluate("() => {const store={'lbl:last':'{}'};Object.defineProperty(window,'localStorage',{configurable:true,value:{getItem:k=>store[k]||null,setItem:(k,v)=>store[k]=String(v),removeItem:k=>delete store[k]}})}")
     for src in files: page.add_script_tag(content=src)
 with sync_playwright() as p:
     browser=p.chromium.launch(headless=True,executable_path=(__import__('os').environ.get('CHROMIUM_PATH') or None),args=['--no-sandbox','--disable-gpu'])

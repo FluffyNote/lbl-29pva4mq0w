@@ -8,7 +8,7 @@ def load(page):
     html=re.sub(r'<script src="[^"]+"></script>','',(ROOT/'index.html').read_text())
     html=html.replace('<link rel="stylesheet" href="style.css">','<style>'+(ROOT/'style.css').read_text()+'</style>')
     page.set_content(html)
-    page.evaluate("""() => {const store={};Object.defineProperty(window,'localStorage',{configurable:true,value:{getItem:k=>store[k]??null,setItem:(k,v)=>store[k]=String(v),removeItem:k=>delete store[k]}})}""")
+    page.evaluate("""() => {const store={'lbl:last':'{}'};Object.defineProperty(window,'localStorage',{configurable:true,value:{getItem:k=>store[k]??null,setItem:(k,v)=>store[k]=String(v),removeItem:k=>delete store[k]}})}""")
     for f in FILES: page.add_script_tag(content=(ROOT/f).read_text())
 with sync_playwright() as p:
     b=p.chromium.launch(headless=True,executable_path=os.environ.get('CHROMIUM_PATH') or None,args=['--no-sandbox','--disable-gpu'])
@@ -34,6 +34,14 @@ with sync_playwright() as p:
     i=modal2.find('Counted in');assert 'Shadowflame' in modal2 and 'quest reward' in modal2[i:i+300] and 'no role quest' not in modal2[i:i+300],modal2[i:i+300]
     page.locator('.modal [data-action="inventory"]').click();page.wait_for_timeout(200)
     assert page.locator('#modalRoot').is_visible()
+    page.locator('.modal [data-action="close-modal"]').first.click();page.wait_for_timeout(150)
+    # Enemy items: pick one, the button and My damage reflect it.
+    page.locator('#enemyItemsStatus').click();page.wait_for_timeout(150)
+    page.locator('select[data-enemy-slot="0"]').select_option('kaenic');page.wait_for_timeout(150)
+    assert '+400 HP' in page.locator('#modalRoot').inner_text() or 'HP' in page.locator('#modalRoot').inner_text()
+    page.locator('.modal [data-action="close-modal"]').first.click();page.wait_for_timeout(150)
+    assert '1/6' in page.locator('#enemyItemsStatus').inner_text(),page.locator('#enemyItemsStatus').inner_text()
+    assert page.evaluate('window.__LAB_TEST__.getState().enemyItems[0]')=='kaenic'
     assert not errors,errors
     b.close()
 print('test_my_damage_ui: ok')

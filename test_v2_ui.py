@@ -9,7 +9,7 @@ def load(page,hash_=''):
     html=(ROOT/'index.html').read_text().replace('<link rel="stylesheet" href="style.css">','<style>'+(ROOT/'style.css').read_text()+'</style>')
     html=re.sub(r'<script src="[^"]+"></script>','',html)
     page.set_content(html)
-    page.evaluate("""h => {const store={};Object.defineProperty(window,'localStorage',{configurable:true,value:{getItem:k=>store[k]??null,setItem:(k,v)=>store[k]=String(v),removeItem:k=>delete store[k]}}); if(h) history.replaceState(null,'',location.pathname+h);}""",hash_)
+    page.evaluate("""h => {const store={'lbl:last':'{}'};Object.defineProperty(window,'localStorage',{configurable:true,value:{getItem:k=>store[k]??null,setItem:(k,v)=>store[k]=String(v),removeItem:k=>delete store[k]}}); if(h) history.replaceState(null,'',location.pathname+h);}""",hash_)
     for s in SCRIPTS:page.add_script_tag(content=(ROOT/s).read_text())
 with sync_playwright() as p:
     b=p.chromium.launch(headless=True,executable_path=(os.environ.get('CHROMIUM_PATH') or None),args=['--no-sandbox','--disable-gpu'])

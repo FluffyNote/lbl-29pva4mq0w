@@ -25,3 +25,12 @@ assert(zedAd>zedNone,`AD item raises Zed combo ${zedNone} -> ${zedAd}`);
 const v100=O.combo({...base,player:'veigar',enemyHpPct:100},'none'),v40=O.combo({...base,player:'veigar',enemyHpPct:40},'none');
 assert(v40.hits.find(h=>h.id==='R').damage>v100.hits.find(h=>h.id==='R').damage,'Veigar R scales with missing health');
 console.log(`test_my_damage: ok (${shown}/${n} combos)`);
+// Enemy items count both ways: tougher target for your combo, harder hits on you.
+{const st={...E.DEFAULT,player:'ahri',opponent:'garen',base:'none',test:'none'};
+ const tank=Object.values(E.ITEMS).find(x=>x.mr>=50&&x.hp>=300).id;
+ const a=O.combo(st,'none'),b=O.combo({...st,enemyItems:[tank]},'none');
+ assert(b.target.mr>a.target.mr&&b.target.maxHp>a.target.maxHp&&b.total<a.total,'enemy MR/HP items reduce your combo');
+ const v={...E.DEFAULT,player:'garen',opponent:'veigar',ap:0,base:'none',test:'none'};
+ assert(E.simulate({...v,enemyItems:['void','shadowflame']},'none').hp<E.simulate(v,'none').hp,'enemy AP/pen items hit you harder');
+ assert.deepEqual(E.enemyItems({enemyItems:['banshee','banshee','boot:mercs','boot:steelcaps','nope']}),['banshee','none','boot:mercs','none','none','none'],'enemy slots: no repeats, one pair of boots');
+ console.log('test_my_damage enemy items: ok');}

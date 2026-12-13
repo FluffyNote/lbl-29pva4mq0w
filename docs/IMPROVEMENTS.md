@@ -88,3 +88,8 @@ v2 builds on the handoff project. Every earlier feature is still there: the thre
 - The Method page is generated from the live model, so it can't drift from the code.
 - Share codes include every new setting. v1 codes still load, and an old Ahri code doesn't suddenly gain the new E hit.
 - The Windows launcher opens the browser after the server starts, binds to localhost only, and falls back to the standalone demo when Python is missing. Test runners are included for Windows and Unix.
+
+## v2.5
+- **Blank start.** A fresh visit opens at level 1 with base stats, no items, no quests and no enemy AP/AD. Reset returns to this blank state. Saved experiments, share links and your last session open as they were.
+- **My damage.** A full ability combo for every champion, using the same verified formulas as the enemy side, counting your items and role quest.
+- **Enemy items.** Six slots for the enemy's build. Their HP, armor and MR make them harder to damage; their AP, AD and penetration make their combo hit harder.

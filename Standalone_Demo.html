@@ -223,13 +223,14 @@ body.focus .hero-section{display:none}body.focus .encounter-bar{min-height:70px}
         </div><div class="encounter-note"><span>◇</span> Verified mechanics where noted. <button data-action="nav" data-view="method">View model scope →</button></div></section>
         <section class="intent"><div class="intent-label">WHAT ARE WE TESTING?</div><div class="intent-options" role="tablist" aria-label="Experiment objective"><button class="intent-tab active" data-action="tab" data-tab="survive" role="tab" aria-selected="true"><span>✧</span> Survive the burst</button><button class="intent-tab" data-action="tab" data-tab="damage" role="tab" aria-selected="false"><span>⌁</span> Keep my damage</button><button class="intent-tab" data-action="tab" data-tab="budget" role="tab" aria-selected="false"><span>◎</span> Spend smarter</button></div></section>
         <section class="lab-grid">
-          <aside class="config-panel panel"><div class="section-label">01 / FIGHT CONDITIONS</div><div class="config-intro">Build the moment.</div><p class="config-caption">The fight is preloaded. Change just one thing and watch what happens.</p>
+          <aside class="config-panel panel"><div class="section-label">01 / FIGHT CONDITIONS</div><div class="config-intro">Build the moment.</div><p class="config-caption">Everything starts blank: level 1, base stats, no items. Pick the champions, levels and items.</p>
             <div class="config-block"><div class="field-head"><label for="yiLevel">Your level</label><span class="level-pill" id="yiLevelOut">11</span></div><input id="yiLevel" type="range" min="1" max="18" value="11" step="1"><div class="range-ends"><span>LVL 1</span><span>LVL 18</span></div></div>
             <div class="config-block"><div class="field-head"><label for="apInput">Veigar total AP</label><div class="mini-input-wrap"><input id="apInput" type="number" min="0" step="1" value="610" aria-label="Veigar ability power"><span>AP</span></div></div><input id="apRange" type="range" min="0" max="1200" value="610" step="1"><div class="range-ends"><span>0 AP</span><span>1,200 AP</span></div></div>
             <div class="config-block"><div class="field-head"><label for="hpRange">Your starting health</label><strong id="hpValue">82%</strong></div><input id="hpRange" type="range" min="5" max="100" value="82" step="1"><div class="range-ends"><span>LOW HP</span><span>FULL HP</span></div></div>
             <div class="config-block spells"><div class="field-head"><label>Spells that land</label><span class="hint-text">Select to toggle</span></div><div class="spell-row"></div></div>
             <details class="advanced-details"><summary><span>Advanced assumptions</span><b>+</b></summary><div class="detail-body"><label for="meditate">Yi Meditate on hit</label><select id="meditate"><option value="none">No Meditate</option><option value="Q">Block Q (first 0.5s)</option><option value="W">Block W (first 0.5s)</option><option value="R">Block R (first 0.5s)</option></select><div id="rankFields" class="rank-fields"></div><label for="shieldReady">Conditional shields (Lifelines, Kaenic, spell shields)</label><select id="shieldReady"><option value="prepared">Prepared at fight start</option><option value="unavailable">Unavailable / on cooldown</option></select><label for="physicalFollowUp">Physical hit after the spell burst</label><select id="physicalFollowUp"><option value="0">No follow-up hit (default)</option><option value="150">150 raw physical damage</option><option value="300">300 raw physical damage</option><option value="500">500 raw physical damage</option></select><div class="small-note">Optional stress test: a hypothetical physical hit after the spells, reduced by armor. This is not the enemy's calculated auto attack.</div><div class="small-note" id="rankNote"></div><div id="advancedExtra" class="advanced-extra"></div></div></details>
             <button class="quest-link" id="inventoryStatus" data-action="inventory" type="button" aria-label="Open your build inventory">Build inventory · Optional</button>
+            <button class="quest-link" id="enemyItemsStatus" data-action="enemy-items" type="button" aria-label="Set the enemy's items">Enemy items · None</button>
             <button class="quest-link" id="roleQuestStatus" data-action="role-quests" type="button" aria-label="Configure role quests for both champions">Role quests · You: Not set · Enemy: Not set</button>
             <button class="reset-link" data-action="reset">↺ Reset experiment</button>
           </aside>
@@ -2989,7 +2990,7 @@ function getSupport(s){
 /* ---------------- State ---------------- */
 function apValue(v,fallback=0){const n=Number(v);return Number.isFinite(n)&&n>=0?Math.floor(n):fallback;}
 const DEFAULT={player:'yi',opponent:'veigar',level:11,veigarLevel:11,ap:610,hpPct:82,q:true,w:true,r:true,eSpell:true,pSpell:false,meditate:'none',base:'wits',test:'maw',qRank:5,wRank:3,rRank:2,eSpellRank:1,gold:3200,window:4,ult:true,e:true,enemyHpPct:100,activeEvent:'R',tab:'survive',shieldState:'prepared',physicalFollowUp:0,playerRole:'none',enemyRole:'none',playerQuest:false,enemyQuest:false,playerBoot:'none',enemyBoot:'none',playerTeleportShield:false,sharedItems:INVENTORY.EMPTY(),botBoot:'none',
- enemyBonusAd:0,enemyGear:[],modelOptions:{},garenW:'none',defUse:{},zhonyaAt:'none',locketAt:'none',runes:{},summoners:{},consumables:{},inCombat:false,forceStacks:0};
+ enemyBonusAd:0,enemyGear:[],modelOptions:{},garenW:'none',defUse:{},zhonyaAt:'none',locketAt:'none',runes:{},summoners:{},consumables:{},inCombat:false,forceStacks:0,enemyItems:[]};
 function clamp(v,lo,hi){return Math.max(lo,Math.min(hi,Number(v)||0))}
 function lv(base,growth,level){const n=clamp(level,1,20)-1;return base+growth*n*(0.7025+0.0175*n)}
 function magic(raw,mr){return raw*(mr>=0?100/(100+mr):2-100/(100-mr))}
@@ -3008,20 +3009,36 @@ function byLevel(min,max,level){return min+(max-min)*(clamp(level,1,18)-1)/17;}
 function gearList(s){const raw=Array.isArray(s?.enemyGear)?s.enemyGear:[];const seen=new Set();const out=[];
  for(const g of raw){const def=ITEM_DATA.ENEMY_GEAR[g];if(!def||seen.has(g))continue;
   if(def.group&&out.some(o=>ITEM_DATA.ENEMY_GEAR[o].group===def.group))continue;seen.add(g);out.push(g);}return out;}
+// The enemy's own build: up to 6 items from the same patch catalog (plus one pair of boots).
+// Their AP/AD/penetration add to what you entered; their HP/armor/MR make the enemy tougher.
+const ENEMY_SLOTS=6;
+function enemyItems(s){const raw=Array.isArray(s?.enemyItems)?s.enemyItems:[];const out=[];let boots=false;
+ for(let i=0;i<ENEMY_SLOTS;i++){const k=raw[i];let v='none';
+  if(typeof k==='string'&&k!=='none'){
+   if(INVENTORY.isBoot(k)){if(!boots){boots=true;v=k;}}
+   else if(ITEMS[k]&&!out.includes(k))v=k;}
+  out.push(v);}
+ return out;}
+function enemyItemStats(s){const sum={hp:0,mr:0,armor:0,ad:0,ap:0,lethality:0,armorPenPct:0,magicPenFlat:0,magicPenPct:0,cost:0};
+ for(const k of enemyItems(s)){if(k==='none')continue;
+  const src=INVENTORY.isBoot(k)?QUESTS.BOOTS[INVENTORY.bootId(k)].base:ITEMS[k];
+  for(const key of Object.keys(sum))if(key==='magicPenPct'||key==='armorPenPct'){const v=(Number(src[key])||0)/100;if(v)sum[key]=1-(1-sum[key])*(1-v);}else sum[key]+=Number(src[key])||0;}
+ return sum;}
 // Threat offensive profile: AP, AD and penetration actually used by its hits.
 function enemyOffense(s){
  const enemy=encounter(s),quest=QUESTS.status(s,'enemy'),level=enemyLevel(s);
  const st=threatStats(enemy.id);
- const bonusAd=apValue(s.enemyBonusAd)*quest.bonusADMultiplier;
+ const EI=enemyItemStats(s);
+ const bonusAd=(apValue(s.enemyBonusAd)+EI.ad)*quest.bonusADMultiplier;
  const baseAd=st&&st.adGrowth!==null&&st.adGrowth!==undefined?lv(st.ad,st.adGrowth,level):NaN;
- let magicPenFlat=quest.bonuses.flatMagicPen||0,magicPenPct=1-(1-(typeof enemy.magicPen==='function'?enemy.magicPen(s):0))*(1-(quest.bonuses.percentMagicPen||0));
- let lethality=0,armorPenPct=typeof enemy.armorPen==='function'?enemy.armorPen(s):0,magicAmp=0;
+ let magicPenFlat=(quest.bonuses.flatMagicPen||0)+EI.magicPenFlat,magicPenPct=1-(1-(typeof enemy.magicPen==='function'?enemy.magicPen(s):0))*(1-(quest.bonuses.percentMagicPen||0))*(1-EI.magicPenPct);
+ let lethality=EI.lethality,armorPenPct=1-(1-(typeof enemy.armorPen==='function'?enemy.armorPen(s):0))*(1-EI.armorPenPct),magicAmp=0;
  const gear=gearList(s);
  for(const g of gear){const d=ITEM_DATA.ENEMY_GEAR[g];
   if(d.group==='boots'&&quest.bootId!=='none')continue; // mid-quest boots already equipped
   magicPenFlat+=d.magicPenFlat||0;if(d.magicPenPct)magicPenPct=1-(1-magicPenPct)*(1-d.magicPenPct);
   lethality+=d.lethality||0;if(d.armorPenPct)armorPenPct=1-(1-armorPenPct)*(1-d.armorPenPct);magicAmp+=d.magicAmp||0;}
- return {level,ap:apValue(s.ap)*quest.apMultiplier,bonusAd,baseAd,totalAd:baseAd+bonusAd,magicPenFlat,magicPenPct,lethality,armorPenPct,magicAmp,gear};
+ return {level,ap:(apValue(s.ap)+EI.ap)*quest.apMultiplier,bonusAd,baseAd,totalAd:baseAd+bonusAd,magicPenFlat,magicPenPct,lethality,armorPenPct,magicAmp,gear};
 }
 /* ---------------- Your stats ---------------- */
 function rankAt(order,letter,level){return Math.min(letter==='R'?3:5,order.slice(0,clamp(level,1,18)).split('').filter(x=>x===letter).length);}
@@ -3146,7 +3163,7 @@ function simulate(s,itemId,options={}){
   const hp1=coAt('potionAt');if(hp1!==null)hots.push({start:hp1,end:hp1+15,rate:8,cons:true}); // Health Potion: 120 over 15 s
   const hp2=coAt('refillAt');if(hp2!==null)hots.push({start:hp2,end:hp2+12,rate:100/12,cons:true});} // Refillable Potion: 100 over 12 s
  let bone=RU.bonePlating?{state:'ready',until:0,left:0}:null,orbUsed=false,guardUsed=false,windUsed=false,runeHealed=0;const guardLog=[];
- const foe=(()=>{try{const st=threatStats(encounter(s).id),L=enemyLevel(s);if(!st||!Number.isFinite(st.hp))return null;return {maxHp:lv(st.hp,st.hpGrowth||0,L),armor:lv(st.armor,st.armorGrowth||0,L)+(Number(s.enemyBonusArmor)||0),mr:lv(st.mr,st.mrGrowth||0,L)+(Number(s.enemyBonusMr)||0),bonusHp:Number(s.enemyBonusHp)||0};}catch(e){return null;}})();
+ const foe=(()=>{try{const st=threatStats(encounter(s).id),L=enemyLevel(s);if(!st||!Number.isFinite(st.hp))return null;const EI=enemyItemStats(s);return {maxHp:lv(st.hp,st.hpGrowth||0,L)+EI.hp,armor:lv(st.armor,st.armorGrowth||0,L)+(Number(s.enemyBonusArmor)||0)+EI.armor,mr:lv(st.mr,st.mrGrowth||0,L)+(Number(s.enemyBonusMr)||0)+EI.mr,bonusHp:(Number(s.enemyBonusHp)||0)+EI.hp};}catch(e){return null;}})();
  const activate=(act,time)=>{act.done=true;const tool=act.tool,c=ABILITIES.defenseContext(tool,stats,Math.max(0,hp),foe),lbl=tool.name+' ('+tool.key+')';
   for(const fx of tool.fx){
    if(fx.t==='shield')addShield('def_'+tool.key,lbl,dval(fx.amount,c),fx.types==='all'?'all':new Set([].concat(fx.types)),time,fx.dur,fx.decay);
@@ -3305,8 +3322,9 @@ function autoSample(s,id){
  const enemyQuest=QUESTS.status(s,'enemy');
  const level=enemyLevel(s);
  const t=threatStats(enemy.id);
- const targetArmor=lv(t.armor,t.armorGrowth,level)+(enemyQuest.bonuses.armor||0);
- const targetMR=lv(t.mr,t.mrGrowth,level)+(enemyQuest.bonuses.mr||0);
+ const EI=enemyItemStats(s);
+ const targetArmor=lv(t.armor,t.armorGrowth,level)+(enemyQuest.bonuses.armor||0)+EI.armor;
+ const targetMR=lv(t.mr,t.mrGrowth,level)+(enemyQuest.bonuses.mr||0)+EI.mr;
  const isYi=stats.champion.id==='yi';
  if(!PLAYERS[stats.champion.id]&&(!stats.adGrowthKnown||!stats.asGrowthKnown))
   return {damage:0,hitCount:0,perHit:0,approximate:true,available:false,reason:`${stats.champion.name}'s AD or attack-speed growth is not verified in this bundle, so no attack estimate is shown.`};
@@ -3471,7 +3489,7 @@ function explainDecision(s){
   thresholds:{current:survivalThreshold(s,s.base),alternative:survivalThreshold(s,s.test)},
   scope:`Deterministic selected events against ${enemy.name}; modeled item effects only. Autos are an illustrative 4-second sample.`,};
 }
-const API={QUESTS,ABILITIES,SEQUENCE,INVENTORY,ITEMS,ITEM_DATA,STATS,PATCH,ROSTER,ROSTER_LIST:rosterAPI.CHAMPIONS,PLAYERS,player,threatStats,ENCOUNTERS,encounter,enemyOffense,enemyLevel,gearList,apValue,DEFAULT,SOURCES,clamp,lv,magic,physical,armorAfterPen,effectiveStats,runesOf,lifelineAmount,
+const API={QUESTS,ABILITIES,SEQUENCE,INVENTORY,ITEMS,ITEM_DATA,STATS,PATCH,ROSTER,ROSTER_LIST:rosterAPI.CHAMPIONS,PLAYERS,player,threatStats,ENCOUNTERS,encounter,enemyOffense,enemyLevel,gearList,enemyItems,enemyItemStats,ENEMY_SLOTS,apValue,DEFAULT,SOURCES,clamp,lv,magic,physical,armorAfterPen,effectiveStats,runesOf,lifelineAmount,
  simulate,evaluate,suggestions,discoveries,legalAlternatives,breakpoint,breakpointFor,survivalThreshold,damageProfile,autoSample,exploreThreatAP,explainDecision,importRiotData,getRiotStatus,getSupport,CHAMPION_URL:rosterAPI.CHAMPION_URL,DD_PATCH:rosterAPI.PATCH,versionNumber};
 root.LabEngine=API;if(typeof module!=='undefined')module.exports=API;
 })(typeof window!=='undefined'?window:globalThis);
@@ -3494,10 +3512,11 @@ function enemyStats(s){
  if(!target)return null;
  const quest=E.QUESTS.status(s,'enemy');
  const lvl=E.clamp(s.veigarLevel||s.level||11,1,quest.maxLevel);
- const mr=E.lv(target.mr,target.mrGrowth,lvl)+(quest.bonuses.mr||0);
+ const EI=E.enemyItemStats(s);
+ const mr=E.lv(target.mr,target.mrGrowth,lvl)+(quest.bonuses.mr||0)+EI.mr;
  const playerBoot=E.QUESTS.status(s,'player').bonuses;
- const armor=E.lv(target.armor,target.armorGrowth,lvl)+(quest.bonuses.armor||0);
- return {level:lvl,name:E.encounter(s).name,maxHp:E.lv(target.hp,target.hpGrowth,lvl),armor,mr,
+ const armor=E.lv(target.armor,target.armorGrowth,lvl)+(quest.bonuses.armor||0)+EI.armor;
+ return {level:lvl,name:E.encounter(s).name,maxHp:E.lv(target.hp,target.hpGrowth,lvl)+EI.hp,itemHp:EI.hp,armor,mr,
   magicMR:E.QUESTS.magicPenetratedMR(mr,playerBoot.flatMagicPen||0,playerBoot.percentMagicPen||0),
   physicalArmor:armor};
 }
@@ -3609,7 +3628,7 @@ function combo(s,itemId){
  const ranks=['q','w','eSpell','r'].map(k=>({q:'Q',w:'W',eSpell:'E',r:'R'})[k]+' '+(sp[k+'Rank']||0)).join(' · ');
  return {ready:true,player:hero.name,item:(E.ITEMS[itemId]||E.ITEMS.none).name,target,level,ap,ad:st.ad,hits,total,byType:by,
   startHp,targetPctLeft:Math.max(0,(startHp-total)/maxHp*100),coversTarget:total>=startHp,approx,ranks,notes:model.notes||'',
-  scope:'Your ability combo with the same patch-verified formulas used when this champion is your enemy. Not included: rune and keystone damage, item actives and spell procs, crits, and the target\'s items, shields, healing or dodging. The target has only its level-based stats.'};
+  scope:'Your ability combo with the same patch-verified formulas used when this champion is your enemy. Not included: rune and keystone damage, item actives and spell procs, crits, and the target\'s item passives, shields, healing or dodging. The target\'s stats are its level-based stats plus the enemy items you set.'};
 }
 function comboCompare(s){
  const current=combo(s,s.base),alternative=combo(s,s.test);
@@ -3806,7 +3825,11 @@ const $=id=>document.getElementById(id);
 const fmt=n=>Math.round(n).toLocaleString('en-US');
 const signed=n=>(n>0?'+':'')+fmt(n);
 const safe=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let s={...E.DEFAULT};let view='lab';
+// A fresh visit starts blank: level 1 for both champions, base stats only, no items, no quests,
+// no enemy AP/AD. Saved experiments, share links and your last session still open as they were.
+const FRESH=(()=>{const f={...E.DEFAULT,enemyItems:[],level:1,veigarLevel:1,ap:0,enemyBonusAd:0,hpPct:100,base:'none',test:'none',gold:0,sharedItems:E.INVENTORY.EMPTY(),enemyGear:[],modelOptions:{},runes:{},summoners:{},consumables:{},defUse:{}};
+ const m=E.ABILITIES.get(f.opponent);Object.assign(f,E.ABILITIES.autoRanks(f.opponent,1));if(m)for(const sl of m.slots||[])f[sl]=sl!=='pSpell'||!!m.pDefault;return f;})();
+let s={...FRESH};let view='lab';
 const A=E.ABILITIES;
 const DD='https://ddragon.leagueoflegends.com/cdn/'+E.DD_PATCH;
 // Bundled patch artwork (assets/), inlined as data URIs in the standalone build; Riot CDN as last resort.
@@ -3830,7 +3853,7 @@ const MODEL_BADGE={full:['Modeled','Every combat effect of this item that matter
 function badge(id){const m=MODEL_BADGE[(E.ITEMS[id]||{}).model||'stats'];return `<span class="model-badge ${safe((E.ITEMS[id]||{}).model||'stats')}" title="${safe(m[1])}">${safe(m[0])}</span>`;}
 function itemVisual(id){const item=E.ITEMS[id]||E.ITEMS.none;return `<div class="item-symbol ${item.kind}"><span>${icons[id]||KIND_GLYPH[item.kind]||'✦'}</span>${item.dd?`<img src="${img('item',item.dd)}" loading="lazy" alt="" onerror="window.__labImgFallback(this,'item','${item.dd}')">`:''}</div>`;}
 function toast(msg){let el=$('toast');el.textContent=msg;el.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),3000)}
-const STATE_KEYS=['player','opponent','level','veigarLevel','enemyLevelLinked','ap','enemyBonusAd','hpPct','q','w','r','eSpell','pSpell','meditate','base','test','qRank','wRank','rRank','eSpellRank','gold','window','ult','e','enemyHpPct','tab','enemyGear','modelOptions','garenW','defUse','zhonyaAt','locketAt','runes','summoners','consumables','inCombat','forceStacks'];
+const STATE_KEYS=['enemyItems','player','opponent','level','veigarLevel','enemyLevelLinked','ap','enemyBonusAd','hpPct','q','w','r','eSpell','pSpell','meditate','base','test','qRank','wRank','rRank','eSpellRank','gold','window','ult','e','enemyHpPct','tab','enemyGear','modelOptions','garenW','defUse','zhonyaAt','locketAt','runes','summoners','consumables','inCombat','forceStacks'];
 function modelState(){const out={patch:E.PATCH};for(const k of STATE_KEYS)out[k]=s[k];
  return {...out,shieldState:S.shieldState(s.shieldState),physicalFollowUp:S.followUpValue(s.physicalFollowUp),playerRole:Q.normalizeRole(s.playerRole),enemyRole:Q.normalizeRole(s.enemyRole),playerQuest:!!s.playerQuest,enemyQuest:!!s.enemyQuest,playerBoot:Q.normalizeBoot(s.playerBoot),enemyBoot:Q.normalizeBoot(s.enemyBoot),playerTeleportShield:!!s.playerTeleportShield,sharedItems:[...I.normalized(s,E.ITEMS).shared],botBoot:I.normalized(s,E.ITEMS).botBoot};}
 // Normalises any saved/shared/imported state, including v1 (patch 26.21) codes.
@@ -3841,7 +3864,7 @@ function fixState(raw){
  s.ap=E.apValue(s.ap,E.DEFAULT.ap);s.enemyBonusAd=E.apValue(s.enemyBonusAd,0);
  s.shieldState=S.shieldState(s.shieldState);s.physicalFollowUp=S.followUpValue(s.physicalFollowUp);
  if(!E.ITEMS[s.base])s.base='wits';if(!E.ITEMS[s.test])s.test='maw';
- s.enemyGear=E.gearList(s);s.modelOptions=s.modelOptions&&typeof s.modelOptions==='object'&&!Array.isArray(s.modelOptions)?{...s.modelOptions}:{};
+ s.enemyGear=E.gearList(s);s.enemyItems=E.enemyItems(s);s.modelOptions=s.modelOptions&&typeof s.modelOptions==='object'&&!Array.isArray(s.modelOptions)?{...s.modelOptions}:{};
  if(!Array.isArray(s.sharedItems))s.sharedItems=I.EMPTY();
  s.forceStacks=E.clamp(s.forceStacks,0,8);s.inCombat=!!s.inCombat;s.enemyLevelLinked=s.enemyLevelLinked!==false;
  for(const k of ['zhonyaAt','locketAt','garenW'])if(typeof s[k]!=='string')s[k]='none';
@@ -3980,6 +4003,7 @@ function setInputs(){
  const maxLevel=Q.status(s,'player').maxLevel;const levelEl=$('yiLevel');levelEl.max=maxLevel;levelEl.parentElement.querySelector('.range-ends span:last-child').textContent='LVL '+maxLevel;levelEl.value=s.level;$('yiLevelOut').textContent=s.level;
  $('roleQuestStatus').textContent=questStatusLabel();
  const inventory=I.summary(s,s.base,E.ITEMS);$('inventoryStatus').textContent=`Build inventory · ${inventory.filled}/${inventory.maxSlots} slots · Optional`;
+ {const n=E.enemyItems(s).filter(x=>x!=='none').length;const el=$('enemyItemsStatus');if(el)el.textContent=`${E.encounter(s).name}'s items · ${n?n+'/'+E.ENEMY_SLOTS:'None'}`;}
  if(document.activeElement!==$('apInput'))$('apInput').value=power;$('apInput').style.width=Math.max(55,Math.min(135,18+String(power).length*8))+'px';$('apInput').title=fmt(power)+' '+unit;$('apRange').value=power;
  $('hpRange').value=s.hpPct;$('hpValue').textContent=s.hpPct+'%';
  $('shieldReady').value=S.shieldState(s.shieldState);$('physicalFollowUp').value=S.followUpValue(s.physicalFollowUp);
@@ -4035,6 +4059,19 @@ function viewInventory(){
  <div class="inventory-totals"><div><b>Current build</b><span>${stats(snap)}</span><small>Modeled item gold: ${fmt(snap.stats.cost)}</small></div><div><b>Alternative build</b><span>${stats(comparison)}</span><small>Modeled item gold: ${fmt(comparison.stats.cost)}</small></div></div>
  <p class="disc-caveat">Stats come from the patch ${E.PATCH} item catalog (${Object.keys(E.ITEMS).length-1} items). Items marked “Stats only” in the item picker contribute their statistics but not their passive. Illegal combinations (two Lifeline items, two starters, a repeated legendary, two pairs of boots) are greyed out with the reason. An ordinary build has six slots <strong>including boots</strong>. Mid quest boots occupy a normal slot, and are configured under Role quests; Bot gets a seventh boots-only slot only after quest completion.</p>`;
  popup('Build inventory — your context',body,'Optional build context · patch '+E.PATCH);
+}
+function viewEnemyItems(){
+ const cur=E.enemyItems(s),sum=E.enemyItemStats(s),name=E.encounter(s).name;
+ const bootOptions=Object.entries(Q.BOOTS).filter(([id])=>id!=='none').map(([id,b])=>({id:'boot:'+id,name:b.name}));
+ const options=[{id:'none',name:'Empty slot'},...Object.values(E.ITEMS).filter(x=>x.id!=='none').map(x=>({id:x.id,name:x.name})).sort((a,b)=>a.name.localeCompare(b.name)),...bootOptions];
+ const row=i=>`<label class="inventory-slot"><strong>Slot ${i+1}</strong><select data-enemy-slot="${i}" aria-label="${safe(name)} item slot ${i+1}">${options.map(o=>{const taken=o.id!=='none'&&o.id!==cur[i]&&(cur.includes(o.id)||(I.isBoot(o.id)&&cur.some((x,j)=>j!==i&&I.isBoot(x))));return `<option value="${safe(o.id)}" ${o.id===cur[i]?'selected':''} ${taken?'disabled':''}>${safe(o.name)}</option>`;}).join('')}</select></label>`;
+ const pct=v=>Math.round(v*100);
+ const body=`<p class="disc-lead">Give <strong>${safe(name)}</strong> their build. Their items count in <strong>both directions</strong>: their health, armor and magic resist make them harder for you to damage (My damage), and their AP, AD and penetration make their combo hit you harder.</p>
+ <div class="inventory-list">${Array.from({length:E.ENEMY_SLOTS},(_,i)=>row(i)).join('')}</div>
+ <div class="inventory-totals"><div><b>${safe(name)}'s items add</b><span>+${fmt(sum.hp)} HP · +${fmt(sum.armor)} Armor · +${fmt(sum.mr)} MR · +${fmt(sum.ap)} AP · +${fmt(sum.ad)} AD</span><small>Penetration: ${fmt(sum.lethality)} lethality · ${pct(sum.armorPenPct)}% armor pen · ${fmt(sum.magicPenFlat)} flat / ${pct(sum.magicPenPct)}% magic pen · item gold ${fmt(sum.cost)}</small></div></div>
+ <p class="disc-caveat">Item AP and AD are added on top of the AP or AD you entered for ${safe(name)}. Item stats are from the patch ${E.PATCH} catalog; the enemy's item passives and actives are not simulated. Penetration ticks under Advanced assumptions are separate, so don't tick an item there that you also put here.</p>
+ <div class="disc-buttons"><button class="button-secondary" data-action="enemy-items-clear">Empty all slots</button></div>`;
+ popup(`${name}'s items`,body,'Enemy build · patch '+E.PATCH);
 }
 function insight(a){
  if(a.current.dead&&!a.test.dead)return `A real breakpoint: <b>${safe(E.ITEMS[s.test].name)}</b> keeps you alive in the selected sequence, where your current choice doesn't.`;
@@ -4408,10 +4445,12 @@ function handleAction(b){const action=b.dataset.action;
  if(action==='nav')return navigate(b.dataset.view);
  if(action==='role-quests'){viewRoleQuests();return}
  if(action==='inventory'){viewInventory();return}
+ if(action==='enemy-items'){viewEnemyItems();return}
+ if(action==='enemy-items-clear'){s.enemyItems=[];update();viewEnemyItems();return}
  if(action==='focus'){document.body.classList.toggle('focus');$('focusBtn').innerHTML=document.body.classList.contains('focus')?'Expand view <span>↗</span>':'Focus view <span>↗</span>';return}
  if(action==='tab'){s.tab=b.dataset.tab;return update()}
  if(action==='spell'){const k=b.dataset.spell;if(!(E.encounter(s).slots||[]).includes(k))return;s[k]=!s[k];s.activeEvent=E.encounter(s).spellKeys[k];return update()}
- if(action==='reset'){s={...E.DEFAULT,sharedItems:I.EMPTY(),enemyGear:[],modelOptions:{}};update();toast('Restored the original experiment.');return}
+ if(action==='reset'){s={...FRESH,sharedItems:I.EMPTY(),enemyGear:[],enemyItems:[],modelOptions:{}};update();toast('Cleared: level 1, base stats, no items.');return}
  if(action==='event'){s.activeEvent=b.dataset.event;if(result)makeTimeline();return}
  if(action==='choose'){showModal(b.dataset.target);return}
  if(action==='test-item'){s.test=b.dataset.item;update();return}
@@ -4443,7 +4482,7 @@ function handleAction(b){const action=b.dataset.action;
   if(!E.ROSTER[b.dataset.opponent])return;
   s.opponent=b.dataset.opponent;
   const nm=A.get(s.opponent);
-  if(nm){Object.assign(s,autoRanks());for(const sl of nm.slots)s[sl]=sl!=='pSpell'||!!nm.pDefault;s.modelOptions={};s.enemyGear=[];s.zhonyaAt='none';s.locketAt='none';s.garenW='none';s.defUse={};if(s.runes){s.runes={...s.runes,aftershockAt:'none',stopwatchAt:'none'};}s.summoners={};if(s.consumables)s.consumables={elixirIron:s.consumables.elixirIron||'none'};
+  if(nm){Object.assign(s,autoRanks());for(const sl of nm.slots)s[sl]=sl!=='pSpell'||!!nm.pDefault;s.modelOptions={};s.enemyGear=[];s.enemyItems=[];s.zhonyaAt='none';s.locketAt='none';s.garenW='none';s.defUse={};if(s.runes){s.runes={...s.runes,aftershockAt:'none',stopwatchAt:'none'};}s.summoners={};if(s.consumables)s.consumables={elixirIron:s.consumables.elixirIron||'none'};
    if(nm.scales[0]==='bonusAd'&&!s.enemyBonusAd)s.enemyBonusAd=nm.defaultBonusAd||100;if(nm.scales[0]==='ap'&&s.ap===E.DEFAULT.ap&&nm.defaultAp)s.ap=nm.defaultAp;
    if(!(nm.slots||[]).some(sl=>s.meditate===nm.spellKeys[sl]))s.meditate='none';}
   s.activeEvent='R';closeModal();update();toast('Now testing '+E.player(s).name+' vs '+E.encounter(s).name+'.');return;
@@ -4469,6 +4508,9 @@ function fallbackCopy(text){let t=document.createElement('textarea');t.value=tex
 function wire(){
  document.addEventListener('change',e=>{
   const el=e.target;
+  if(el?.hasAttribute?.('data-enemy-slot')){
+   const cur=E.enemyItems(s);cur[Number(el.dataset.enemySlot)]=el.value;s.enemyItems=cur;s.enemyItems=E.enemyItems(s);update();viewEnemyItems();return;
+  }
   if(el?.hasAttribute?.('data-inventory-slot')){
    const slot=Number(el.dataset.inventorySlot),id=el.value;
    if(!I.validateSelection(s,slot,id,E.ITEMS)){toast('That item is already equipped, or the slot is reserved for boots.');viewInventory();return;}

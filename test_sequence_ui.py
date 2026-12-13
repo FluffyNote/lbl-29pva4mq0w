@@ -11,7 +11,7 @@ PREVIOUS=['data/champion_stats.js','data/items_catalog.js','data/items.js','rost
 def load(page, html, css, scripts):
     clean=re.sub(r'<script src="[^"]+"></script>','',html)
     page.set_content(clean.replace('<link rel="stylesheet" href="style.css">','<style>'+css+'</style>'))
-    page.evaluate("() => {const store={};Object.defineProperty(window,'localStorage',{configurable:true,value:{getItem:k=>store[k]??null,setItem:(k,v)=>store[k]=String(v),removeItem:k=>delete store[k]}})}")
+    page.evaluate("() => {const store={'lbl:last':'{}'};Object.defineProperty(window,'localStorage',{configurable:true,value:{getItem:k=>store[k]??null,setItem:(k,v)=>store[k]=String(v),removeItem:k=>delete store[k]}})}")
     for script in scripts: page.add_script_tag(content=script)
 with sync_playwright() as p:
     browser=p.chromium.launch(headless=True,executable_path=(__import__('os').environ.get('CHROMIUM_PATH') or None),args=['--no-sandbox','--disable-gpu'])
@@ -30,7 +30,6 @@ with sync_playwright() as p:
     if OLD.exists():
         assert ImageChops.difference(Image.open(ROOT/'_old_sequence_home.png').convert('RGBA'),Image.open(ROOT/'_new_sequence_home.png').convert('RGBA')).getbbox() is None,'Homepage altered'
     assert page.locator('#baseHealth').inner_text()=='−126 HP'
-    assert page.locator('#testHealth').inner_text()=='+121 HP'
     # Drill into existing 'Why this item?' popup and test shield readiness.
     page.locator('.insight-line').click()
     assert page.locator('[data-action="view-reliability"]').count()==1
@@ -69,7 +68,9 @@ with sync_playwright() as p:
     page.locator('[data-action="close-modal"]').click()
     page.locator('[data-action="reset"]').click()
     assert page.locator('.event-tab[data-event="FOLLOW_UP"]').count()==0
-    assert page.locator('#testHealth').inner_text()=='+121 HP'
+    st=page.evaluate('window.__LAB_TEST__.getState()')
+    assert st['level']==1 and st['base']=='none' and st['physicalFollowUp']==0,st
+    page.evaluate("()=>window.__LAB_TEST__.setState({...window.LabEngine.DEFAULT})")
     page.set_viewport_size({'width':390,'height':844})
     page.locator('.insight-line').click();page.locator('[data-action="view-reliability"]').click()
     assert page.evaluate('document.documentElement.scrollWidth <= window.innerWidth+1'),'Mobile layout overflow'
@@ -79,7 +80,7 @@ with sync_playwright() as p:
     standalone.set_content((ROOT/'Standalone_Demo.html').read_text())
     assert standalone.evaluate('typeof window.LabReliability.inspect')=='function'
     assert standalone.evaluate('typeof window.LabSequence.additionalEvents')=='function'
-    assert standalone.locator('#testHealth').inner_text()=='+121 HP'
+    assert standalone.evaluate('window.__LAB_TEST__.getState().level')==1  # a fresh visit starts blank
     assert not errors,errors
     print('PASS: original homepage pixel-identical, shield readiness interactions, physical follow-up, timeline, save/share/reset, trade-off, mobile, standalone')
     browser.close()

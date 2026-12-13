@@ -12,7 +12,11 @@ const $=id=>document.getElementById(id);
 const fmt=n=>Math.round(n).toLocaleString('en-US');
 const signed=n=>(n>0?'+':'')+fmt(n);
 const safe=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-let s={...E.DEFAULT};let view='lab';
+// A fresh visit starts blank: level 1 for both champions, base stats only, no items, no quests,
+// no enemy AP/AD. Saved experiments, share links and your last session still open as they were.
+const FRESH=(()=>{const f={...E.DEFAULT,enemyItems:[],level:1,veigarLevel:1,ap:0,enemyBonusAd:0,hpPct:100,base:'none',test:'none',gold:0,sharedItems:E.INVENTORY.EMPTY(),enemyGear:[],modelOptions:{},runes:{},summoners:{},consumables:{},defUse:{}};
+ const m=E.ABILITIES.get(f.opponent);Object.assign(f,E.ABILITIES.autoRanks(f.opponent,1));if(m)for(const sl of m.slots||[])f[sl]=sl!=='pSpell'||!!m.pDefault;return f;})();
+let s={...FRESH};let view='lab';
 const A=E.ABILITIES;
 const DD='https://ddragon.leagueoflegends.com/cdn/'+E.DD_PATCH;
 // Bundled patch artwork (assets/), inlined as data URIs in the standalone build; Riot CDN as last resort.
@@ -36,7 +40,7 @@ const MODEL_BADGE={full:['Modeled','Every combat effect of this item that matter
 function badge(id){const m=MODEL_BADGE[(E.ITEMS[id]||{}).model||'stats'];return `<span class="model-badge ${safe((E.ITEMS[id]||{}).model||'stats')}" title="${safe(m[1])}">${safe(m[0])}</span>`;}
 function itemVisual(id){const item=E.ITEMS[id]||E.ITEMS.none;return `<div class="item-symbol ${item.kind}"><span>${icons[id]||KIND_GLYPH[item.kind]||'✦'}</span>${item.dd?`<img src="${img('item',item.dd)}" loading="lazy" alt="" onerror="window.__labImgFallback(this,'item','${item.dd}')">`:''}</div>`;}
 function toast(msg){let el=$('toast');el.textContent=msg;el.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),3000)}
-const STATE_KEYS=['player','opponent','level','veigarLevel','enemyLevelLinked','ap','enemyBonusAd','hpPct','q','w','r','eSpell','pSpell','meditate','base','test','qRank','wRank','rRank','eSpellRank','gold','window','ult','e','enemyHpPct','tab','enemyGear','modelOptions','garenW','defUse','zhonyaAt','locketAt','runes','summoners','consumables','inCombat','forceStacks'];
+const STATE_KEYS=['enemyItems','player','opponent','level','veigarLevel','enemyLevelLinked','ap','enemyBonusAd','hpPct','q','w','r','eSpell','pSpell','meditate','base','test','qRank','wRank','rRank','eSpellRank','gold','window','ult','e','enemyHpPct','tab','enemyGear','modelOptions','garenW','defUse','zhonyaAt','locketAt','runes','summoners','consumables','inCombat','forceStacks'];
 function modelState(){const out={patch:E.PATCH};for(const k of STATE_KEYS)out[k]=s[k];
  return {...out,shieldState:S.shieldState(s.shieldState),physicalFollowUp:S.followUpValue(s.physicalFollowUp),playerRole:Q.normalizeRole(s.playerRole),enemyRole:Q.normalizeRole(s.enemyRole),playerQuest:!!s.playerQuest,enemyQuest:!!s.enemyQuest,playerBoot:Q.normalizeBoot(s.playerBoot),enemyBoot:Q.normalizeBoot(s.enemyBoot),playerTeleportShield:!!s.playerTeleportShield,sharedItems:[...I.normalized(s,E.ITEMS).shared],botBoot:I.normalized(s,E.ITEMS).botBoot};}
 // Normalises any saved/shared/imported state, including v1 (patch 26.21) codes.
@@ -47,7 +51,7 @@ function fixState(raw){
  s.ap=E.apValue(s.ap,E.DEFAULT.ap);s.enemyBonusAd=E.apValue(s.enemyBonusAd,0);
  s.shieldState=S.shieldState(s.shieldState);s.physicalFollowUp=S.followUpValue(s.physicalFollowUp);
  if(!E.ITEMS[s.base])s.base='wits';if(!E.ITEMS[s.test])s.test='maw';
- s.enemyGear=E.gearList(s);s.modelOptions=s.modelOptions&&typeof s.modelOptions==='object'&&!Array.isArray(s.modelOptions)?{...s.modelOptions}:{};
+ s.enemyGear=E.gearList(s);s.enemyItems=E.enemyItems(s);s.modelOptions=s.modelOptions&&typeof s.modelOptions==='object'&&!Array.isArray(s.modelOptions)?{...s.modelOptions}:{};
  if(!Array.isArray(s.sharedItems))s.sharedItems=I.EMPTY();
  s.forceStacks=E.clamp(s.forceStacks,0,8);s.inCombat=!!s.inCombat;s.enemyLevelLinked=s.enemyLevelLinked!==false;
  for(const k of ['zhonyaAt','locketAt','garenW'])if(typeof s[k]!=='string')s[k]='none';
@@ -186,6 +190,7 @@ function setInputs(){
  const maxLevel=Q.status(s,'player').maxLevel;const levelEl=$('yiLevel');levelEl.max=maxLevel;levelEl.parentElement.querySelector('.range-ends span:last-child').textContent='LVL '+maxLevel;levelEl.value=s.level;$('yiLevelOut').textContent=s.level;
  $('roleQuestStatus').textContent=questStatusLabel();
  const inventory=I.summary(s,s.base,E.ITEMS);$('inventoryStatus').textContent=`Build inventory · ${inventory.filled}/${inventory.maxSlots} slots · Optional`;
+ {const n=E.enemyItems(s).filter(x=>x!=='none').length;const el=$('enemyItemsStatus');if(el)el.textContent=`${E.encounter(s).name}'s items · ${n?n+'/'+E.ENEMY_SLOTS:'None'}`;}
  if(document.activeElement!==$('apInput'))$('apInput').value=power;$('apInput').style.width=Math.max(55,Math.min(135,18+String(power).length*8))+'px';$('apInput').title=fmt(power)+' '+unit;$('apRange').value=power;
  $('hpRange').value=s.hpPct;$('hpValue').textContent=s.hpPct+'%';
  $('shieldReady').value=S.shieldState(s.shieldState);$('physicalFollowUp').value=S.followUpValue(s.physicalFollowUp);
@@ -241,6 +246,19 @@ function viewInventory(){
  <div class="inventory-totals"><div><b>Current build</b><span>${stats(snap)}</span><small>Modeled item gold: ${fmt(snap.stats.cost)}</small></div><div><b>Alternative build</b><span>${stats(comparison)}</span><small>Modeled item gold: ${fmt(comparison.stats.cost)}</small></div></div>
  <p class="disc-caveat">Stats come from the patch ${E.PATCH} item catalog (${Object.keys(E.ITEMS).length-1} items). Items marked “Stats only” in the item picker contribute their statistics but not their passive. Illegal combinations (two Lifeline items, two starters, a repeated legendary, two pairs of boots) are greyed out with the reason. An ordinary build has six slots <strong>including boots</strong>. Mid quest boots occupy a normal slot, and are configured under Role quests; Bot gets a seventh boots-only slot only after quest completion.</p>`;
  popup('Build inventory — your context',body,'Optional build context · patch '+E.PATCH);
+}
+function viewEnemyItems(){
+ const cur=E.enemyItems(s),sum=E.enemyItemStats(s),name=E.encounter(s).name;
+ const bootOptions=Object.entries(Q.BOOTS).filter(([id])=>id!=='none').map(([id,b])=>({id:'boot:'+id,name:b.name}));
+ const options=[{id:'none',name:'Empty slot'},...Object.values(E.ITEMS).filter(x=>x.id!=='none').map(x=>({id:x.id,name:x.name})).sort((a,b)=>a.name.localeCompare(b.name)),...bootOptions];
+ const row=i=>`<label class="inventory-slot"><strong>Slot ${i+1}</strong><select data-enemy-slot="${i}" aria-label="${safe(name)} item slot ${i+1}">${options.map(o=>{const taken=o.id!=='none'&&o.id!==cur[i]&&(cur.includes(o.id)||(I.isBoot(o.id)&&cur.some((x,j)=>j!==i&&I.isBoot(x))));return `<option value="${safe(o.id)}" ${o.id===cur[i]?'selected':''} ${taken?'disabled':''}>${safe(o.name)}</option>`;}).join('')}</select></label>`;
+ const pct=v=>Math.round(v*100);
+ const body=`<p class="disc-lead">Give <strong>${safe(name)}</strong> their build. Their items count in <strong>both directions</strong>: their health, armor and magic resist make them harder for you to damage (My damage), and their AP, AD and penetration make their combo hit you harder.</p>
+ <div class="inventory-list">${Array.from({length:E.ENEMY_SLOTS},(_,i)=>row(i)).join('')}</div>
+ <div class="inventory-totals"><div><b>${safe(name)}'s items add</b><span>+${fmt(sum.hp)} HP · +${fmt(sum.armor)} Armor · +${fmt(sum.mr)} MR · +${fmt(sum.ap)} AP · +${fmt(sum.ad)} AD</span><small>Penetration: ${fmt(sum.lethality)} lethality · ${pct(sum.armorPenPct)}% armor pen · ${fmt(sum.magicPenFlat)} flat / ${pct(sum.magicPenPct)}% magic pen · item gold ${fmt(sum.cost)}</small></div></div>
+ <p class="disc-caveat">Item AP and AD are added on top of the AP or AD you entered for ${safe(name)}. Item stats are from the patch ${E.PATCH} catalog; the enemy's item passives and actives are not simulated. Penetration ticks under Advanced assumptions are separate, so don't tick an item there that you also put here.</p>
+ <div class="disc-buttons"><button class="button-secondary" data-action="enemy-items-clear">Empty all slots</button></div>`;
+ popup(`${name}'s items`,body,'Enemy build · patch '+E.PATCH);
 }
 function insight(a){
  if(a.current.dead&&!a.test.dead)return `A real breakpoint: <b>${safe(E.ITEMS[s.test].name)}</b> keeps you alive in the selected sequence, where your current choice doesn't.`;
@@ -614,10 +632,12 @@ function handleAction(b){const action=b.dataset.action;
  if(action==='nav')return navigate(b.dataset.view);
  if(action==='role-quests'){viewRoleQuests();return}
  if(action==='inventory'){viewInventory();return}
+ if(action==='enemy-items'){viewEnemyItems();return}
+ if(action==='enemy-items-clear'){s.enemyItems=[];update();viewEnemyItems();return}
  if(action==='focus'){document.body.classList.toggle('focus');$('focusBtn').innerHTML=document.body.classList.contains('focus')?'Expand view <span>↗</span>':'Focus view <span>↗</span>';return}
  if(action==='tab'){s.tab=b.dataset.tab;return update()}
  if(action==='spell'){const k=b.dataset.spell;if(!(E.encounter(s).slots||[]).includes(k))return;s[k]=!s[k];s.activeEvent=E.encounter(s).spellKeys[k];return update()}
- if(action==='reset'){s={...E.DEFAULT,sharedItems:I.EMPTY(),enemyGear:[],modelOptions:{}};update();toast('Restored the original experiment.');return}
+ if(action==='reset'){s={...FRESH,sharedItems:I.EMPTY(),enemyGear:[],enemyItems:[],modelOptions:{}};update();toast('Cleared: level 1, base stats, no items.');return}
  if(action==='event'){s.activeEvent=b.dataset.event;if(result)makeTimeline();return}
  if(action==='choose'){showModal(b.dataset.target);return}
  if(action==='test-item'){s.test=b.dataset.item;update();return}
@@ -649,7 +669,7 @@ function handleAction(b){const action=b.dataset.action;
   if(!E.ROSTER[b.dataset.opponent])return;
   s.opponent=b.dataset.opponent;
   const nm=A.get(s.opponent);
-  if(nm){Object.assign(s,autoRanks());for(const sl of nm.slots)s[sl]=sl!=='pSpell'||!!nm.pDefault;s.modelOptions={};s.enemyGear=[];s.zhonyaAt='none';s.locketAt='none';s.garenW='none';s.defUse={};if(s.runes){s.runes={...s.runes,aftershockAt:'none',stopwatchAt:'none'};}s.summoners={};if(s.consumables)s.consumables={elixirIron:s.consumables.elixirIron||'none'};
+  if(nm){Object.assign(s,autoRanks());for(const sl of nm.slots)s[sl]=sl!=='pSpell'||!!nm.pDefault;s.modelOptions={};s.enemyGear=[];s.enemyItems=[];s.zhonyaAt='none';s.locketAt='none';s.garenW='none';s.defUse={};if(s.runes){s.runes={...s.runes,aftershockAt:'none',stopwatchAt:'none'};}s.summoners={};if(s.consumables)s.consumables={elixirIron:s.consumables.elixirIron||'none'};
    if(nm.scales[0]==='bonusAd'&&!s.enemyBonusAd)s.enemyBonusAd=nm.defaultBonusAd||100;if(nm.scales[0]==='ap'&&s.ap===E.DEFAULT.ap&&nm.defaultAp)s.ap=nm.defaultAp;
    if(!(nm.slots||[]).some(sl=>s.meditate===nm.spellKeys[sl]))s.meditate='none';}
   s.activeEvent='R';closeModal();update();toast('Now testing '+E.player(s).name+' vs '+E.encounter(s).name+'.');return;
@@ -675,6 +695,9 @@ function fallbackCopy(text){let t=document.createElement('textarea');t.value=tex
 function wire(){
  document.addEventListener('change',e=>{
   const el=e.target;
+  if(el?.hasAttribute?.('data-enemy-slot')){
+   const cur=E.enemyItems(s);cur[Number(el.dataset.enemySlot)]=el.value;s.enemyItems=cur;s.enemyItems=E.enemyItems(s);update();viewEnemyItems();return;
+  }
   if(el?.hasAttribute?.('data-inventory-slot')){
    const slot=Number(el.dataset.inventorySlot),id=el.value;
    if(!I.validateSelection(s,slot,id,E.ITEMS)){toast('That item is already equipped, or the slot is reserved for boots.');viewInventory();return;}

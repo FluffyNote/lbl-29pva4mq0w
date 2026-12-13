@@ -15,10 +15,11 @@ function enemyStats(s){
  if(!target)return null;
  const quest=E.QUESTS.status(s,'enemy');
  const lvl=E.clamp(s.veigarLevel||s.level||11,1,quest.maxLevel);
- const mr=E.lv(target.mr,target.mrGrowth,lvl)+(quest.bonuses.mr||0);
+ const EI=E.enemyItemStats(s);
+ const mr=E.lv(target.mr,target.mrGrowth,lvl)+(quest.bonuses.mr||0)+EI.mr;
  const playerBoot=E.QUESTS.status(s,'player').bonuses;
- const armor=E.lv(target.armor,target.armorGrowth,lvl)+(quest.bonuses.armor||0);
- return {level:lvl,name:E.encounter(s).name,maxHp:E.lv(target.hp,target.hpGrowth,lvl),armor,mr,
+ const armor=E.lv(target.armor,target.armorGrowth,lvl)+(quest.bonuses.armor||0)+EI.armor;
+ return {level:lvl,name:E.encounter(s).name,maxHp:E.lv(target.hp,target.hpGrowth,lvl)+EI.hp,itemHp:EI.hp,armor,mr,
   magicMR:E.QUESTS.magicPenetratedMR(mr,playerBoot.flatMagicPen||0,playerBoot.percentMagicPen||0),
   physicalArmor:armor};
 }
@@ -130,7 +131,7 @@ function combo(s,itemId){
  const ranks=['q','w','eSpell','r'].map(k=>({q:'Q',w:'W',eSpell:'E',r:'R'})[k]+' '+(sp[k+'Rank']||0)).join(' · ');
  return {ready:true,player:hero.name,item:(E.ITEMS[itemId]||E.ITEMS.none).name,target,level,ap,ad:st.ad,hits,total,byType:by,
   startHp,targetPctLeft:Math.max(0,(startHp-total)/maxHp*100),coversTarget:total>=startHp,approx,ranks,notes:model.notes||'',
-  scope:'Your ability combo with the same patch-verified formulas used when this champion is your enemy. Not included: rune and keystone damage, item actives and spell procs, crits, and the target\'s items, shields, healing or dodging. The target has only its level-based stats.'};
+  scope:'Your ability combo with the same patch-verified formulas used when this champion is your enemy. Not included: rune and keystone damage, item actives and spell procs, crits, and the target\'s item passives, shields, healing or dodging. The target\'s stats are its level-based stats plus the enemy items you set.'};
 }
 function comboCompare(s){
  const current=combo(s,s.base),alternative=combo(s,s.test);
