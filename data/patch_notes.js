@@ -3,6 +3,8 @@
  * shown next to it. */
 (function(root){
 const NOTES=[
+ {version:'0.5',date:'2026-12-13',title:'Page loading fix',notes:[
+  'Fixed: on some browsers the page could load without its styling (a white page with a big logo). The site now falls back to its saved copy if a file fails to load.']},
  {version:'0.4',date:'2026-12-13',title:'Champion passives',notes:[
   'Champion passives now deal their damage in combos, both when you play the champion and when it is your enemy: Aurora, Hwei, Irelia, Jarvan IV, K\'Sante, Lux, Poppy, Qiyana, Sejuani, Skarner, Taric, Volibear, Sett, Galio and Orianna.',
   'Missing ultimates added: Varus (Chain of Corruption), K\'Sante (All Out) and Bel\'Veth (Endless Banquet true damage).',

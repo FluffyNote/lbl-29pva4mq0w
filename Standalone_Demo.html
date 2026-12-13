@@ -205,7 +205,7 @@ body.focus .hero-section{display:none}body.focus .encounter-bar{min-height:70px}
 </head><body>
 <div id="app" class="app">
   <aside class="rail" aria-label="Main navigation">
-    <div class="logo-mark" aria-label="League Build Lab logo"><svg viewBox="0 0 44 44" fill="none"><path d="M22 3 39 13v18L22 41 5 31V13L22 3Z" stroke="currentColor" stroke-width="1.3"/><path d="m22 10 9 12-9 12-9-12 9-12Z" stroke="currentColor" stroke-width="1.5"/><path d="M15 22h14M22 12v20" stroke="currentColor" stroke-width="1.1"/></svg></div>
+    <div class="logo-mark" aria-label="League Build Lab logo"><svg viewBox="0 0 44 44" width="44" height="44" fill="none"><path d="M22 3 39 13v18L22 41 5 31V13L22 3Z" stroke="currentColor" stroke-width="1.3"/><path d="m22 10 9 12-9 12-9-12 9-12Z" stroke="currentColor" stroke-width="1.5"/><path d="M15 22h14M22 12v20" stroke="currentColor" stroke-width="1.1"/></svg></div>
     <nav class="rail-links">
       <button class="rail-link active" data-action="nav" data-view="lab" title="Experiment lab" aria-label="Experiment lab"><span class="ico">◈</span><span>Lab</span></button>
       <button class="rail-link" data-action="nav" data-view="notebook" title="Your notebook" aria-label="Notebook"><span class="ico">▤</span><span>Notes</span></button>
@@ -620,6 +620,8 @@ if(typeof module!=='undefined'&&module.exports)module.exports=api;
  * shown next to it. */
 (function(root){
 const NOTES=[
+ {version:'0.5',date:'2026-12-13',title:'Page loading fix',notes:[
+  'Fixed: on some browsers the page could load without its styling (a white page with a big logo). The site now falls back to its saved copy if a file fails to load.']},
  {version:'0.4',date:'2026-12-13',title:'Champion passives',notes:[
   'Champion passives now deal their damage in combos, both when you play the champion and when it is your enemy: Aurora, Hwei, Irelia, Jarvan IV, K\'Sante, Lux, Poppy, Qiyana, Sejuani, Skarner, Taric, Volibear, Sett, Galio and Orianna.',
   'Missing ultimates added: Varus (Chain of Corruption), K\'Sante (All Out) and Bel\'Veth (Endless Banquet true damage).',
