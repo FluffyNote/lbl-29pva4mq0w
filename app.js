@@ -14,7 +14,7 @@ const signed=n=>(n>0?'+':'')+fmt(n);
 const safe=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 // A fresh visit starts blank: level 1 for both champions, base stats only, no items, no quests,
 // no enemy AP/AD. Saved experiments, share links and your last session still open as they were.
-const FRESH=(()=>{const f={...E.DEFAULT,playerPicked:false,opponentPicked:false,enemyItems:[],level:1,veigarLevel:1,ap:0,enemyBonusAd:0,hpPct:100,base:'none',test:'none',gold:0,sharedItems:E.INVENTORY.EMPTY(),enemyGear:[],modelOptions:{},runes:{},summoners:{},consumables:{},defUse:{}};
+const FRESH=(()=>{const f={...E.DEFAULT,playerPicked:false,opponentPicked:false,enemyItems:[],level:1,veigarLevel:1,ap:0,enemyBonusAd:0,hpPct:100,base:'none',test:'none',gold:0,sharedItems:E.INVENTORY.EMPTY(),build:Array(6).fill('none'),swapSlot:0,enemyGear:[],modelOptions:{},runes:{},summoners:{},consumables:{},defUse:{}};
  const m=E.ABILITIES.get(f.opponent);Object.assign(f,E.ABILITIES.autoRanks(f.opponent,1));if(m)for(const sl of m.slots||[])f[sl]=sl!=='pSpell'||!!m.pDefault;return f;})();
 let s={...FRESH};let view='lab';
 const A=E.ABILITIES;
@@ -40,7 +40,7 @@ const MODEL_BADGE={full:['Modeled','Every combat effect of this item that matter
 function badge(id){const mk=E.itemModel(id),m=MODEL_BADGE[mk];return `<span class="model-badge ${safe(mk)}" title="${safe(m[1])}">${safe(m[0])}</span>`;}
 function itemVisual(id){const item=E.ITEMS[id]||E.ITEMS.none;return `<div class="item-symbol ${item.kind}"><span>${icons[id]||KIND_GLYPH[item.kind]||'✦'}</span>${item.dd?`<img src="${img('item',item.dd)}" loading="lazy" alt="" onerror="window.__labImgFallback(this,'item','${item.dd}')">`:''}</div>`;}
 function toast(msg){let el=$('toast');el.textContent=msg;el.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),3000)}
-const STATE_KEYS=['playerPicked','opponentPicked','enemyItems','player','opponent','level','veigarLevel','enemyLevelLinked','ap','enemyBonusAd','hpPct','q','w','r','eSpell','pSpell','meditate','base','test','qRank','wRank','rRank','eSpellRank','gold','window','ult','e','enemyHpPct','tab','enemyGear','modelOptions','garenW','defUse','zhonyaAt','locketAt','runes','summoners','consumables','inCombat','forceStacks'];
+const STATE_KEYS=['playerPicked','opponentPicked','enemyItems','build','swapSlot','player','opponent','level','veigarLevel','enemyLevelLinked','ap','enemyBonusAd','hpPct','q','w','r','eSpell','pSpell','meditate','base','test','qRank','wRank','rRank','eSpellRank','gold','window','ult','e','enemyHpPct','tab','enemyGear','modelOptions','garenW','defUse','zhonyaAt','locketAt','runes','summoners','consumables','inCombat','forceStacks'];
 function modelState(){const out={patch:E.PATCH};for(const k of STATE_KEYS)out[k]=s[k];
  return {...out,shieldState:S.shieldState(s.shieldState),physicalFollowUp:S.followUpValue(s.physicalFollowUp),playerRole:Q.normalizeRole(s.playerRole),enemyRole:Q.normalizeRole(s.enemyRole),playerQuest:!!s.playerQuest,enemyQuest:!!s.enemyQuest,playerBoot:Q.normalizeBoot(s.playerBoot),enemyBoot:Q.normalizeBoot(s.enemyBoot),playerTeleportShield:!!s.playerTeleportShield,sharedItems:[...I.normalized(s,E.ITEMS).shared],botBoot:I.normalized(s,E.ITEMS).botBoot};}
 // Normalises any saved/shared/imported state, including v1 (patch 26.21) codes.
@@ -53,6 +53,10 @@ function fixState(raw){
  if(!E.ITEMS[s.base])s.base='wits';if(!E.ITEMS[s.test])s.test='maw';
  s.enemyGear=E.gearList(s);s.enemyItems=E.enemyItems(s);s.modelOptions=s.modelOptions&&typeof s.modelOptions==='object'&&!Array.isArray(s.modelOptions)?{...s.modelOptions}:{};
  if(!Array.isArray(s.sharedItems))s.sharedItems=I.EMPTY();
+ // Your own six items. Older saves and links kept the compared item in slot 1 and the rest after it.
+ if(!Array.isArray(s.build))s.build=[s.base||'none',...s.sharedItems];
+ s.build=Array.from({length:6},(_,i)=>{const x=s.build[i];return typeof x==='string'&&(I.isBoot(x)||Object.hasOwn(E.ITEMS,x))?x:'none';});
+ s.swapSlot=Number.isInteger(s.swapSlot)&&s.swapSlot>=0&&s.swapSlot<6?s.swapSlot:0;
  s.forceStacks=E.clamp(s.forceStacks,0,8);s.inCombat=!!s.inCombat;s.enemyLevelLinked=s.enemyLevelLinked!==false;
  for(const k of ['zhonyaAt','locketAt','garenW'])if(typeof s[k]!=='string')s[k]='none';
  if(!s.consumables||typeof s.consumables!=='object'||Array.isArray(s.consumables))s.consumables={};else for(const [k,v] of Object.entries(s.consumables))if(typeof v!=='string')delete s.consumables[k];
@@ -61,11 +65,31 @@ function fixState(raw){
  if(!s.defUse||typeof s.defUse!=='object'||Array.isArray(s.defUse))s.defUse={};else for(const [k,v] of Object.entries(s.defUse))if(typeof v!=='string')delete s.defUse[k];
  if(!validRanks(s))Object.assign(s,autoRanks());
 }
-function adopt(data){s={...E.DEFAULT,sharedItems:I.EMPTY()};for(const k of Object.keys(E.DEFAULT))if(Object.hasOwn(data,k))s[k]=data[k];for(const k of ['playerPicked','opponentPicked'])if(Object.hasOwn(data,k))s[k]=data[k]!==false;fixState(data);}
+function adopt(data){s={...E.DEFAULT,sharedItems:I.EMPTY()};for(const k of Object.keys(E.DEFAULT))if(Object.hasOwn(data,k))s[k]=data[k];for(const k of ['playerPicked','opponentPicked'])if(Object.hasOwn(data,k))s[k]=data[k]!==false;for(const k of ['build','swapSlot'])if(Object.hasOwn(data,k))s[k]=data[k];fixState(data);}
 function encodeState(a){return btoa(unescape(encodeURIComponent(JSON.stringify(a)))).replace(/=/g,'').replace(/\+/g,'-').replace(/\//g,'_');}
 function decodeState(st){try{return JSON.parse(decodeURIComponent(escape(atob(st.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-st.length%4)%4)))))}catch{return null}}
 function restoreState(){try{let hash=location.hash;let v=hash.startsWith('#experiment=')?decodeState(hash.slice(12)):null;if(!v){v=JSON.parse(localStorage.getItem('lbl:last')||'null');if(v&&typeof v==='object'&&!Object.hasOwn(v,'playerPicked'))v=null;}if(v&&typeof v==='object')adopt(v);}catch{}}
+// Your build never changes when you compare: the compared slot's item is "current", the
+// experiment replaces only that slot, and the other slots count for both results.
+function midReserved(slot){return I.midBoot(s)!=='none'&&slot===5;}
+function syncBuild(){
+ if(!Array.isArray(s.build)||s.build.length!==6)s.build=Array.from({length:6},(_,i)=>(s.build||[])[i]||'none');
+ if(midReserved(s.swapSlot)||I.isBoot(s.build[s.swapSlot])){const free=s.build.findIndex((x,i)=>!I.isBoot(x)&&!midReserved(i));s.swapSlot=free<0?0:free;}
+ const cur=s.build[s.swapSlot];s.base=cur&&!I.isBoot(cur)&&E.ITEMS[cur]?cur:'none';
+ const rest=s.build.filter((_,i)=>i!==s.swapSlot&&!midReserved(i));
+ s.sharedItems=Array.from({length:5},(_,i)=>rest[i]||'none');
+}
+function buildProblem(slot,id){
+ if(id==='none')return null;
+ if(midReserved(slot))return 'This slot holds your Mid quest boots';
+ if(I.isBoot(id)){if(slot===s.swapSlot)return 'Boots can\'t be the compared slot';if(I.midBoot(s)!=='none'||I.canBotSlot(s))return 'Your boots are in the role-quest slot';}
+ else if(!E.ITEMS[id])return 'Unknown item';
+ const others=s.build.map((x,i)=>i===slot?'none':x);if(slot!==s.swapSlot&&s.test!=='none')others.push(s.test);
+ for(const o of others)if(I.conflicts(id,o,E.ITEMS))return I.conflictReason(id,o,E.ITEMS).replace(/\.$/,'');
+ return null;
+}
 function sanitizeQuestState(){
+ syncBuild();
  for(const side of ['player','enemy']){
   const roleKey=side+'Role',questKey=side+'Quest',bootKey=side+'Boot';
   s[roleKey]=Q.normalizeRole(s[roleKey]);
@@ -191,7 +215,7 @@ function setInputs(){
  range.parentElement.querySelector('.range-ends span:last-child').textContent=fmt(dynamicMax)+' '+unit;
  const maxLevel=Q.status(s,'player').maxLevel;const levelEl=$('yiLevel');levelEl.max=maxLevel;levelEl.parentElement.querySelector('.range-ends span:last-child').textContent='LVL '+maxLevel;levelEl.value=s.level;$('yiLevelOut').textContent=s.level;
  $('roleQuestStatus').textContent=questStatusLabel();
- const inventory=I.summary(s,s.base,E.ITEMS);$('inventoryStatus').textContent=`Build inventory · ${inventory.filled}/${inventory.maxSlots} slots · Optional`;
+ const inventory=I.summary(s,s.base,E.ITEMS);$('inventoryStatus').textContent=`Your build · ${s.build.filter(x=>x!=='none').length+(inventory.midBoot!=='none'?1:0)+(inventory.hasBotSlot&&inventory.botBoot!=='none'?1:0)}/${inventory.maxSlots} items`;
  {const pl=$('patchNotesLink');if(pl&&window.LabPatchNotes)pl.textContent=`Version ${window.LabPatchNotes.current} · League ${E.PATCH} · Patch notes`;}
  {const n=E.enemyItems(s).filter(x=>x!=='none').length;const el=$('enemyItemsStatus');if(el)el.textContent=`${E.encounter(s).name}'s items · ${n?n+'/'+E.ENEMY_SLOTS:'None'}`;}
  if(document.activeElement!==$('apInput'))$('apInput').value=power;$('apInput').style.width=Math.max(55,Math.min(135,18+String(power).length*8))+'px';$('apInput').title=fmt(power)+' '+unit;$('apRange').value=power;
@@ -235,20 +259,20 @@ function viewInventory(){
  const bootOptions=Object.entries(Q.BOOTS).filter(([id])=>id!=='none').map(([id,b])=>({id:'boot:'+id,name:b.name}));
  const options=[{id:'none',name:'Empty slot'},...Object.values(E.ITEMS).filter(x=>x.id!=='none').map(x=>({id:x.id,name:x.name})),...bootOptions];
  const row=(slot)=>{
-  if(slot>=snap.maxShared)return `<div class="inventory-slot inventory-reserved"><strong>Slot ${slot+2}</strong><span>Mid quest boots (configured in Role quests)</span></div>`;
-  const selected=snap.shared[slot];
+  if(midReserved(slot))return `<div class="inventory-slot inventory-reserved"><strong>Slot ${slot+1}</strong><span>Mid quest boots (set in Role quests)</span></div>`;
+  const selected=s.build[slot],isSwap=slot===s.swapSlot;
   const available=options.filter(o=>!I.isBoot(o.id)||snap.midBoot==='none'&&!snap.hasBotSlot);
-  const tryState={...s,sharedItems:[...snap.shared].map((x,i)=>i===slot?'none':x)};
-  return `<label class="inventory-slot"><strong>Slot ${slot+2}</strong><select data-inventory-slot="${slot}" aria-label="Build slot ${slot+2}">${available.map(o=>{const why=o.id===selected?null:I.selectionProblem(tryState,slot,o.id,E.ITEMS);return `<option value="${safe(o.id)}" ${o.id===selected?'selected':''} ${why?'disabled':''}>${safe(o.name)}${why?' — '+safe(why):''}</option>`}).join('')}</select></label>`;
+  const swapBtn=isSwap?`<span class="swap-tag">Compared slot</span>`:I.isBoot(selected)?'':`<button class="swap-btn" type="button" data-action="swap-slot" data-slot="${slot}">Compare this slot</button>`;
+  return `<div class="inventory-slot ${isSwap?'inventory-decision':''}"><strong>Slot ${slot+1}${isSwap?' · swapped for '+safe(E.ITEMS[s.test].name):''}</strong><select data-inventory-slot="${slot}" aria-label="Build slot ${slot+1}">${available.map(o=>{const why=o.id===selected?null:buildProblem(slot,o.id);return `<option value="${safe(o.id)}" ${o.id===selected?'selected':''} ${why?'disabled':''}>${safe(o.name)}${why?' — '+safe(why):''}</option>`}).join('')}</select>${swapBtn}</div>`;
  };
  const bot=snap.hasBotSlot?`<label class="inventory-slot"><strong>Bonus slot 7 · Boots only</strong><select id="botBootSelect" data-inventory-boot aria-label="Bot quest bonus boots slot">${Object.entries(Q.BOOTS).map(([id,b])=>`<option value="${safe(id)}" ${snap.botBoot===id?'selected':''}>${safe(b.name)}</option>`).join('')}</select></label>`:'';
  const stats=(sum)=>`+${fmt(sum.stats.hp)} HP · +${fmt(sum.stats.mr)} MR · +${fmt(sum.stats.armor)} Armor · +${fmt(sum.stats.ad)} AD · +${fmt(sum.stats.ap||0)} AP · +${fmt(sum.stats.as)}% AS`;
- const body=`<p class="disc-lead">Compare <strong>one decision slot</strong> inside the same build. Your other items apply to <strong>both</strong> results. You can leave every slot empty.</p>
- <div class="inventory-slot inventory-decision"><strong>Slot 1 · Your decision</strong><span>${safe(E.ITEMS[s.base].name)} <span style="color:#c9ac80">vs</span> ${safe(E.ITEMS[s.test].name)}</span><small>Change these from the main comparison buttons.</small></div>
- <div class="inventory-list">${Array.from({length:5},(_,i)=>row(i)).join('')}${bot}</div>
- <div class="inventory-totals"><div><b>Current build</b><span>${stats(snap)}</span><small>Modeled item gold: ${fmt(snap.stats.cost)}</small></div><div><b>Alternative build</b><span>${stats(comparison)}</span><small>Modeled item gold: ${fmt(comparison.stats.cost)}</small></div></div>
+ const cur=s.build[s.swapSlot],curName=cur==='none'?'an empty slot':E.ITEMS[cur].name;
+ const body=`<p class="disc-lead">These are <strong>your items</strong>. Comparing never changes them. The experiment swaps <strong>${safe(curName)}</strong> in slot ${s.swapSlot+1} for <strong>${safe(E.ITEMS[s.test].name)}</strong>. Pick “Compare this slot” on any other slot to swap that one instead. An empty compared slot tests the experiment as an extra item.</p>
+ <div class="inventory-list">${Array.from({length:6},(_,i)=>row(i)).join('')}${bot}</div>
+ <div class="inventory-totals"><div><b>Your build</b><span>${stats(snap)}</span><small>Modeled item gold: ${fmt(snap.stats.cost)}</small></div><div><b>With the experiment</b><span>${stats(comparison)}</span><small>Modeled item gold: ${fmt(comparison.stats.cost)}</small></div></div>
  <p class="disc-caveat">Stats come from the patch ${E.PATCH} item catalog (${Object.keys(E.ITEMS).length-1} items). Items marked “Stats only” in the item picker contribute their statistics but not their passive. Illegal combinations (two Lifeline items, two starters, a repeated legendary, two pairs of boots) are greyed out with the reason. An ordinary build has six slots <strong>including boots</strong>. Mid quest boots occupy a normal slot, and are configured under Role quests; Bot gets a seventh boots-only slot only after quest completion.</p>`;
- popup('Build inventory — your context',body,'Optional build context · patch '+E.PATCH);
+ popup('Your build',body,'Your items · patch '+E.PATCH);
 }
 function viewPatchNotes(){
  const PN=window.LabPatchNotes;if(!PN)return;
@@ -291,7 +315,7 @@ function update(){
   const pb=$('pickPlayerBtn'),ob=$('pickOpponentBtn');
   pb.textContent=s.playerPicked===false?'Choose your champion':'✓ '+E.player(s).name+' (change)';pb.classList.toggle('done',s.playerPicked!==false);
   ob.textContent=s.opponentPicked===false?'Choose the enemy':'✓ '+E.encounter(s).name+' (change)';ob.classList.toggle('done',s.opponentPicked!==false);
-  if(!ready){result=null;return;}}$('baseButton').innerHTML=safe(E.ITEMS[s.base].name)+' <span>⌄</span>';$('testButton').innerHTML=safe(E.ITEMS[s.test].name)+' <span>⌄</span>';
+  if(!ready){result=null;return;}}$('baseButton').innerHTML=(s.base==='none'?'Empty slot':safe(E.ITEMS[s.base].name))+' <span>⌄</span>';{const bl=$('baseLabel');if(bl)bl.innerHTML=`YOUR SLOT ${s.swapSlot+1} <button type="button" class="slot-link" data-action="inventory">change</button>`;}$('testButton').innerHTML=safe(E.ITEMS[s.test].name)+' <span>⌄</span>';
  const m=E.getSupport(s);
  const chip=document.querySelector('.model-chip');chip.innerHTML=m.ready?`<span></span> ${m.kind==='generic'?'AUTOS + YOUR NUMBERS':m.kind==='focused'?'FOCUSED SIMULATION':'BASE STATS + ITEMS'}`:'MODEL PENDING';
  chip.title=m.reason;
@@ -650,6 +674,7 @@ function handleAction(b){const action=b.dataset.action;
  if(action==='nav')return navigate(b.dataset.view);
  if(action==='role-quests'){viewRoleQuests();return}
  if(action==='inventory'){viewInventory();return}
+ if(action==='swap-slot'){const n=Number(b.dataset.slot);if(n>=0&&n<6&&!I.isBoot(s.build[n])&&!midReserved(n)){s.swapSlot=n;update();viewInventory();}return}
  if(action==='enemy-items'){viewEnemyItems();return}
  if(action==='patch-notes'){viewPatchNotes();return}
  if(action==='enemy-items-clear'){s.enemyItems=[];update();viewEnemyItems();return}
@@ -660,7 +685,7 @@ function handleAction(b){const action=b.dataset.action;
  if(action==='event'){s.activeEvent=b.dataset.event;if(result)makeTimeline();return}
  if(action==='choose'){showModal(b.dataset.target);return}
  if(action==='test-item'){s.test=b.dataset.item;update();return}
- if(action==='pick-item'){const why=itemProblem(b.dataset.item);if(why){toast(why+'.');return}s[modalTarget]=b.dataset.item;closeModal();update();return}
+ if(action==='pick-item'){const why=itemProblem(b.dataset.item);if(why){toast(why+'.');return}s[modalTarget]=b.dataset.item;if(modalTarget==='base')s.build[s.swapSlot]=b.dataset.item;closeModal();update();return}
  if(action==='close-modal'){closeModal();return}
  if(action==='save'){saveExperiment();return}
  if(action==='copy-code'||action==='copy-link'){const v=$(action==='copy-code'?'shareCode':'shareLink').textContent;copyText(v,action==='copy-code'?'Experiment code copied.':'Experiment link copied.');return}
@@ -720,8 +745,8 @@ function wire(){
   }
   if(el?.hasAttribute?.('data-inventory-slot')){
    const slot=Number(el.dataset.inventorySlot),id=el.value;
-   if(!I.validateSelection(s,slot,id,E.ITEMS)){toast('That item is already equipped, or the slot is reserved for boots.');viewInventory();return;}
-   s.sharedItems=[...I.normalized(s,E.ITEMS).shared];s.sharedItems[slot]=id;
+   const why=buildProblem(slot,id);if(why){toast(why+'.');viewInventory();return;}
+   s.build[slot]=id;
    update();viewInventory();return;
   }
   if(el?.hasAttribute?.('data-inventory-boot')){
