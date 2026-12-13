@@ -51,6 +51,7 @@ RUN_TESTS_WINDOWS.bat     # Windows
 | `ability_models.js` | Ability models for all 173 enemies: formulas, skill orders, options, notes. |
 | `engine.js` | Combat simulation, penetration, shields, lifelines, analysis helpers. |
 | `inventory.js`, `role_quests.js` | Build legality and role-quest rules. |
+| `item_passives.js` | Item damage passives and actives (Spellblade, on-hit, Energized, burns, Luden's, damage amps, armor/MR shred, The Collector execute and more), used for your items and the enemy's items. |
 | `offense_models.js` | Your damage (counts your items, quest, and the enemy items you set): full ability combo for every champion against the chosen opponent, plus single hits. |
 | `tradeoff_models.js`, `reliability_models.js`, `response_models.js`, `sequence_conditions.js` | Deeper popups. |
 | `sw.js`, `manifest.webmanifest`, `icon*` | Installable offline PWA. |

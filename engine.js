@@ -21,11 +21,15 @@ const ROSTER=rosterAPI.ROSTER;
 const SEQUENCE=req('LabSequence','./sequence_conditions.js');if(!SEQUENCE)throw new Error('Missing sequence conditions. Load sequence_conditions.js before engine.js.');
 const QUESTS=req('LabRoleQuests','./role_quests.js');if(!QUESTS)throw new Error('Missing role quest model. Load role_quests.js before engine.js.');
 const ABILITIES=req('LabAbilities','./ability_models.js');if(!ABILITIES)throw new Error('Missing ability models. Load ability_models.js before engine.js.');
+const ITEM_PROCS=req('LabItemPassives','./item_passives.js'); // optional: enemy item damage passives
 const INVENTORY=req('LabInventory','./inventory.js');if(!INVENTORY)throw new Error('Load inventory.js before engine.js.');
 const STATS=req('LabChampionStats','./data/champion_stats.js');if(!STATS)throw new Error('Load data/champion_stats.js before engine.js.');
 const ITEM_DATA=req('LabItemData','./data/items.js');if(!ITEM_DATA)throw new Error('Load data/items.js before engine.js.');
 const PATCH=STATS.PATCH;
 const ITEMS=ITEM_DATA.ITEMS;
+// Items whose damage passive or active is simulated by item_passives.js count as at least "Partly modeled".
+const PROC_IDS=new Set(ITEM_PROCS?ITEM_PROCS.modeledIds():[]);
+function itemModel(id){const it=ITEMS[id];if(!it)return 'stats';const m=it.model||'stats';return m==='stats'&&PROC_IDS.has('i'+it.dd)?'partial':m;}
 const RIOT_STATS=Object.create(null);
 let riotSnapshot={version:null,received:0,changed:[]};
 const SOURCES=[
@@ -290,7 +294,13 @@ function simulate(s,itemId,options={}){
  const ignorePain=has('deathsdance')?(hero.melee===false?.10:.30):0;
  // Champion defensive tools.
  const garenRank=hero.id==='garen'?rankAt(GAREN_ORDER,'W',stats.level):0;
- const allEvents=[...ABILITIES.getEvents(enemy,s,ap,off),...SEQUENCE.additionalEvents(s)].sort((a,b)=>a.time-b.time);
+ const enemyEvents=ABILITIES.getEvents(enemy,s,ap,off);
+ // The enemy's items: damage passives and actives (same rules as your items in My damage).
+ const foeIds=ITEM_PROCS?ITEM_PROCS.idsFor(enemyItems(s),ITEMS):new Set();
+ const foeCaster=(()=>{const st=threatStats(enemy.id)||{};const EI=enemyItemStats(s);return {ap,baseAd:Number.isFinite(off.baseAd)?off.baseAd:0,bonusAd:off.bonusAd||0,totalAd:Number.isFinite(off.totalAd)?off.totalAd:0,level:off.level,maxHp:(Number.isFinite(st.hp)?lv(st.hp,st.hpGrowth||0,off.level):0)+EI.hp,melee:st.melee!==false,lethality:off.lethality||0,crit:0};})();
+ const foeProcs=ITEM_PROCS&&foeIds.size?ITEM_PROCS.procEvents(foeIds,foeCaster,enemyEvents):[];
+ const foeT=ITEM_PROCS&&foeIds.size?ITEM_PROCS.tracker(foeIds,foeCaster):null;
+ const allEvents=[...enemyEvents,...foeProcs,...SEQUENCE.additionalEvents(s)].sort((a,b)=>a.time-b.time);
  const firstTime=id=>{const e=allEvents.find(x=>x.id===id);return e?e.time-.01:null;};
  const courageAt=hero.id==='garen'&&garenRank>0&&s.garenW&&s.garenW!=='none'?firstTime(s.garenW):null;
  const zhonyaUsed=has('zhonya')&&s.zhonyaAt&&s.zhonyaAt!=='none'&&itemShieldsEnabled;
@@ -404,11 +414,12 @@ function simulate(s,itemId,options={}){
   if(event.kind==='hit'&&event.ability!==false)priorAbilityHits++;
   // Resistances after penetration.
   const resNow=resWins.filter(w=>time>=w.start&&time<=w.end),resA=resNow.reduce((a,w)=>a+w.armor,0),resM=resNow.reduce((a,w)=>a+w.mr,0);
-  const effMr=QUESTS.magicPenetratedMR(stats.mr+resM+(steadfast>=8?70:0),off.magicPenFlat,off.magicPenPct);
-  const effArmor=armorAfterPen(stats.armor+resA,{reductionPct:armorReduction,penPct:hypothetical?0:1-(1-(off.armorPenPct||0))*(1-(event.armorPenPct||0)),lethality:hypothetical?0:off.lethality});
+  const foeMr=stats.mr+resM+(steadfast>=8?70:0);const effMr=QUESTS.magicPenetratedMR(foeT?Math.max(0,foeMr*(1-foeT.mrCutPct())-foeT.mrCutFlat(time)):foeMr,off.magicPenFlat,off.magicPenPct);
+  const effArmor=armorAfterPen(stats.armor+resA,{reductionPct:foeT?1-(1-armorReduction)*(1-foeT.armorCut()):armorReduction,penPct:hypothetical?0:1-(1-(off.armorPenPct||0))*(1-(event.armorPenPct||0)),lethality:hypothetical?0:off.lethality});
   let rawIn=raw;const notes=[];
   for(const f of flats){if(event.kind==='hit'&&[].concat(f.types).includes(damageType)){const cut=Math.min(f.amount,f.cap*rawIn);rawIn-=cut;if(cut>0)notes.push(f.label+' −'+Math.round(cut)+' before resists');}}
   let mitigated=damageType==='true'?rawIn:damageType==='physical'?physical(rawIn,effArmor):magic(rawIn,effMr)*(1+off.magicAmp);
+  if(foeT&&event.kind==='hit'){const m=foeT.amp(event,time,hp,maxHp,stats.bonusHp,allEvents.length?allEvents[0].time:0);if(m!==1){mitigated*=m;notes.push('Enemy items +'+Math.round((m-1)*100)+'%');}}
   if(plating&&event.basicAttack){mitigated*=1-plating;notes.push('Plating −10%');}
   const meditate=hero.id==='yi'&&s.meditate===String(stateKey||'').toUpperCase()&&event.meditateEligible!==false&&event.kind==='hit';
   if(meditate){const reduced=mitigated*.70;mitigated-=reduced;reduceAmount+=reduced;}
@@ -452,6 +463,9 @@ function simulate(s,itemId,options={}){
    bootShieldUsed=true;const amt=byLevel(bootShield.min,bootShield.max,stats.level)+bootShield.bonusHp*stats.bonusHp;
    addShield('boots',bootDef.upgrade,amt,new Set(bootShield.types),time+.001,bootShield.duration);notes.push(bootDef.upgrade+' shield ready for later hits');}
   if(event.appliesArmorReduction)armorReduction=Math.max(armorReduction,event.appliesArmorReduction);
+  if(foeT&&event.kind==='hit'){const r=foeT.after(event,mitigated,time,hp,maxHp);
+   if(r.extra.length){for(const x of r.extra)queue.push({...x,kind:'hit'});const rest=queue.splice(qi+1).sort((a,b)=>a.time-b.time);queue.push(...rest);}
+   if(r.execute&&hp>0){notes.push('The Collector executed you below 5% health');hp=0;}}
   for(const w of floorWins){if(time>=w.start&&time<=w.end&&hp<w.amount&&before>=w.amount-1e-9){const saved=w.amount-hp;hp=w.amount;reduceAmount+=saved;defBlocked+=saved;notes.push(w.label+' kept you at '+Math.round(w.amount)+' HP');}}
   let revivedNow=false;
   if(hp<=0&&defRevive&&!defReviveUsed){defReviveUsed=true;const fx=defRevive.fx,c=ABILITIES.defenseContext(defRevive.tool,stats,0,foe);hp=Math.min(maxHp,dval(fx.hp,c));
@@ -643,7 +657,7 @@ function explainDecision(s){
   thresholds:{current:survivalThreshold(s,s.base),alternative:survivalThreshold(s,s.test)},
   scope:`Deterministic selected events against ${enemy.name}; modeled item effects only. Autos are an illustrative 4-second sample.`,};
 }
-const API={QUESTS,ABILITIES,SEQUENCE,INVENTORY,ITEMS,ITEM_DATA,STATS,PATCH,ROSTER,ROSTER_LIST:rosterAPI.CHAMPIONS,PLAYERS,player,threatStats,ENCOUNTERS,encounter,enemyOffense,enemyLevel,gearList,enemyItems,enemyItemStats,ENEMY_SLOTS,apValue,DEFAULT,SOURCES,clamp,lv,magic,physical,armorAfterPen,effectiveStats,runesOf,lifelineAmount,
+const API={QUESTS,ABILITIES,SEQUENCE,INVENTORY,ITEMS,ITEM_DATA,STATS,PATCH,ROSTER,ROSTER_LIST:rosterAPI.CHAMPIONS,PLAYERS,player,threatStats,ENCOUNTERS,encounter,enemyOffense,enemyLevel,gearList,itemModel,enemyItems,enemyItemStats,ENEMY_SLOTS,apValue,DEFAULT,SOURCES,clamp,lv,magic,physical,armorAfterPen,effectiveStats,runesOf,lifelineAmount,
  simulate,evaluate,suggestions,discoveries,legalAlternatives,breakpoint,breakpointFor,survivalThreshold,damageProfile,autoSample,exploreThreatAP,explainDecision,importRiotData,getRiotStatus,getSupport,CHAMPION_URL:rosterAPI.CHAMPION_URL,DD_PATCH:rosterAPI.PATCH,versionNumber};
 root.LabEngine=API;if(typeof module!=='undefined')module.exports=API;
 })(typeof window!=='undefined'?window:globalThis);

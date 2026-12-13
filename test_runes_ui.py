@@ -3,7 +3,7 @@ import json, os, re
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 ROOT=Path(__file__).resolve().parent
-FILES=['data/champion_stats.js','data/items_catalog.js','data/items.js','roster.js','ability_models.js','data/ability_review.js','sequence_conditions.js','role_quests.js','inventory.js','engine.js','offense_models.js','tradeoff_models.js','reliability_models.js','response_models.js','app.js']
+FILES=['data/champion_stats.js','data/items_catalog.js','data/items.js','roster.js','ability_models.js','data/ability_review.js','sequence_conditions.js','role_quests.js','inventory.js','item_passives.js','engine.js','offense_models.js','tradeoff_models.js','reliability_models.js','response_models.js','app.js']
 def load(page):
     html=re.sub(r'<script src="[^"]+"></script>','',(ROOT/'index.html').read_text())
     html=html.replace('<link rel="stylesheet" href="style.css">','<style>'+(ROOT/'style.css').read_text()+'</style>')

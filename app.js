@@ -37,7 +37,7 @@ let responseSeconds=2,responseBuffer=0,responseMode='autos',responseSide='test',
 const icons={wits:'⚔',maw:'◆',kaenic:'◈',force:'❖',helm:'⬡',hex:'✦',negatron:'◉',mantle:'◇',ruby:'♥',longsword:'⌁',dagger:'⚔',none:'+'};
 const KIND_GLYPH={support:'✚',defense:'◈',damage:'⚔',mage:'✦',starter:'⬡',component:'◇',hybrid:'◆',neutral:'+'};
 const MODEL_BADGE={full:['Modeled','Every combat effect of this item that matters here is simulated.'],partial:['Partly modeled','Stats plus the listed effect; some passives are not simulated.'],stats:['Stats only','Only the item statistics are simulated; its passive is not.']};
-function badge(id){const m=MODEL_BADGE[(E.ITEMS[id]||{}).model||'stats'];return `<span class="model-badge ${safe((E.ITEMS[id]||{}).model||'stats')}" title="${safe(m[1])}">${safe(m[0])}</span>`;}
+function badge(id){const mk=E.itemModel(id),m=MODEL_BADGE[mk];return `<span class="model-badge ${safe(mk)}" title="${safe(m[1])}">${safe(m[0])}</span>`;}
 function itemVisual(id){const item=E.ITEMS[id]||E.ITEMS.none;return `<div class="item-symbol ${item.kind}"><span>${icons[id]||KIND_GLYPH[item.kind]||'✦'}</span>${item.dd?`<img src="${img('item',item.dd)}" loading="lazy" alt="" onerror="window.__labImgFallback(this,'item','${item.dd}')">`:''}</div>`;}
 function toast(msg){let el=$('toast');el.textContent=msg;el.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),3000)}
 const STATE_KEYS=['playerPicked','opponentPicked','enemyItems','player','opponent','level','veigarLevel','enemyLevelLinked','ap','enemyBonusAd','hpPct','q','w','r','eSpell','pSpell','meditate','base','test','qRank','wRank','rRank','eSpellRank','gold','window','ult','e','enemyHpPct','tab','enemyGear','modelOptions','garenW','defUse','zhonyaAt','locketAt','runes','summoners','consumables','inCombat','forceStacks'];
@@ -387,7 +387,7 @@ function noteView(){const notes=getNotes();$('notebookPanel').innerHTML=`<div cl
 function methodView(){const enemy=E.encounter(s),hero=E.player(s);const support=E.getSupport(s);
  const links=E.SOURCES.map(src=>`<a href="${safe(src.url)}" target="_blank" rel="noopener noreferrer">${safe(src.label)} ↗</a>`).join('');
  const threats=Object.keys(A.MODELS).map(id=>{const m=A.get(id);return `<li><b>${safe(m.name)}</b> — ${safe(m.notes||'')}</li>`;}).join('');
- const counts={full:0,partial:0,stats:0};for(const it of Object.values(E.ITEMS))if(it.id!=='none')counts[it.model||'stats']++;
+ const counts={full:0,partial:0,stats:0};for(const it of Object.values(E.ITEMS))if(it.id!=='none')counts[E.itemModel(it.id)]++;
  $('methodPanel').innerHTML=`<div class="section-label">THE MODEL / PATCH ${safe(E.PATCH)} · WHAT'S REAL AND WHAT ISN'T</div><h1>Trust the numbers.<br><em>Know their limits.</em></h1><p class="lead">${support.ready?`This experiment simulates ${safe(hero.name)} taking ${safe(enemy.name)}'s selected abilities.`:safe(support.reason)} It is a deterministic, transparent combat experiment, not a full duel simulator. Every number can be traced to a formula below.</p><div class="method-layout">
  <div class="method-card"><div class="section-label">01 / IMPLEMENTED</div><h3>Modeled in this experiment</h3><ul>
  <li>Champion stats for all ${E.ROSTER_LIST.length} champions at patch ${safe(E.PATCH)}, using the official level-growth curve. Attack-damage growth is checked separately because Riot's public data file reports it as 0; unverified growth switches damage estimates off.</li>
@@ -539,14 +539,18 @@ function comboHtml(){
  const c=O.comboCompare?O.comboCompare(s):{ready:false,reason:'Combo model not loaded.'};
  if(!c.ready)return `<h3>Your full combo</h3><p class="disc-caveat">${safe(c.reason)}</p>`;
  const a=c.current,b=c.alternative;
- const rows=a.hits.map((h,i)=>{const o=b.hits[i];return `<tr><td>${safe(h.title)}${h.approx?' *':''}${h.extras.length?' <small>+ '+safe(h.extras.join(', '))+'</small>':''}</td><td>${safe(h.type)}</td><td>${fmt(h.damage)}</td><td>${o?fmt(o.damage):'—'}</td></tr>`;}).join('');
+ const keyOf=h=>h.title+'|'+h.type+'|'+h.time.toFixed(2);const amap=new Map(),bmap=new Map();
+ const add=(m,h)=>{const k=keyOf(h);const v=m.get(k);m.set(k,v?{...v,damage:v.damage+h.damage}:{...h});};
+ a.hits.forEach(h=>add(amap,h));b.hits.forEach(h=>add(bmap,h));
+ const order=[...amap.values()];for(const h of bmap.values())if(!amap.has(keyOf(h)))order.push(h);order.sort((x,y)=>x.time-y.time);
+ const rows=order.map(h=>{const k=keyOf(h),x=amap.get(k),y=bmap.get(k),src=x||y;return `<tr><td>${src.item?'◆ ':''}${safe(src.title)}${src.approx?' *':''}${src.extras&&src.extras.length?' <small>+ '+safe(src.extras.join(', '))+'</small>':''}</td><td>${safe(src.type)}</td><td>${x?fmt(x.damage):'—'}</td><td>${y?fmt(y.damage):'—'}</td></tr>`;}).join('');
  const left=x=>x.coversTarget?'enough for the target\'s full health (base stats only)':`${fmt(x.targetPctLeft)}% of the target's health left`;
  return `<h3>Your full combo on ${safe(a.target.name)}</h3>
  <p>Every ability you have at level ${a.level} (${safe(a.ranks)}), using the same patch-verified formulas as when ${safe(a.player)} is the enemy, with your items' AP ${fmt(a.ap)} and AD ${fmt(a.ad)}.</p>
  <div class="disc-stats"><div><small>${safe(a.item)}</small><strong>${fmt(a.total)}</strong><small>${safe(left(a))}</small></div><div><small>${safe(b.item)}</small><strong>${fmt(b.total)}</strong><small>${safe(left(b))}</small></div><div><small>ITEM SWITCH CHANGE</small><strong class="${c.change>=0?'positive':'danger'}">${signed(c.change)}</strong></div></div>
  <div class="disc-table-wrap"><table class="disc-table"><thead><tr><th>Hit</th><th>Type</th><th>${safe(a.item)}</th><th>${safe(b.item)}</th></tr></thead><tbody>${rows}</tbody></table></div>
  <p>${safe(buildLine())}</p><div class="disc-buttons"><button class="button-secondary" data-action="inventory">Change my items</button><button class="button-secondary" data-action="role-quests">Change my role quest</button></div>
- <p class="disc-caveat">${safe(a.scope)}${a.approx?' * Some by-level values are estimates between the level 1 and 18 numbers.':''}</p>`;
+ <p class="disc-caveat">◆ = item effect. ${a.executed||b.executed?'The Collector executes below 5% health. ':''}${safe(a.scope)}${a.approx?' * Some by-level values are estimates between the level 1 and 18 numbers.':''}</p>`;
 }
 function viewOffense(){
  if(!E.getSupport(s).ready)return showModelCoverage();

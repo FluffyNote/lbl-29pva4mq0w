@@ -4,7 +4,7 @@
 set -eu
 cd "$(dirname "$0")/.."
 rm -rf public && mkdir -p public/data
-cp index.html style.css app.js roster.js ability_models.js sequence_conditions.js role_quests.js inventory.js engine.js \
+cp index.html style.css app.js roster.js ability_models.js sequence_conditions.js role_quests.js inventory.js item_passives.js engine.js \
    offense_models.js tradeoff_models.js reliability_models.js response_models.js sw.js manifest.webmanifest \
    icon.svg icon-192.png icon-512.png public/
 cp data/champion_stats.js data/items_catalog.js data/items.js data/ability_review.js public/data/

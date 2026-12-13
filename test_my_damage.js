@@ -34,3 +34,21 @@ console.log(`test_my_damage: ok (${shown}/${n} combos)`);
  assert(E.simulate({...v,enemyItems:['void','shadowflame']},'none').hp<E.simulate(v,'none').hp,'enemy AP/pen items hit you harder');
  assert.deepEqual(E.enemyItems({enemyItems:['banshee','banshee','boot:mercs','boot:steelcaps','nope']}),['banshee','none','boot:mercs','none','none','none'],'enemy slots: no repeats, one pair of boots');
  console.log('test_my_damage enemy items: ok');}
+// Item damage passives: every modeled item, both directions, no NaN; key items add damage.
+{const IP=require('./item_passives.js');const keyOf=d=>Object.keys(E.ITEMS).find(k=>E.ITEMS[k].dd===d);
+ const ids=IP.modeledIds().map(i=>keyOf(Number(i.slice(1))));
+ assert(ids.every(Boolean),'every modeled item is in the catalog');
+ for(const p of ['yi','ahri','jinx','garen','veigar','zed'])for(const k of ids){
+  const st={...E.DEFAULT,player:p,opponent:'malphite',level:13,veigarLevel:13,base:'none',test:k};
+  const r=O.comboCompare(st);if(r.ready){assert(Number.isFinite(r.alternative.total)&&r.alternative.total>=0,p+' '+k);for(const h of r.alternative.hits)assert(Number.isFinite(h.damage),p+' '+k+' '+h.title);}
+  const inc=E.simulate({...E.DEFAULT,player:'garen',opponent:p,level:13,veigarLevel:13,base:'none',test:'none',enemyItems:[k]},'none');
+  assert(Number.isFinite(inc.hp),'incoming '+p+' '+k);
+ }
+ const yi={...E.DEFAULT,player:'yi',opponent:'garen',level:11,veigarLevel:11,base:'none',test:'none'};
+ const tri=O.combo(yi,keyOf(3078));assert(tri.hits.some(h=>/Spellblade/.test(h.title)),'Trinity Force Spellblade procs after Alpha Strike');
+ const v={...E.DEFAULT,player:'veigar',opponent:'garen',level:11,veigarLevel:11,base:'none',test:'none'};
+ assert(O.combo(v,keyOf(6653)).hits.filter(h=>/Liandry/.test(h.title)).length>=6,'Liandry burn ticks');
+ const plain=E.simulate({...E.DEFAULT,player:'garen',opponent:'veigar',ap:0,level:11,veigarLevel:11,base:'none',test:'none'},'none');
+ const lia=E.simulate({...E.DEFAULT,player:'garen',opponent:'veigar',ap:0,level:11,veigarLevel:11,base:'none',test:'none',enemyItems:[keyOf(6653)]},'none');
+ assert(lia.events.some(e=>/Liandry/.test(e.title||''))&&lia.hp<plain.hp,'enemy Liandry burns you');
+ console.log('test_my_damage item passives: ok');}

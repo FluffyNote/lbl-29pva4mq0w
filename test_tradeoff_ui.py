@@ -6,7 +6,7 @@ from playwright.sync_api import sync_playwright
 import re
 ROOT=Path(__file__).resolve().parent
 PREVIOUS=Path('/mnt/data/League_Build_Lab_Counterattack_Website.zip')
-SOURCE=['data/champion_stats.js','data/items_catalog.js','data/items.js','roster.js','ability_models.js','data/ability_review.js','sequence_conditions.js','role_quests.js','inventory.js','engine.js','offense_models.js','tradeoff_models.js','reliability_models.js','response_models.js','app.js']
+SOURCE=['data/champion_stats.js','data/items_catalog.js','data/items.js','roster.js','ability_models.js','data/ability_review.js','sequence_conditions.js','role_quests.js','inventory.js','item_passives.js','engine.js','offense_models.js','tradeoff_models.js','reliability_models.js','response_models.js','app.js']
 
 def load(page,html,css,scripts):
     html=re.sub(r'<script src="[^"]+"></script>','',html)
