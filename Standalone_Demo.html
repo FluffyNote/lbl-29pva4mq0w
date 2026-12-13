@@ -200,6 +200,12 @@ body.focus .hero-section{display:none}body.focus .encounter-bar{min-height:70px}
 .modal,.modal *{scrollbar-color:#5a4c3a #141c2a;scrollbar-width:thin}
 .pick-first{padding:36px 30px;text-align:center;margin-bottom:13px}.pick-first h2{font-family:'Space Grotesk','Manrope',system-ui,sans-serif;font-size:26px;letter-spacing:-1px;margin:12px 0 8px}.pick-first p{color:#9ba5b3;font-size:12px;margin:0 auto 20px;max-width:520px;line-height:1.6}.pick-first-buttons{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}.pick-first-buttons .done{background:#242937;color:#9cd8ba;border:1px solid #415246}
 .patch-notes-link{background:none;border:1px solid #4a4137;color:#d5b98d;border-radius:50px;padding:7px 12px;font-size:9px;letter-spacing:1px}.patch-notes-link:hover{border-color:#cbb383;color:#f0d9ae}.pn-entry{border-top:1px solid #2e3a4c;padding:14px 0}.pn-entry:first-child{border-top:0}.pn-entry h3{margin:0 0 4px;font-size:15px;color:#ebd5a8}.pn-entry small{color:#8b9caf;font-size:10px;letter-spacing:1px}.pn-entry ul{margin:8px 0 0;padding-left:18px}.pn-entry li{color:#b8c4d5;font-size:12px;line-height:1.6;margin-bottom:4px}
+.slot-link{background:none;border:0;padding:0 0 0 6px;color:#c9ac80;font:inherit;font-size:.9em;text-decoration:underline;cursor:pointer}
+.swap-btn{margin-top:6px;align-self:flex-start;background:transparent;border:1px solid rgba(201,172,128,.45);color:#c9ac80;border-radius:6px;padding:4px 10px;font:inherit;font-size:12px;cursor:pointer}
+.swap-btn:hover{background:rgba(201,172,128,.12)}
+.swap-tag{margin-top:6px;align-self:flex-start;font-size:12px;color:#0b0e17;background:#c9ac80;border-radius:6px;padding:3px 9px;font-weight:700}
+.inventory-slot .swap-btn,.inventory-slot .swap-tag{grid-column:2;margin-top:0;justify-self:start}
+@media(max-width:520px){.inventory-slot .swap-btn,.inventory-slot .swap-tag{grid-column:1}}
 
 </style>
 </head><body>
@@ -238,7 +244,7 @@ body.focus .hero-section{display:none}body.focus .encounter-bar{min-height:70px}
             <button class="reset-link" data-action="reset">↺ Reset experiment</button>
           </aside>
           <section class="result-panel panel"><div class="result-top"><div><div class="section-label">02 / THE REVEAL</div><h2 id="resultHeading">The difference is in the details.</h2></div><span class="model-chip" title="This is a focused simulation with declared exclusions"><span></span> FOCUSED SIMULATION</span></div>
-            <div class="compare-header"><div class="build-head"><span class="build-dot current"></span><span>YOUR CURRENT CHOICE</span><button id="baseButton" data-action="choose" data-target="base">Wit's End <span>⌄</span></button></div><div class="build-head"><span class="build-dot test"></span><span>THE EXPERIMENT</span><button id="testButton" data-action="choose" data-target="test">Maw of Malmortius <span>⌄</span></button></div></div>
+            <div class="compare-header"><div class="build-head"><span class="build-dot current"></span><span id="baseLabel">YOUR CURRENT CHOICE</span><button id="baseButton" data-action="choose" data-target="base">Wit's End <span>⌄</span></button></div><div class="build-head"><span class="build-dot test"></span><span>THE EXPERIMENT</span><button id="testButton" data-action="choose" data-target="test">Maw of Malmortius <span>⌄</span></button></div></div>
             <div class="big-outcome"><div id="baseOutcome" class="outcome current"><div class="outcome-kicker">CURRENT</div><div class="outcome-value danger">FALLS</div><div class="outcome-number" id="baseHealth">−257 HP</div><div class="outcome-sub" id="baseSub">after selected burst</div></div><div class="outcome-arrow">→</div><div id="testOutcome" class="outcome test"><div class="outcome-kicker">ALTERNATIVE</div><div class="outcome-value positive">SURVIVES</div><div class="outcome-number" id="testHealth">+56 HP</div><div class="outcome-sub" id="testSub">after selected burst</div></div></div>
             <div class="insight-line"><span class="insight-symbol">✦</span><div id="insightText">Changing one item flips the selected burst outcome.</div></div>
             <div class="timeline-heading"><div><h3>See how the fight unfolds</h3><p>Both builds. Same spells. Same conditions.</p></div><div class="timeline-legend"><span><b class="line-key current"></b> Current</span><span><b class="line-key test"></b> Alternative</span></div></div>
@@ -620,6 +626,12 @@ if(typeof module!=='undefined'&&module.exports)module.exports=api;
  * shown next to it. */
 (function(root){
 const NOTES=[
+ {version:'0.7',date:'2026-12-13',title:'Your build stays yours',notes:[
+  'Comparing items no longer replaces an item in your build. Your six items stay exactly as you set them.',
+  'Choose which slot the experiment swaps: open Your build and press “Compare this slot”. Leave the compared slot empty to test the experiment as an extra item.',
+  'The comparison header shows which slot you are comparing, with a quick link to change it.',
+  'Fixed: with no experiment item picked, the verdict now tells you to pick one instead of comparing an item with itself.',
+  'Fixed: Your damage listed the wrong ability ranks for some champions (for example Master Yi at level 11). The damage numbers were already right.']},
  {version:'0.6',date:'2026-12-13',title:'Always the newest version',notes:[
   'Fixed: reopening or reloading the site brought back Master Yi vs Veigar instead of an empty start. Your own picks are kept when you reload.',
   'Fixed: people who had opened the site before an update could get stuck on a mix of old and new files, so champions and sliders stopped responding.',
@@ -2950,7 +2962,7 @@ function conflictReason(a,b,items){
  return 'Not allowed together.';
 }
 function validateSelection(s,slot,id,items){return selectionProblem(s,slot,id,items)===null;}
-const API={EMPTY,STAT_KEYS,isBoot,bootId,canBotSlot,midBoot,maxShared,normalized,installed,summary,validateSelection,selectionProblem,conflicts};
+const API={EMPTY,STAT_KEYS,isBoot,bootId,canBotSlot,midBoot,maxShared,normalized,installed,summary,validateSelection,selectionProblem,conflicts,conflictReason};
 root.LabInventory=API;
 if(typeof module!=='undefined')module.exports=API;
 })(typeof window!=='undefined'?window:globalThis);
@@ -3999,7 +4011,9 @@ function combo(s,itemId){
  }
  const total=hits.reduce((a,h)=>a+h.damage,0);
  const by={physical:0,magic:0,true:0};for(const h of hits)by[h.type]=(by[h.type]||0)+h.damage;
- const ranks=['q','w','eSpell','r'].map(k=>({q:'Q',w:'W',eSpell:'E',r:'R'})[k]+' '+(sp[k+'Rank']||0)).join(' · ');
+ // Shown ranks count every skill point, including abilities that deal no modeled damage.
+ const order=(model.skillOrder||'QWEQQRQWQWRWWEERER').slice(0,level),cap={Q:5,W:5,E:5,R:3};
+ const ranks=['Q','W','E','R'].map(L=>L+' '+Math.min(cap[L],[...order].filter(x=>x===L).length)).join(' · ');
  return {ready:true,player:hero.name,item:(E.ITEMS[itemId]||E.ITEMS.none).name,target,level,ap,ad:st.ad,hits,total,byType:by,
   executed,revivedHp,defenseNotes:D?D.notes:[],itemHits:hits.filter(h=>h.item).length,startHp,targetPctLeft:Math.max(0,hp/maxHp*100),coversTarget:hp<=0,approx,ranks,notes:model.notes||'',
   scope:'Your ability combo with the same patch-verified formulas used when this champion is your enemy. Items: damage passives and actives are included (energized items start charged, actives are used once at the start). Not included: rune and keystone damage, crits, and the target\'s healing, Zhonya\'s timing or dodging. The enemy\'s defensive items (spell shields, Lifeline shields, Kaenic Rookern, Warden\'s Mail, Jak\'Sho, Guardian Angel) are included. The target\'s stats are its level-based stats plus the enemy items you set.'};
@@ -4201,7 +4215,7 @@ const signed=n=>(n>0?'+':'')+fmt(n);
 const safe=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 // A fresh visit starts blank: level 1 for both champions, base stats only, no items, no quests,
 // no enemy AP/AD. Saved experiments, share links and your last session still open as they were.
-const FRESH=(()=>{const f={...E.DEFAULT,playerPicked:false,opponentPicked:false,enemyItems:[],level:1,veigarLevel:1,ap:0,enemyBonusAd:0,hpPct:100,base:'none',test:'none',gold:0,sharedItems:E.INVENTORY.EMPTY(),enemyGear:[],modelOptions:{},runes:{},summoners:{},consumables:{},defUse:{}};
+const FRESH=(()=>{const f={...E.DEFAULT,playerPicked:false,opponentPicked:false,enemyItems:[],level:1,veigarLevel:1,ap:0,enemyBonusAd:0,hpPct:100,base:'none',test:'none',gold:0,sharedItems:E.INVENTORY.EMPTY(),build:Array(6).fill('none'),swapSlot:0,enemyGear:[],modelOptions:{},runes:{},summoners:{},consumables:{},defUse:{}};
  const m=E.ABILITIES.get(f.opponent);Object.assign(f,E.ABILITIES.autoRanks(f.opponent,1));if(m)for(const sl of m.slots||[])f[sl]=sl!=='pSpell'||!!m.pDefault;return f;})();
 let s={...FRESH};let view='lab';
 const A=E.ABILITIES;
@@ -4227,7 +4241,7 @@ const MODEL_BADGE={full:['Modeled','Every combat effect of this item that matter
 function badge(id){const mk=E.itemModel(id),m=MODEL_BADGE[mk];return `<span class="model-badge ${safe(mk)}" title="${safe(m[1])}">${safe(m[0])}</span>`;}
 function itemVisual(id){const item=E.ITEMS[id]||E.ITEMS.none;return `<div class="item-symbol ${item.kind}"><span>${icons[id]||KIND_GLYPH[item.kind]||'✦'}</span>${item.dd?`<img src="${img('item',item.dd)}" loading="lazy" alt="" onerror="window.__labImgFallback(this,'item','${item.dd}')">`:''}</div>`;}
 function toast(msg){let el=$('toast');el.textContent=msg;el.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),3000)}
-const STATE_KEYS=['playerPicked','opponentPicked','enemyItems','player','opponent','level','veigarLevel','enemyLevelLinked','ap','enemyBonusAd','hpPct','q','w','r','eSpell','pSpell','meditate','base','test','qRank','wRank','rRank','eSpellRank','gold','window','ult','e','enemyHpPct','tab','enemyGear','modelOptions','garenW','defUse','zhonyaAt','locketAt','runes','summoners','consumables','inCombat','forceStacks'];
+const STATE_KEYS=['playerPicked','opponentPicked','enemyItems','build','swapSlot','player','opponent','level','veigarLevel','enemyLevelLinked','ap','enemyBonusAd','hpPct','q','w','r','eSpell','pSpell','meditate','base','test','qRank','wRank','rRank','eSpellRank','gold','window','ult','e','enemyHpPct','tab','enemyGear','modelOptions','garenW','defUse','zhonyaAt','locketAt','runes','summoners','consumables','inCombat','forceStacks'];
 function modelState(){const out={patch:E.PATCH};for(const k of STATE_KEYS)out[k]=s[k];
  return {...out,shieldState:S.shieldState(s.shieldState),physicalFollowUp:S.followUpValue(s.physicalFollowUp),playerRole:Q.normalizeRole(s.playerRole),enemyRole:Q.normalizeRole(s.enemyRole),playerQuest:!!s.playerQuest,enemyQuest:!!s.enemyQuest,playerBoot:Q.normalizeBoot(s.playerBoot),enemyBoot:Q.normalizeBoot(s.enemyBoot),playerTeleportShield:!!s.playerTeleportShield,sharedItems:[...I.normalized(s,E.ITEMS).shared],botBoot:I.normalized(s,E.ITEMS).botBoot};}
 // Normalises any saved/shared/imported state, including v1 (patch 26.21) codes.
@@ -4240,6 +4254,10 @@ function fixState(raw){
  if(!E.ITEMS[s.base])s.base='wits';if(!E.ITEMS[s.test])s.test='maw';
  s.enemyGear=E.gearList(s);s.enemyItems=E.enemyItems(s);s.modelOptions=s.modelOptions&&typeof s.modelOptions==='object'&&!Array.isArray(s.modelOptions)?{...s.modelOptions}:{};
  if(!Array.isArray(s.sharedItems))s.sharedItems=I.EMPTY();
+ // Your own six items. Older saves and links kept the compared item in slot 1 and the rest after it.
+ if(!Array.isArray(s.build))s.build=[s.base||'none',...s.sharedItems];
+ s.build=Array.from({length:6},(_,i)=>{const x=s.build[i];return typeof x==='string'&&(I.isBoot(x)||Object.hasOwn(E.ITEMS,x))?x:'none';});
+ s.swapSlot=Number.isInteger(s.swapSlot)&&s.swapSlot>=0&&s.swapSlot<6?s.swapSlot:0;
  s.forceStacks=E.clamp(s.forceStacks,0,8);s.inCombat=!!s.inCombat;s.enemyLevelLinked=s.enemyLevelLinked!==false;
  for(const k of ['zhonyaAt','locketAt','garenW'])if(typeof s[k]!=='string')s[k]='none';
  if(!s.consumables||typeof s.consumables!=='object'||Array.isArray(s.consumables))s.consumables={};else for(const [k,v] of Object.entries(s.consumables))if(typeof v!=='string')delete s.consumables[k];
@@ -4248,11 +4266,31 @@ function fixState(raw){
  if(!s.defUse||typeof s.defUse!=='object'||Array.isArray(s.defUse))s.defUse={};else for(const [k,v] of Object.entries(s.defUse))if(typeof v!=='string')delete s.defUse[k];
  if(!validRanks(s))Object.assign(s,autoRanks());
 }
-function adopt(data){s={...E.DEFAULT,sharedItems:I.EMPTY()};for(const k of Object.keys(E.DEFAULT))if(Object.hasOwn(data,k))s[k]=data[k];for(const k of ['playerPicked','opponentPicked'])if(Object.hasOwn(data,k))s[k]=data[k]!==false;fixState(data);}
+function adopt(data){s={...E.DEFAULT,sharedItems:I.EMPTY()};for(const k of Object.keys(E.DEFAULT))if(Object.hasOwn(data,k))s[k]=data[k];for(const k of ['playerPicked','opponentPicked'])if(Object.hasOwn(data,k))s[k]=data[k]!==false;for(const k of ['build','swapSlot'])if(Object.hasOwn(data,k))s[k]=data[k];fixState(data);}
 function encodeState(a){return btoa(unescape(encodeURIComponent(JSON.stringify(a)))).replace(/=/g,'').replace(/\+/g,'-').replace(/\//g,'_');}
 function decodeState(st){try{return JSON.parse(decodeURIComponent(escape(atob(st.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-st.length%4)%4)))))}catch{return null}}
 function restoreState(){try{let hash=location.hash;let v=hash.startsWith('#experiment=')?decodeState(hash.slice(12)):null;if(!v){v=JSON.parse(localStorage.getItem('lbl:last')||'null');if(v&&typeof v==='object'&&!Object.hasOwn(v,'playerPicked'))v=null;}if(v&&typeof v==='object')adopt(v);}catch{}}
+// Your build never changes when you compare: the compared slot's item is "current", the
+// experiment replaces only that slot, and the other slots count for both results.
+function midReserved(slot){return I.midBoot(s)!=='none'&&slot===5;}
+function syncBuild(){
+ if(!Array.isArray(s.build)||s.build.length!==6)s.build=Array.from({length:6},(_,i)=>(s.build||[])[i]||'none');
+ if(midReserved(s.swapSlot)||I.isBoot(s.build[s.swapSlot])){const free=s.build.findIndex((x,i)=>!I.isBoot(x)&&!midReserved(i));s.swapSlot=free<0?0:free;}
+ const cur=s.build[s.swapSlot];s.base=cur&&!I.isBoot(cur)&&E.ITEMS[cur]?cur:'none';
+ const rest=s.build.filter((_,i)=>i!==s.swapSlot&&!midReserved(i));
+ s.sharedItems=Array.from({length:5},(_,i)=>rest[i]||'none');
+}
+function buildProblem(slot,id){
+ if(id==='none')return null;
+ if(midReserved(slot))return 'This slot holds your Mid quest boots';
+ if(I.isBoot(id)){if(slot===s.swapSlot)return 'Boots can\'t be the compared slot';if(I.midBoot(s)!=='none'||I.canBotSlot(s))return 'Your boots are in the role-quest slot';}
+ else if(!E.ITEMS[id])return 'Unknown item';
+ const others=s.build.map((x,i)=>i===slot?'none':x);if(slot!==s.swapSlot&&s.test!=='none')others.push(s.test);
+ for(const o of others)if(I.conflicts(id,o,E.ITEMS))return I.conflictReason(id,o,E.ITEMS).replace(/\.$/,'');
+ return null;
+}
 function sanitizeQuestState(){
+ syncBuild();
  for(const side of ['player','enemy']){
   const roleKey=side+'Role',questKey=side+'Quest',bootKey=side+'Boot';
   s[roleKey]=Q.normalizeRole(s[roleKey]);
@@ -4378,7 +4416,7 @@ function setInputs(){
  range.parentElement.querySelector('.range-ends span:last-child').textContent=fmt(dynamicMax)+' '+unit;
  const maxLevel=Q.status(s,'player').maxLevel;const levelEl=$('yiLevel');levelEl.max=maxLevel;levelEl.parentElement.querySelector('.range-ends span:last-child').textContent='LVL '+maxLevel;levelEl.value=s.level;$('yiLevelOut').textContent=s.level;
  $('roleQuestStatus').textContent=questStatusLabel();
- const inventory=I.summary(s,s.base,E.ITEMS);$('inventoryStatus').textContent=`Build inventory · ${inventory.filled}/${inventory.maxSlots} slots · Optional`;
+ const inventory=I.summary(s,s.base,E.ITEMS);$('inventoryStatus').textContent=`Your build · ${s.build.filter(x=>x!=='none').length+(inventory.midBoot!=='none'?1:0)+(inventory.hasBotSlot&&inventory.botBoot!=='none'?1:0)}/${inventory.maxSlots} items`;
  {const pl=$('patchNotesLink');if(pl&&window.LabPatchNotes)pl.textContent=`Version ${window.LabPatchNotes.current} · League ${E.PATCH} · Patch notes`;}
  {const n=E.enemyItems(s).filter(x=>x!=='none').length;const el=$('enemyItemsStatus');if(el)el.textContent=`${E.encounter(s).name}'s items · ${n?n+'/'+E.ENEMY_SLOTS:'None'}`;}
  if(document.activeElement!==$('apInput'))$('apInput').value=power;$('apInput').style.width=Math.max(55,Math.min(135,18+String(power).length*8))+'px';$('apInput').title=fmt(power)+' '+unit;$('apRange').value=power;
@@ -4422,20 +4460,20 @@ function viewInventory(){
  const bootOptions=Object.entries(Q.BOOTS).filter(([id])=>id!=='none').map(([id,b])=>({id:'boot:'+id,name:b.name}));
  const options=[{id:'none',name:'Empty slot'},...Object.values(E.ITEMS).filter(x=>x.id!=='none').map(x=>({id:x.id,name:x.name})),...bootOptions];
  const row=(slot)=>{
-  if(slot>=snap.maxShared)return `<div class="inventory-slot inventory-reserved"><strong>Slot ${slot+2}</strong><span>Mid quest boots (configured in Role quests)</span></div>`;
-  const selected=snap.shared[slot];
+  if(midReserved(slot))return `<div class="inventory-slot inventory-reserved"><strong>Slot ${slot+1}</strong><span>Mid quest boots (set in Role quests)</span></div>`;
+  const selected=s.build[slot],isSwap=slot===s.swapSlot;
   const available=options.filter(o=>!I.isBoot(o.id)||snap.midBoot==='none'&&!snap.hasBotSlot);
-  const tryState={...s,sharedItems:[...snap.shared].map((x,i)=>i===slot?'none':x)};
-  return `<label class="inventory-slot"><strong>Slot ${slot+2}</strong><select data-inventory-slot="${slot}" aria-label="Build slot ${slot+2}">${available.map(o=>{const why=o.id===selected?null:I.selectionProblem(tryState,slot,o.id,E.ITEMS);return `<option value="${safe(o.id)}" ${o.id===selected?'selected':''} ${why?'disabled':''}>${safe(o.name)}${why?' — '+safe(why):''}</option>`}).join('')}</select></label>`;
+  const swapBtn=isSwap?`<span class="swap-tag">Compared slot</span>`:I.isBoot(selected)?'':`<button class="swap-btn" type="button" data-action="swap-slot" data-slot="${slot}">Compare this slot</button>`;
+  return `<div class="inventory-slot ${isSwap?'inventory-decision':''}"><strong>Slot ${slot+1}${isSwap?(s.test==='none'?' · compared':' · swapped for '+safe(E.ITEMS[s.test].name)):''}</strong><select data-inventory-slot="${slot}" aria-label="Build slot ${slot+1}">${available.map(o=>{const why=o.id===selected?null:buildProblem(slot,o.id);return `<option value="${safe(o.id)}" ${o.id===selected?'selected':''} ${why?'disabled':''}>${safe(o.name)}${why?' — '+safe(why):''}</option>`}).join('')}</select>${swapBtn}</div>`;
  };
  const bot=snap.hasBotSlot?`<label class="inventory-slot"><strong>Bonus slot 7 · Boots only</strong><select id="botBootSelect" data-inventory-boot aria-label="Bot quest bonus boots slot">${Object.entries(Q.BOOTS).map(([id,b])=>`<option value="${safe(id)}" ${snap.botBoot===id?'selected':''}>${safe(b.name)}</option>`).join('')}</select></label>`:'';
  const stats=(sum)=>`+${fmt(sum.stats.hp)} HP · +${fmt(sum.stats.mr)} MR · +${fmt(sum.stats.armor)} Armor · +${fmt(sum.stats.ad)} AD · +${fmt(sum.stats.ap||0)} AP · +${fmt(sum.stats.as)}% AS`;
- const body=`<p class="disc-lead">Compare <strong>one decision slot</strong> inside the same build. Your other items apply to <strong>both</strong> results. You can leave every slot empty.</p>
- <div class="inventory-slot inventory-decision"><strong>Slot 1 · Your decision</strong><span>${safe(E.ITEMS[s.base].name)} <span style="color:#c9ac80">vs</span> ${safe(E.ITEMS[s.test].name)}</span><small>Change these from the main comparison buttons.</small></div>
- <div class="inventory-list">${Array.from({length:5},(_,i)=>row(i)).join('')}${bot}</div>
- <div class="inventory-totals"><div><b>Current build</b><span>${stats(snap)}</span><small>Modeled item gold: ${fmt(snap.stats.cost)}</small></div><div><b>Alternative build</b><span>${stats(comparison)}</span><small>Modeled item gold: ${fmt(comparison.stats.cost)}</small></div></div>
+ const cur=s.build[s.swapSlot],curName=cur==='none'?'an empty slot':E.ITEMS[cur].name;
+ const body=`<p class="disc-lead">These are <strong>your items</strong>. Comparing never changes them. ${s.test==='none'?`The experiment will swap <strong>${safe(curName)}</strong> in slot ${s.swapSlot+1} once you pick an experiment item.`:`The experiment swaps <strong>${safe(curName)}</strong> in slot ${s.swapSlot+1} for <strong>${safe(E.ITEMS[s.test].name)}</strong>.`} Pick “Compare this slot” on any other slot to swap that one instead. An empty compared slot tests the experiment as an extra item.</p>
+ <div class="inventory-list">${Array.from({length:6},(_,i)=>row(i)).join('')}${bot}</div>
+ <div class="inventory-totals"><div><b>Your build</b><span>${stats(snap)}</span><small>Modeled item gold: ${fmt(snap.stats.cost)}</small></div><div><b>With the experiment</b><span>${stats(comparison)}</span><small>Modeled item gold: ${fmt(comparison.stats.cost)}</small></div></div>
  <p class="disc-caveat">Stats come from the patch ${E.PATCH} item catalog (${Object.keys(E.ITEMS).length-1} items). Items marked “Stats only” in the item picker contribute their statistics but not their passive. Illegal combinations (two Lifeline items, two starters, a repeated legendary, two pairs of boots) are greyed out with the reason. An ordinary build has six slots <strong>including boots</strong>. Mid quest boots occupy a normal slot, and are configured under Role quests; Bot gets a seventh boots-only slot only after quest completion.</p>`;
- popup('Build inventory — your context',body,'Optional build context · patch '+E.PATCH);
+ popup('Your build',body,'Your items · patch '+E.PATCH);
 }
 function viewPatchNotes(){
  const PN=window.LabPatchNotes;if(!PN)return;
@@ -4456,6 +4494,7 @@ function viewEnemyItems(){
  popup(`${name}'s items`,body,'Enemy build · patch '+E.PATCH);
 }
 function insight(a){
+ if(s.test==='none'||s.test===s.base){const st=a.current.dead?'You fall to this burst':'You survive this burst';return `${st} with your build. Pick an item under <b>The experiment</b> to see what swapping slot ${s.swapSlot+1} would change.`;}
  if(a.current.dead&&!a.test.dead)return `A real breakpoint: <b>${safe(E.ITEMS[s.test].name)}</b> keeps you alive in the selected sequence, where your current choice doesn't.`;
  if(!a.current.dead&&a.test.dead)return `Careful: the alternative crosses the wrong breakpoint. Your current choice survives; the experiment doesn't.`;
  if(a.current.dead&&a.test.dead)return `Neither version survives this configured burst. The alternative ${a.deltaHp>0?'buys you '+fmt(a.deltaHp)+' more effective HP':'does not improve your surviving HP'}.`;
@@ -4478,7 +4517,7 @@ function update(){
   const pb=$('pickPlayerBtn'),ob=$('pickOpponentBtn');
   pb.textContent=s.playerPicked===false?'Choose your champion':'✓ '+E.player(s).name+' (change)';pb.classList.toggle('done',s.playerPicked!==false);
   ob.textContent=s.opponentPicked===false?'Choose the enemy':'✓ '+E.encounter(s).name+' (change)';ob.classList.toggle('done',s.opponentPicked!==false);
-  if(!ready){result=null;return;}}$('baseButton').innerHTML=safe(E.ITEMS[s.base].name)+' <span>⌄</span>';$('testButton').innerHTML=safe(E.ITEMS[s.test].name)+' <span>⌄</span>';
+  if(!ready){result=null;return;}}$('baseButton').innerHTML=(s.base==='none'?'Empty slot':safe(E.ITEMS[s.base].name))+' <span>⌄</span>';{const bl=$('baseLabel');if(bl)bl.innerHTML=`YOUR SLOT ${s.swapSlot+1} <button type="button" class="slot-link" data-action="inventory">change</button>`;}$('testButton').innerHTML=safe(E.ITEMS[s.test].name)+' <span>⌄</span>';
  const m=E.getSupport(s);
  const chip=document.querySelector('.model-chip');chip.innerHTML=m.ready?`<span></span> ${m.kind==='generic'?'AUTOS + YOUR NUMBERS':m.kind==='focused'?'FOCUSED SIMULATION':'BASE STATS + ITEMS'}`:'MODEL PENDING';
  chip.title=m.reason;
@@ -4837,6 +4876,7 @@ function handleAction(b){const action=b.dataset.action;
  if(action==='nav')return navigate(b.dataset.view);
  if(action==='role-quests'){viewRoleQuests();return}
  if(action==='inventory'){viewInventory();return}
+ if(action==='swap-slot'){const n=Number(b.dataset.slot);if(n>=0&&n<6&&!I.isBoot(s.build[n])&&!midReserved(n)){s.swapSlot=n;update();viewInventory();}return}
  if(action==='enemy-items'){viewEnemyItems();return}
  if(action==='patch-notes'){viewPatchNotes();return}
  if(action==='enemy-items-clear'){s.enemyItems=[];update();viewEnemyItems();return}
@@ -4847,7 +4887,7 @@ function handleAction(b){const action=b.dataset.action;
  if(action==='event'){s.activeEvent=b.dataset.event;if(result)makeTimeline();return}
  if(action==='choose'){showModal(b.dataset.target);return}
  if(action==='test-item'){s.test=b.dataset.item;update();return}
- if(action==='pick-item'){const why=itemProblem(b.dataset.item);if(why){toast(why+'.');return}s[modalTarget]=b.dataset.item;closeModal();update();return}
+ if(action==='pick-item'){const why=itemProblem(b.dataset.item);if(why){toast(why+'.');return}s[modalTarget]=b.dataset.item;if(modalTarget==='base')s.build[s.swapSlot]=b.dataset.item;closeModal();update();return}
  if(action==='close-modal'){closeModal();return}
  if(action==='save'){saveExperiment();return}
  if(action==='copy-code'||action==='copy-link'){const v=$(action==='copy-code'?'shareCode':'shareLink').textContent;copyText(v,action==='copy-code'?'Experiment code copied.':'Experiment link copied.');return}
@@ -4907,8 +4947,8 @@ function wire(){
   }
   if(el?.hasAttribute?.('data-inventory-slot')){
    const slot=Number(el.dataset.inventorySlot),id=el.value;
-   if(!I.validateSelection(s,slot,id,E.ITEMS)){toast('That item is already equipped, or the slot is reserved for boots.');viewInventory();return;}
-   s.sharedItems=[...I.normalized(s,E.ITEMS).shared];s.sharedItems[slot]=id;
+   const why=buildProblem(slot,id);if(why){toast(why+'.');viewInventory();return;}
+   s.build[slot]=id;
    update();viewInventory();return;
   }
   if(el?.hasAttribute?.('data-inventory-boot')){
@@ -5009,7 +5049,7 @@ async function checkLivePatch(){
  }catch(err){ /* Offline: the bundled, versioned model is used. */ }
 }
 if(location.protocol!=='file:'||navigator.onLine)checkLivePatch();
-window.__LAB_TEST__={getState:()=>({...s,sharedItems:[...(s.sharedItems||[]) ]}),getResult:()=>result?E.evaluate(s):null,setState:p=>{s={...s,...p};update()},getNotes,getSupport:()=>E.getSupport(s),getRoster:()=>E.ROSTER_LIST};
+window.__LAB_TEST__={getState:()=>({...s,sharedItems:[...(s.sharedItems||[]) ]}),getResult:()=>result?E.evaluate(s):null,setState:p=>{s={...s,...p};if(!('build' in p)&&('sharedItems' in p||'base' in p)){s.build=[s.base||'none',...(s.sharedItems||[])].slice(0,6);while(s.build.length<6)s.build.push('none');s.swapSlot=0;}update()},getNotes,getSupport:()=>E.getSupport(s),getRoster:()=>E.ROSTER_LIST};
 })();
 
 </script>

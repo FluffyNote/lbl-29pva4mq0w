@@ -150,7 +150,9 @@ function combo(s,itemId){
  }
  const total=hits.reduce((a,h)=>a+h.damage,0);
  const by={physical:0,magic:0,true:0};for(const h of hits)by[h.type]=(by[h.type]||0)+h.damage;
- const ranks=['q','w','eSpell','r'].map(k=>({q:'Q',w:'W',eSpell:'E',r:'R'})[k]+' '+(sp[k+'Rank']||0)).join(' · ');
+ // Shown ranks count every skill point, including abilities that deal no modeled damage.
+ const order=(model.skillOrder||'QWEQQRQWQWRWWEERER').slice(0,level),cap={Q:5,W:5,E:5,R:3};
+ const ranks=['Q','W','E','R'].map(L=>L+' '+Math.min(cap[L],[...order].filter(x=>x===L).length)).join(' · ');
  return {ready:true,player:hero.name,item:(E.ITEMS[itemId]||E.ITEMS.none).name,target,level,ap,ad:st.ad,hits,total,byType:by,
   executed,revivedHp,defenseNotes:D?D.notes:[],itemHits:hits.filter(h=>h.item).length,startHp,targetPctLeft:Math.max(0,hp/maxHp*100),coversTarget:hp<=0,approx,ranks,notes:model.notes||'',
   scope:'Your ability combo with the same patch-verified formulas used when this champion is your enemy. Items: damage passives and actives are included (energized items start charged, actives are used once at the start). Not included: rune and keystone damage, crits, and the target\'s healing, Zhonya\'s timing or dodging. The enemy\'s defensive items (spell shields, Lifeline shields, Kaenic Rookern, Warden\'s Mail, Jak\'Sho, Guardian Angel) are included. The target\'s stats are its level-based stats plus the enemy items you set.'};

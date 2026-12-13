@@ -98,7 +98,7 @@ function conflictReason(a,b,items){
  return 'Not allowed together.';
 }
 function validateSelection(s,slot,id,items){return selectionProblem(s,slot,id,items)===null;}
-const API={EMPTY,STAT_KEYS,isBoot,bootId,canBotSlot,midBoot,maxShared,normalized,installed,summary,validateSelection,selectionProblem,conflicts};
+const API={EMPTY,STAT_KEYS,isBoot,bootId,canBotSlot,midBoot,maxShared,normalized,installed,summary,validateSelection,selectionProblem,conflicts,conflictReason};
 root.LabInventory=API;
 if(typeof module!=='undefined')module.exports=API;
 })(typeof window!=='undefined'?window:globalThis);

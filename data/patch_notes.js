@@ -3,6 +3,12 @@
  * shown next to it. */
 (function(root){
 const NOTES=[
+ {version:'0.7',date:'2026-12-13',title:'Your build stays yours',notes:[
+  'Comparing items no longer replaces an item in your build. Your six items stay exactly as you set them.',
+  'Choose which slot the experiment swaps: open Your build and press “Compare this slot”. Leave the compared slot empty to test the experiment as an extra item.',
+  'The comparison header shows which slot you are comparing, with a quick link to change it.',
+  'Fixed: with no experiment item picked, the verdict now tells you to pick one instead of comparing an item with itself.',
+  'Fixed: Your damage listed the wrong ability ranks for some champions (for example Master Yi at level 11). The damage numbers were already right.']},
  {version:'0.6',date:'2026-12-13',title:'Always the newest version',notes:[
   'Fixed: reopening or reloading the site brought back Master Yi vs Veigar instead of an empty start. Your own picks are kept when you reload.',
   'Fixed: people who had opened the site before an update could get stuck on a mix of old and new files, so champions and sliders stopped responding.',
