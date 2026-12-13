@@ -1,5 +1,11 @@
 # What changed in v2 (patch 26.24)
 
+## v2.4 — every item (Dec 13, 2026)
+
+- The item list now has **every Summoner's Rift item** that goes in an item slot (190, all with pictures): basic items like Faerie Charm and Sapphire Crystal, Tear, Mejai's, Forbidden Idol, Scout's Slingshot, the three jungle pets and the full support item line.
+- **Tier 1 Boots** join the boots slot.
+- New **Your consumables** panel: Health Potion and Refillable Potion (timed) and Elixir of Iron (+300 health).
+
 ## v2.3 — bug hunt and hands-free updates (Dec 12, 2026)
 
 - **Bug hunt:** all 173 × 173 matchups at three levels, every item, every panel, every defense and rune, and every button on desktop and phone. Nothing broken was found; the results are in AUDIT.md.

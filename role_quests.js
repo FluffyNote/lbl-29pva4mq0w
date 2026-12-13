@@ -15,6 +15,7 @@ const ROLES=Object.freeze({
 });
 const BOOTS=Object.freeze({
  none:{name:'No equipped boots',upgrade:'No upgrade',base:{},tier3:{}},
+ basic:{name:'Boots (tier 1)',upgrade:'',base:{},tier3:{},details:'Tier 1 Boots only give movement speed, which does not change damage taken.'},
  mercs:{name:"Mercury's Treads",upgrade:'Chainlaced Crushers',base:{mr:20},tier3:{mr:25},tier3Shield:{types:['magic'],min:100,max:200,bonusHp:.08,duration:5},details:'Chainlaced Crushers: after you take magic damage, a 100–200 (by level, interpolated) + 8% bonus HP magic shield for 5 s is modeled. Tenacity is not simulated.'},
  steelcaps:{name:'Plated Steelcaps',upgrade:'Armored Advance',base:{armor:25},tier3:{armor:35},plating:.10,tier3Shield:{types:['physical'],min:100,max:200,bonusHp:.08,duration:5},details:'Plating (−10% basic attack damage) applies to modeled enemy basic attacks. Armored Advance: after you take physical damage, a 100–200 (by level, interpolated) + 8% bonus HP physical shield for 5 s is modeled.'},
  sorcs:{name:"Sorcerer's Shoes",upgrade:"Spellslinger's Shoes",base:{flatMagicPen:12},tier3:{flatMagicPen:20,percentMagicPen:.08},details:'Flat and percentage magic penetration apply to modeled magic events only.'},

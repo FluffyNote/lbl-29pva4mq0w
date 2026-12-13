@@ -36,7 +36,7 @@ const MODEL_BADGE={full:['Modeled','Every combat effect of this item that matter
 function badge(id){const m=MODEL_BADGE[(E.ITEMS[id]||{}).model||'stats'];return `<span class="model-badge ${safe((E.ITEMS[id]||{}).model||'stats')}" title="${safe(m[1])}">${safe(m[0])}</span>`;}
 function itemVisual(id){const item=E.ITEMS[id]||E.ITEMS.none;return `<div class="item-symbol ${item.kind}"><span>${icons[id]||KIND_GLYPH[item.kind]||'✦'}</span>${item.dd?`<img src="${img('item',item.dd)}" loading="lazy" alt="" onerror="window.__labImgFallback(this,'item','${item.dd}')">`:''}</div>`;}
 function toast(msg){let el=$('toast');el.textContent=msg;el.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),3000)}
-const STATE_KEYS=['player','opponent','level','veigarLevel','enemyLevelLinked','ap','enemyBonusAd','hpPct','q','w','r','eSpell','pSpell','meditate','base','test','qRank','wRank','rRank','eSpellRank','gold','window','ult','e','enemyHpPct','tab','enemyGear','modelOptions','garenW','defUse','zhonyaAt','locketAt','runes','summoners','inCombat','forceStacks'];
+const STATE_KEYS=['player','opponent','level','veigarLevel','enemyLevelLinked','ap','enemyBonusAd','hpPct','q','w','r','eSpell','pSpell','meditate','base','test','qRank','wRank','rRank','eSpellRank','gold','window','ult','e','enemyHpPct','tab','enemyGear','modelOptions','garenW','defUse','zhonyaAt','locketAt','runes','summoners','consumables','inCombat','forceStacks'];
 function modelState(){const out={patch:E.PATCH};for(const k of STATE_KEYS)out[k]=s[k];
  return {...out,shieldState:S.shieldState(s.shieldState),physicalFollowUp:S.followUpValue(s.physicalFollowUp),playerRole:Q.normalizeRole(s.playerRole),enemyRole:Q.normalizeRole(s.enemyRole),playerQuest:!!s.playerQuest,enemyQuest:!!s.enemyQuest,playerBoot:Q.normalizeBoot(s.playerBoot),enemyBoot:Q.normalizeBoot(s.enemyBoot),playerTeleportShield:!!s.playerTeleportShield,sharedItems:[...I.normalized(s,E.ITEMS).shared],botBoot:I.normalized(s,E.ITEMS).botBoot};}
 // Normalises any saved/shared/imported state, including v1 (patch 26.21) codes.
@@ -51,6 +51,7 @@ function fixState(raw){
  if(!Array.isArray(s.sharedItems))s.sharedItems=I.EMPTY();
  s.forceStacks=E.clamp(s.forceStacks,0,8);s.inCombat=!!s.inCombat;s.enemyLevelLinked=s.enemyLevelLinked!==false;
  for(const k of ['zhonyaAt','locketAt','garenW'])if(typeof s[k]!=='string')s[k]='none';
+ if(!s.consumables||typeof s.consumables!=='object'||Array.isArray(s.consumables))s.consumables={};else for(const [k,v] of Object.entries(s.consumables))if(typeof v!=='string')delete s.consumables[k];
  if(!s.summoners||typeof s.summoners!=='object'||Array.isArray(s.summoners))s.summoners={};else for(const [k,v] of Object.entries(s.summoners))if(typeof v!=='string')delete s.summoners[k];
  if(!s.runes||typeof s.runes!=='object'||Array.isArray(s.runes))s.runes={};else for(const [k,v] of Object.entries(s.runes))if(typeof v!=='string')s.runes[k]=String(v);
  if(!s.defUse||typeof s.defUse!=='object'||Array.isArray(s.defUse))s.defUse={};else for(const [k,v] of Object.entries(s.defUse))if(typeof v!=='string')delete s.defUse[k];
@@ -89,6 +90,10 @@ function renderRankFields(enemy){
  root.innerHTML=levelSel+rankedSlots(enemy).map(slot=>{const letter=enemy.spellKeys[slot],cap=rankCap(letter,lv);const val=Number(s[slot+'Rank'])||0;
   return `<label for="rank_${slot}">${safe(enemy.name)} ${safe(letter)} rank</label><select id="rank_${slot}" data-rank="${safe(slot)}">${Array.from({length:(letter==='R'?3:5)+1},(_,r)=>`<option value="${r}" ${r===val?'selected':''} ${r>cap?'disabled':''}>${r}${r>cap?' (needs a higher level)':''}</option>`).join('')}</select>`;}).join('');
 }
+// Consumables that change survival. Wards, trinkets, Elixir of Sorcery/Wrath and Cappa Juice do not.
+function consumablesHtml(enemy){const c=s.consumables||{};const timing=[['none','Not used'],['start','At fight start'],...(enemy.slots||[]).map(sl=>[enemy.spellKeys[sl],'Just before '+enemy.spellKeys[sl]+' lands'])];
+ const sel=(key,label,opts,note)=>`<label for="con_${key}">${label}</label><select id="con_${key}" data-adv="consumables" data-key="${key}">${opts.map(([v,t])=>`<option value="${safe(v)}" ${(c[key]||'none')===v?'selected':''}>${safe(t)}</option>`).join('')}</select><div class="small-note">${note}</div>`;
+ return `<div class="adv-group"><div class="adv-title">Your consumables</div>${sel('potionAt','Health Potion',timing,'Restores 120 health over 15 s (only the part before the last hit counts).')}${sel('refillAt','Refillable Potion',timing,'Restores 100 health over 12 s.')}${sel('elixirIron','Elixir of Iron',[['none','Not active'],['yes','Active (+300 health)']],'Level 9+. Lasts 3 minutes.')}<div class="small-note">Elixir of Sorcery and Elixir of Wrath only add damage you deal; wards and trinkets do nothing in a fight.</div></div>`;}
 // Summoner spells that change survival (Flash and Ghost dodge, which this test does not model).
 function summonersHtml(enemy){const u=s.summoners||{};const timing=[['none','Not used'],['start','At fight start'],...(enemy.slots||[]).map(sl=>[enemy.spellKeys[sl],'Just before '+enemy.spellKeys[sl]+' lands'])];
  const sel=(key,label,note)=>`<label for="sum_${key}">${label}</label><select id="sum_${key}" data-adv="summoners" data-key="${key}">${timing.map(([v,t])=>`<option value="${safe(v)}" ${(u[key]||'none')===v?'selected':''}>${safe(t)}</option>`).join('')}</select><div class="small-note">${note}</div>`;
@@ -134,6 +139,7 @@ function renderAdvancedExtra(enemy,hero){
  if(kitHtml)html+=`<div class="adv-group"><div class="adv-title">${safe(hero.name)}'s defenses</div>${kitHtml}<div class="small-note">Ranks follow your level. Pick when you use each one; untargetable moves make the enemy hold their spells.</div></div>`;
  if(extras.length)html+=`<div class="adv-group"><div class="adv-title">Your timing</div>${extras.join('')}</div>`;
  html+=summonersHtml(enemy);
+ html+=consumablesHtml(enemy);
  html+=runesHtml(enemy);
  $('advancedExtra').innerHTML=html;
 }
@@ -194,7 +200,7 @@ function questStatusLabel(){
 function viewRoleQuests(){
  const you=Q.status(s,'player'),threat=Q.status(s,'enemy');
  const roles=Object.entries(Q.ROLES).map(([k,v])=>`<option value="${safe(k)}">${safe(v.name)}</option>`).join('');
- const boots=Object.entries(Q.BOOTS).map(([k,v])=>`<option value="${safe(k)}">${safe(v.name)}${k==='none'?'':' → '+safe(v.upgrade)}</option>`).join('');
+ const boots=Object.entries(Q.BOOTS).map(([k,v])=>`<option value="${safe(k)}">${safe(v.name)}${k==='none'||!v.upgrade?'':' → '+safe(v.upgrade)}</option>`).join('');
  const panel=(side,title,x)=>`<section class="quest-side"><h3>${safe(title)}</h3>
  <label for="${side}Role">Assigned position</label><select id="${side}Role" data-quest-side="${side}" data-quest-field="role">${roles}</select>
  ${x.role!=='none'?`<label class="quest-check"><input type="checkbox" id="${side}Quest" data-quest-side="${side}" data-quest-field="quest" ${x.completed?'checked':''}> Quest completed</label>`:'<p class="disc-caveat">Choose an assigned position to see its quest reward.</p>'}
@@ -624,7 +630,7 @@ function handleAction(b){const action=b.dataset.action;
   if(!E.ROSTER[b.dataset.opponent])return;
   s.opponent=b.dataset.opponent;
   const nm=A.get(s.opponent);
-  if(nm){Object.assign(s,autoRanks());for(const sl of nm.slots)s[sl]=sl!=='pSpell'||!!nm.pDefault;s.modelOptions={};s.enemyGear=[];s.zhonyaAt='none';s.locketAt='none';s.garenW='none';s.defUse={};if(s.runes){s.runes={...s.runes,aftershockAt:'none',stopwatchAt:'none'};}s.summoners={};
+  if(nm){Object.assign(s,autoRanks());for(const sl of nm.slots)s[sl]=sl!=='pSpell'||!!nm.pDefault;s.modelOptions={};s.enemyGear=[];s.zhonyaAt='none';s.locketAt='none';s.garenW='none';s.defUse={};if(s.runes){s.runes={...s.runes,aftershockAt:'none',stopwatchAt:'none'};}s.summoners={};if(s.consumables)s.consumables={elixirIron:s.consumables.elixirIron||'none'};
    if(nm.scales[0]==='bonusAd'&&!s.enemyBonusAd)s.enemyBonusAd=nm.defaultBonusAd||100;if(nm.scales[0]==='ap'&&s.ap===E.DEFAULT.ap&&nm.defaultAp)s.ap=nm.defaultAp;
    if(!(nm.slots||[]).some(sl=>s.meditate===nm.spellKeys[sl]))s.meditate='none';}
   s.activeEvent='R';closeModal();update();toast('Now testing '+E.player(s).name+' vs '+E.encounter(s).name+'.');return;
@@ -670,6 +676,7 @@ function wire(){
   else if(adv==='option'){const o=modelOptions().find(x=>x.key===el.dataset.key);if(o){const v=o.values.find(x=>String(x)===el.value);s.modelOptions={...s.modelOptions,[o.key]:v===undefined?o.default:v};}}
   else if(adv==='optnum'){const o=modelOptions().find(x=>x.key===el.dataset.key);if(o){const n=Math.max(0,Math.min(Number(o.max)||50000,Math.round(Number(el.value)||0)));s.modelOptions={...s.modelOptions,[o.key]:n};}}
   else if(adv==='zhonyaAt'||adv==='locketAt'||adv==='garenW')s[adv]=el.value;
+  else if(adv==='consumables'){s.consumables={...(s.consumables||{}),[el.dataset.key]:el.value};}
   else if(adv==='summoners'){s.summoners={...(s.summoners||{}),[el.dataset.key]:el.value};}
   else if(adv==='runes'){s.runes={...(s.runes||{}),[el.dataset.key]:el.value};}
   else if(adv==='defUse'){s.defUse={...(s.defUse||{}),[el.dataset.key]:el.value};}

@@ -46,3 +46,11 @@ console.log('test_runes: ok');
 {const fs=require('fs');const items=Object.values(E.ITEMS).filter(i=>i.id!=='none');assert(items.some(i=>i.name==='Kindlegem')&&items.some(i=>i.name==="Doran's Bow"),'components and starters');
  assert.deepEqual(items.filter(i=>!fs.existsSync(__dirname+'/assets/item/'+i.dd+'.webp')).map(i=>i.name),[],'every item has a picture');}
 console.log('test_runes: summoners and catalog ok');
+// Consumables: Health Potion 120 over 15 s, Refillable 100 over 12 s, Elixir of Iron +300 health.
+{const st={...E.DEFAULT,player:'ahri',opponent:'zed',level:11,veigarLevel:11};Object.assign(st,E.ABILITIES.autoRanks('zed',11));
+ near(E.effectiveStats({...st,consumables:{elixirIron:'yes'}},'none').maxHp-E.effectiveStats(st,'none').maxHp,300,'Elixir of Iron');
+ const r=E.simulate({...st,consumables:{potionAt:'start'}},'none');assert(r.consumableHealed>0&&r.consumableHealed<=120,'potion heals at most 120');
+ assert(E.QUESTS.BOOTS.basic&&Object.keys(E.QUESTS.BOOTS).length===9,'tier 1 boots plus the seven tier 2 boots');}
+// Every Summoner's Rift item that goes in an item slot is in the list, with a picture.
+{const names=new Set(Object.values(E.ITEMS).map(i=>i.name));for(const n of ['Faerie Charm','Sapphire Crystal','Rejuvenation Bead','Glowing Mote','Tear of the Goddess','Forbidden Idol',"Scout's Slingshot","Mejai's Soulstealer",'Scorchclaw Pup','Gustwalker Hatchling','Mosstomper Seedling','Runic Compass','Bounty of Worlds'])assert(names.has(n),n+' missing');}
+console.log('test_runes: consumables and full item list ok');
