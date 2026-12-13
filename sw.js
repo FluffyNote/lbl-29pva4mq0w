@@ -1,6 +1,6 @@
 /* Versioned PWA cache. Network-first for JS/CSS/HTML so a previous offline build
    cannot silently hide newly added champion selectors after an update. */
-const CACHE='lbl-experiment-v18-patch-26-24-fix';
+const CACHE='lbl-experiment-v19-versioned';
 const LOCAL=['./','./index.html','./style.css','./data/champion_stats.js','./data/items_catalog.js','./data/items.js','./roster.js','./data/patch_notes.js','./ability_models.js','./passive_models.js','./data/ability_review.js','./sequence_conditions.js','./role_quests.js','./inventory.js','./item_passives.js','./engine.js','./offense_models.js','./tradeoff_models.js','./reliability_models.js','./response_models.js','./app.js','./icon.svg','./icon-192.png','./icon-512.png','./manifest.webmanifest'];
 self.addEventListener('install',event=>{
  event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(LOCAL)).then(()=>self.skipWaiting()));
@@ -19,8 +19,8 @@ self.addEventListener('fetch',event=>{
   // never hand the page an empty answer.
   event.respondWith(fetch(request,{cache:'no-store'}).then(response=>{
    if(response.ok){const cloned=response.clone();event.waitUntil(caches.open(CACHE).then(cache=>cache.put(request,cloned)));return response;}
-   return caches.match(request).then(cached=>cached||response);
-  }).catch(()=>caches.match(request).then(cached=>cached||Response.error())));
+   return caches.match(request,{ignoreSearch:true}).then(cached=>cached||response);
+  }).catch(()=>caches.match(request,{ignoreSearch:true}).then(cached=>cached||Response.error())));
  }else{
   // Artwork and icons: cache on first use so the installed app keeps its pictures offline.
   event.respondWith(caches.match(request).then(cached=>cached||fetch(request).then(response=>{if(response.ok&&path.includes('/assets/')){const c=response.clone();event.waitUntil(caches.open(CACHE).then(cache=>cache.put(request,c)));}return response;})));

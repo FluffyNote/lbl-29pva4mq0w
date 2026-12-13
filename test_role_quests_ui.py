@@ -15,7 +15,7 @@ with sync_playwright() as p:
     html=(ROOT/'index.html').read_text()
     shell=re.sub(r'<script src="[^"]+"></script>','',html).replace('<link rel="stylesheet" href="style.css">','<style>'+(ROOT/'style.css').read_text()+'</style>')
     page.set_content(shell)
-    page.evaluate("""() => {const store={'lbl:last':'{}'};Object.defineProperty(window,'localStorage',{configurable:true,value:{getItem:k=>store[k]??null,setItem:(k,v)=>store[k]=String(v),removeItem:k=>delete store[k]}})}""")
+    page.evaluate("""() => {const store={'lbl:last':JSON.stringify({playerPicked:true,opponentPicked:true})};Object.defineProperty(window,'localStorage',{configurable:true,value:{getItem:k=>store[k]??null,setItem:(k,v)=>store[k]=String(v),removeItem:k=>delete store[k]}})}""")
     for name in SCRIPTS:page.add_script_tag(content=(ROOT/name).read_text())
     assert page.locator('#baseHealth').inner_text()=='−126 HP'
     assert page.locator('#testHealth').inner_text()=='+121 HP'

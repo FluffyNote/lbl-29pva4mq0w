@@ -3,6 +3,11 @@
  * shown next to it. */
 (function(root){
 const NOTES=[
+ {version:'0.6',date:'2026-12-13',title:'Always the newest version',notes:[
+  'Fixed: reopening or reloading the site brought back Master Yi vs Veigar instead of an empty start. Your own picks are kept when you reload.',
+  'Fixed: people who had opened the site before an update could get stuck on a mix of old and new files, so champions and sliders stopped responding.',
+  'The site now switches to a new version by itself, with no hard refresh needed.',
+  'Old saved setups from before the empty start are cleared, so everyone starts with no champions picked.']},
  {version:'0.5',date:'2026-12-13',title:'Page loading fix',notes:[
   'Fixed: on some browsers the page could load without its styling (a white page with a big logo). The site now falls back to its saved copy if a file fails to load.']},
  {version:'0.4',date:'2026-12-13',title:'Champion passives',notes:[

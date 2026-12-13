@@ -11,4 +11,8 @@ cp data/champion_stats.js data/items_catalog.js data/items.js data/ability_revie
 cp -r assets public/assets
 cp robots.txt public/robots.txt
 touch public/.nojekyll
+# Stamp every script and style link with a version made from the files' contents, so a browser
+# can never mix files from an older version with a newer page.
+VER=$(cat index.html style.css *.js data/*.js | cksum | cut -d' ' -f1)
+sed -i -E "s#(src=\"[^\":]+\.js)\"#\1?v=$VER\"#g; s#(href=\"style\.css)\"#\1?v=$VER\"#g" public/index.html
 echo "Built public/ ($(du -sh public | cut -f1)). Upload this folder to your host."

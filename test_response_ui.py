@@ -11,7 +11,7 @@ CURRENT=PRIOR[:3]+['role_quests.js','inventory.js']+PRIOR[3:-1]+['response_model
 def inject(page,html,css,script_sources):
     shell=re.sub(r'<script src="[^"]+"></script>','',html)
     page.set_content(shell.replace('<link rel="stylesheet" href="style.css">','<style>'+css+'</style>'))
-    page.evaluate("() => {const store={'lbl:last':'{}'};Object.defineProperty(window,'localStorage',{configurable:true,value:{getItem:k=>store[k]??null,setItem:(k,v)=>store[k]=String(v),removeItem:k=>delete store[k]}})}")
+    page.evaluate("() => {const store={'lbl:last':JSON.stringify({playerPicked:true,opponentPicked:true})};Object.defineProperty(window,'localStorage',{configurable:true,value:{getItem:k=>store[k]??null,setItem:(k,v)=>store[k]=String(v),removeItem:k=>delete store[k]}})}")
     for src in script_sources:page.add_script_tag(content=src)
 with sync_playwright() as p:
     browser=p.chromium.launch(headless=True,executable_path=(__import__('os').environ.get('CHROMIUM_PATH') or None),args=['--no-sandbox','--disable-gpu'])

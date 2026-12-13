@@ -61,10 +61,10 @@ function fixState(raw){
  if(!s.defUse||typeof s.defUse!=='object'||Array.isArray(s.defUse))s.defUse={};else for(const [k,v] of Object.entries(s.defUse))if(typeof v!=='string')delete s.defUse[k];
  if(!validRanks(s))Object.assign(s,autoRanks());
 }
-function adopt(data){s={...E.DEFAULT,sharedItems:I.EMPTY()};for(const k of Object.keys(E.DEFAULT))if(Object.hasOwn(data,k))s[k]=data[k];fixState(data);}
+function adopt(data){s={...E.DEFAULT,sharedItems:I.EMPTY()};for(const k of Object.keys(E.DEFAULT))if(Object.hasOwn(data,k))s[k]=data[k];for(const k of ['playerPicked','opponentPicked'])if(Object.hasOwn(data,k))s[k]=data[k]!==false;fixState(data);}
 function encodeState(a){return btoa(unescape(encodeURIComponent(JSON.stringify(a)))).replace(/=/g,'').replace(/\+/g,'-').replace(/\//g,'_');}
 function decodeState(st){try{return JSON.parse(decodeURIComponent(escape(atob(st.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-st.length%4)%4)))))}catch{return null}}
-function restoreState(){try{let hash=location.hash;let v=hash.startsWith('#experiment=')?decodeState(hash.slice(12)):null;if(!v){v=JSON.parse(localStorage.getItem('lbl:last')||'null');}if(v&&typeof v==='object')adopt(v);}catch{}}
+function restoreState(){try{let hash=location.hash;let v=hash.startsWith('#experiment=')?decodeState(hash.slice(12)):null;if(!v){v=JSON.parse(localStorage.getItem('lbl:last')||'null');if(v&&typeof v==='object'&&!Object.hasOwn(v,'playerPicked'))v=null;}if(v&&typeof v==='object')adopt(v);}catch{}}
 function sanitizeQuestState(){
  for(const side of ['player','enemy']){
   const roleKey=side+'Role',questKey=side+'Quest',bootKey=side+'Boot';
@@ -798,7 +798,13 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-action]');
 }
 // Embedded (the hosted artifact page) has no sw.js beside it and blocks outside requests; the weekly update job keeps that copy current.
 const LAB_FRAMED=(()=>{try{return window.top!==window.self}catch{return true}})();
-if('serviceWorker' in navigator && location.protocol!=='file:' && !LAB_FRAMED)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+if('serviceWorker' in navigator && location.protocol!=='file:' && !LAB_FRAMED){
+ // When a new version is published, its worker takes over and the page reloads once onto it,
+ // so nobody is left on a mix of old and new files.
+ const hadController=!!navigator.serviceWorker.controller;let reloaded=false;
+ navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadController&&!reloaded){reloaded=true;location.reload();}});
+ window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{}));
+}
 restoreState();wire();update();navigate('lab');
 // Data Dragon: the bundled patch is the verified model. Online, check whether Riot shipped a newer
 // patch; if so, say so plainly (the model is never silently re-labelled or mixed with new numbers).

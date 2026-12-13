@@ -8,7 +8,7 @@ def install(page):
     html=re.sub(r'<script src="[^"]+"></script>','',html)
     html=html.replace('<link rel="stylesheet" href="style.css">','<style>'+(P/'style.css').read_text()+'</style>')
     page.set_content(html)
-    page.evaluate("""() => {const store={'lbl:last':'{}'};Object.defineProperty(window,'localStorage',{configurable:true,value:{getItem:k=>store[k]??null,setItem:(k,v)=>store[k]=String(v),removeItem:k=>delete store[k]}});window.__testStore=store;}""")
+    page.evaluate("""() => {const store={'lbl:last':JSON.stringify({playerPicked:true,opponentPicked:true})};Object.defineProperty(window,'localStorage',{configurable:true,value:{getItem:k=>store[k]??null,setItem:(k,v)=>store[k]=String(v),removeItem:k=>delete store[k]}});window.__testStore=store;}""")
     for script in SCRIPTS:page.add_script_tag(content=(P/script).read_text())
 with sync_playwright() as p:
  browser=p.chromium.launch(headless=True,executable_path=(__import__('os').environ.get('CHROMIUM_PATH') or None),args=['--no-sandbox','--disable-gpu'])
