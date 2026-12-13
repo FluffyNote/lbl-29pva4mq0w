@@ -502,7 +502,19 @@ function viewTradeoffs(){
  <h3>${report.eligibleCount?'The strongest trade-offs':'Closest options, none meet your target'}</h3><div class="tradeoff-results">${choices}</div>
  <p class="disc-caveat">*${safe(report.limitations)} The 4-second sample is continuous and excludes many champion and item mechanics; do not use its ranking as a full-combat damage recommendation. Item prices are shown only for context.</p>
  <div class="disc-buttons"><button class="button-primary" data-action="view-decision">← Back to item explanation</button><button class="button-secondary" data-action="view-offense">Inspect individual abilities</button><button class="button-secondary" data-action="view-response">Can I respond after the burst?</button></div>`;
- popup('Find your trade-off',body,'Focused 26.21 mechanics snapshot · no full-build or win prediction');
+ popup('Find your trade-off',body,'Focused '+E.PATCH+' mechanics snapshot · no full-build or win prediction');
+}
+function comboHtml(){
+ const c=O.comboCompare?O.comboCompare(s):{ready:false,reason:'Combo model not loaded.'};
+ if(!c.ready)return `<h3>Your full combo</h3><p class="disc-caveat">${safe(c.reason)}</p>`;
+ const a=c.current,b=c.alternative;
+ const rows=a.hits.map((h,i)=>{const o=b.hits[i];return `<tr><td>${safe(h.title)}${h.approx?' *':''}${h.extras.length?' <small>+ '+safe(h.extras.join(', '))+'</small>':''}</td><td>${safe(h.type)}</td><td>${fmt(h.damage)}</td><td>${o?fmt(o.damage):'—'}</td></tr>`;}).join('');
+ const left=x=>x.coversTarget?'enough for the target\'s full health (base stats only)':`${fmt(x.targetPctLeft)}% of the target's health left`;
+ return `<h3>Your full combo on ${safe(a.target.name)}</h3>
+ <p>Every ability you have at level ${a.level} (${safe(a.ranks)}), using the same patch-verified formulas as when ${safe(a.player)} is the enemy, with your items' AP ${fmt(a.ap)} and AD ${fmt(a.ad)}.</p>
+ <div class="disc-stats"><div><small>${safe(a.item)}</small><strong>${fmt(a.total)}</strong><small>${safe(left(a))}</small></div><div><small>${safe(b.item)}</small><strong>${fmt(b.total)}</strong><small>${safe(left(b))}</small></div><div><small>ITEM SWITCH CHANGE</small><strong class="${c.change>=0?'positive':'danger'}">${signed(c.change)}</strong></div></div>
+ <div class="disc-table-wrap"><table class="disc-table"><thead><tr><th>Hit</th><th>Type</th><th>${safe(a.item)}</th><th>${safe(b.item)}</th></tr></thead><tbody>${rows}</tbody></table></div>
+ <p class="disc-caveat">${safe(a.scope)}${a.approx?' * Some by-level values are estimates between the level 1 and 18 numbers.':''}</p>`;
 }
 function viewOffense(){
  if(!E.getSupport(s).ready)return showModelCoverage();
@@ -519,13 +531,14 @@ function viewOffense(){
   for(const piece of row.alternative.parts){if(!row.current.parts.some(x=>x.label===piece.label))pieces.push(`<tr><td>${safe(piece.label)}</td><td>—</td><td>${fmt(piece.damage)}</td></tr>`);}
   return `<div class="evidence-card"><div class="evidence-eyebrow">${safe(row.label)}</div><div class="disc-stats"><div><small>${safe(b.item)}</small><strong>${fmt(row.current.total)}</strong></div><div><small>${safe(t.item)}</small><strong>${fmt(row.alternative.total)}</strong></div><div><small>ITEM SWITCH CHANGE</small><strong class="${row.change>=0?'positive':'danger'}">${signed(row.change)}</strong></div></div><div class="disc-table-wrap"><table class="disc-table"><thead><tr><th>Damage component</th><th>Current</th><th>Alternative</th></tr></thead><tbody>${pieces.join('')}</tbody></table></div><p class="disc-caveat">${safe(row.current.note)}</p></div>`;
  }).join('');
- const body=`<p class="disc-lead">${safe(status)} These are single-hit counterfactuals against ${safe(b.target.name)} at level ${b.target.level}—<strong>not</strong> a simulated winning combo.</p>
+ const body=`<p class="disc-lead">What you deal to ${safe(b.target.name)} (level ${b.target.level}) with your current item and the item you are testing.</p>
  <div class="disc-stats"><div><small>TARGET ARMOR</small><strong>${fmt(b.target.armor)}</strong></div><div><small>TARGET MAGIC RESIST</small><strong>${fmt(b.target.mr)}</strong></div><div><small>TARGET MAX HP · BASE STATS</small><strong>${fmt(b.target.maxHp)}</strong></div></div>
  ${s.player==='garen'?`<h3>How healthy is ${safe(b.target.name)} before Garen R?</h3><p>Only the isolated R estimate changes; enemy health does not affect the incoming survival timeline.</p><div class="intent-options" aria-label="Enemy pre-ultimate health">${controls}</div>`:''}
- <h3>Your modeled individual attacks</h3>${details}
+ ${comboHtml()}
+ <h3>Single hits, item by item</h3><p>${safe(status)} Each is one hit on its own, not added into a combo.</p>${details}
  <p class="disc-caveat">${safe(b.rankAssumption)} ${safe(b.scope)} No enemy bonus health, item resists, shields, special passives, crits, attack resets, rune effects, knockups, or cast hit probabilities are included. We do not sum these attacks into a full combo.</p>
  <div class="disc-buttons"><button class="button-primary" data-action="view-decision">← Back to why this item</button><button class="button-secondary" data-action="view-response">Survive, then respond →</button></div>`;
- popup('What can I hit back with?',body,'Focused outgoing hits · patch 26.21 · not a full fight or kill estimate');
+ popup('Your damage',body,'Your damage · patch '+E.PATCH+' · not a full fight or kill estimate');
 }
 function viewResponse(){
  const report=B.inspect(s,{seconds:responseSeconds,buffer:responseBuffer,mode:responseMode});
@@ -560,7 +573,7 @@ function viewResponse(){
  <div class="response-card-grid">${cards}</div>
  ${inspection}<p class="disc-caveat">${safe(modeNote)} ${safe(report.caveat)}</p>
  <div class="disc-buttons"><button class="button-primary" data-action="view-decision">← Back to item explanation</button><button class="button-secondary" data-action="view-tradeoffs">Compare other items</button></div>`;
- popup('Survive, then respond',body,'Focused patch 26.21 · conditional response, not a duel or kill prediction');
+ popup('Survive, then respond',body,'Focused patch '+E.PATCH+' · conditional response, not a duel or kill prediction');
 }
 function viewThreat(){if(!E.getSupport(s).ready)return showModelCoverage();
  const map=E.exploreThreatAP(s);const n={bothSurvive:'Both survive',onlyTest:'Only alternative survives',onlyBase:'Only current survives',bothFall:'Both fall'};

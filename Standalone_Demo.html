@@ -241,7 +241,7 @@ body.focus .hero-section{display:none}body.focus .encounter-bar{min-height:70px}
             <div class="timeline-box"><svg id="timeline" viewBox="0 0 680 196" role="img" aria-label="Health timeline for the current and experimental item" preserveAspectRatio="none"><text x="24" y="24">Calculating timeline…</text></svg><div id="eventTabs" class="event-tabs"></div></div>
             <div id="eventDetail" class="event-detail"><span class="detail-icon">✧</span><div>Click any spell above to inspect its damage calculation.</div></div>
             <div class="metric-grid"><div class="metric"><span>STARTING HP · CURRENT</span><strong id="currentStart">—</strong></div><div class="metric"><span>SURVIVAL CHANGE</span><strong class="positive" id="survivalChange">—</strong></div><div class="metric"><span>4-SECOND AUTO SAMPLE*</span><strong id="damageChange">—</strong></div></div>
-            <div class="result-footer"><span>* Attack sample is indicative; not a full duel simulation.</span><button data-action="nav" data-view="method">Read assumptions ↗</button></div>
+            <div class="result-footer"><span>* Attack sample is indicative; not a full duel simulation.</span><button data-action="view-offense" id="myDamageBtn">My damage ↗</button><button data-action="nav" data-view="method">Read assumptions ↗</button></div>
           </section>
           <aside class="discover-panel panel"><div class="discover-top"><div class="section-label">03 / EXPLORE THE POSSIBILITIES</div><h2>Find your<br><em>turning point.</em></h2><p id="discoverSubtitle">The best alternative depends on what you want to protect.</p></div><div class="discover-menu"><span id="discoveryCount">Evaluating alternatives…</span><span class="discovery-icon">✧</span></div><div id="suggestions" class="suggestions"></div><div id="discoveries" class="discoveries"></div><button data-action="choose" data-target="test" class="browse-link">Explore all items <span>↗</span></button>
             <div class="breakpoint-card"><div class="bp-eyebrow">YOUR SURVIVAL BREAKPOINT <span>◇</span></div><strong id="breakpointNumber">+37 MR</strong><p id="breakpointExplain">Extra MR your current setup needs to survive this sequence.</p><button data-action="openBreakpoint">Why this number? <span>→</span></button><div id="thresholdLine" class="threshold-line"></div></div>
@@ -3567,7 +3567,56 @@ function compare(s){
   return {id:cur.id,label:cur.label,current:cur,alternative:alt,change:alt.total-cur.total};
  })};
 }
-const API={TARGETS,enemyStats,rankQ,rankR,inspect,compare};
+/* ---------------- Your full combo (every champion) ----------------
+ * Uses the SAME patch-verified ability formulas that the incoming side uses for that champion,
+ * cast by you with your build's AP and AD, at your level, with the default skill order.
+ * Mitigated by the target's level-based armor / MR after your penetration, applied in order so
+ * missing-health effects see the target's lower health. Your on-hit item damage is added to
+ * basic-attack hits. Not included: keystone and other rune damage, item actives and spell procs
+ * (Luden's, Sheen and similar), crits, the target's items, shields, healing and dodging. */
+const AB=root.LabAbilities||(typeof require==='function'?require('./ability_models.js'):null);
+function combo(s,itemId){
+ const hero=E.player(s),model=AB&&AB.get(hero.id),target=enemyStats(s);
+ if(!model)return {ready:false,reason:`${hero.name}'s abilities are not modeled, so no combo damage is shown.`};
+ if(!target)return {ready:false,reason:'Combo damage needs a modeled opponent as the target.'};
+ const st=E.simulate(s,itemId).stats,level=E.clamp(Number(st.level)||Number(s.level)||1,1,18);
+ if(!st.adGrowthKnown)return {ready:false,reason:`${hero.name}'s AD growth is not verified in this bundle, so no combo damage is shown.`};
+ const sp={level,modelOptions:{},...AB.autoRanks(hero.id,level)};
+ for(const sl of model.slots||[])sp[sl]=sl!=='pSpell'||!!model.pDefault;
+ const ap=st.ap||0;
+ const ctx0={level,ap,baseAd:st.baseAd,bonusAd:st.bonusAd,totalAd:st.ad,lethality:st.lethality||0,armorPenPct:st.armorPenPct||0,magicPenFlat:st.magicPenFlat||0,magicPenPct:st.magicPenPct||0,magicAmp:0,targetBonusHp:0};
+ const events=AB.getEvents(model,sp,ap,ctx0);
+ const magicMR=E.QUESTS.magicPenetratedMR(target.mr,st.magicPenFlat||0,st.magicPenPct||0);
+ const startPct=healthPct(s),maxHp=target.maxHp;let hp=maxHp*startPct/100;const startHp=hp;
+ let priorRaw=0,priorAbilityHits=0,lastDealt=0,priorDealt=0,approx=false;const hits=[];
+ for(const ev of events){
+  const ctx={...ctx0,priorRaw,priorAbilityHits,lastDealt,priorDealt,s:sp};
+  let raw=Number(ev.raw(Math.max(0,hp),maxHp,ctx))||0;if(!(raw>0))raw=0;
+  const armor=E.armorAfterPen(target.armor,{penPct:1-(1-(st.armorPenPct||0))*(1-(ev.armorPenPct||0)),lethality:st.lethality||0});
+  const type=ev.damageType||'magic';
+  let dealt=type==='true'?raw:type==='physical'?E.physical(raw,armor):E.magic(raw,magicMR);
+  const extras=[];
+  if(ev.basicAttack){
+   if(st.onHitPhysical){const d=E.physical(st.onHitPhysical,armor);dealt+=d;extras.push('item on-hit');}
+   if(st.onHit){const d=E.magic(st.onHit,magicMR);dealt+=d;extras.push('item magic on-hit');}
+  }
+  if(type!=='true')priorRaw+=raw;if(ev.ability!==false)priorAbilityHits++;
+  lastDealt=dealt;priorDealt+=dealt;hp-=dealt;if(ev.approx)approx=true;
+  hits.push({id:ev.id,title:ev.title,time:ev.time,type,raw,damage:dealt,extras,approx:!!ev.approx});
+ }
+ const total=hits.reduce((a,h)=>a+h.damage,0);
+ const by={physical:0,magic:0,true:0};for(const h of hits)by[h.type]=(by[h.type]||0)+h.damage;
+ const ranks=['q','w','eSpell','r'].map(k=>({q:'Q',w:'W',eSpell:'E',r:'R'})[k]+' '+(sp[k+'Rank']||0)).join(' · ');
+ return {ready:true,player:hero.name,item:(E.ITEMS[itemId]||E.ITEMS.none).name,target,level,ap,ad:st.ad,hits,total,byType:by,
+  startHp,targetPctLeft:Math.max(0,(startHp-total)/maxHp*100),coversTarget:total>=startHp,approx,ranks,notes:model.notes||'',
+  scope:'Your ability combo with the same patch-verified formulas used when this champion is your enemy. Not included: rune and keystone damage, item actives and spell procs, crits, and the target\'s items, shields, healing or dodging. The target has only its level-based stats.'};
+}
+function comboCompare(s){
+ const current=combo(s,s.base),alternative=combo(s,s.test);
+ if(!current.ready||!alternative.ready)return {ready:false,reason:current.reason||alternative.reason};
+ return {ready:true,current,alternative,change:alternative.total-current.total};
+}
+const API={TARGETS,enemyStats,rankQ,rankR,inspect,compare,combo,comboCompare};
 root.LabOffense=API;if(typeof module!=='undefined')module.exports=API;
 })(typeof window!=='undefined'?window:globalThis);
 
@@ -4247,7 +4296,19 @@ function viewTradeoffs(){
  <h3>${report.eligibleCount?'The strongest trade-offs':'Closest options, none meet your target'}</h3><div class="tradeoff-results">${choices}</div>
  <p class="disc-caveat">*${safe(report.limitations)} The 4-second sample is continuous and excludes many champion and item mechanics; do not use its ranking as a full-combat damage recommendation. Item prices are shown only for context.</p>
  <div class="disc-buttons"><button class="button-primary" data-action="view-decision">← Back to item explanation</button><button class="button-secondary" data-action="view-offense">Inspect individual abilities</button><button class="button-secondary" data-action="view-response">Can I respond after the burst?</button></div>`;
- popup('Find your trade-off',body,'Focused 26.21 mechanics snapshot · no full-build or win prediction');
+ popup('Find your trade-off',body,'Focused '+E.PATCH+' mechanics snapshot · no full-build or win prediction');
+}
+function comboHtml(){
+ const c=O.comboCompare?O.comboCompare(s):{ready:false,reason:'Combo model not loaded.'};
+ if(!c.ready)return `<h3>Your full combo</h3><p class="disc-caveat">${safe(c.reason)}</p>`;
+ const a=c.current,b=c.alternative;
+ const rows=a.hits.map((h,i)=>{const o=b.hits[i];return `<tr><td>${safe(h.title)}${h.approx?' *':''}${h.extras.length?' <small>+ '+safe(h.extras.join(', '))+'</small>':''}</td><td>${safe(h.type)}</td><td>${fmt(h.damage)}</td><td>${o?fmt(o.damage):'—'}</td></tr>`;}).join('');
+ const left=x=>x.coversTarget?'enough for the target\'s full health (base stats only)':`${fmt(x.targetPctLeft)}% of the target's health left`;
+ return `<h3>Your full combo on ${safe(a.target.name)}</h3>
+ <p>Every ability you have at level ${a.level} (${safe(a.ranks)}), using the same patch-verified formulas as when ${safe(a.player)} is the enemy, with your items' AP ${fmt(a.ap)} and AD ${fmt(a.ad)}.</p>
+ <div class="disc-stats"><div><small>${safe(a.item)}</small><strong>${fmt(a.total)}</strong><small>${safe(left(a))}</small></div><div><small>${safe(b.item)}</small><strong>${fmt(b.total)}</strong><small>${safe(left(b))}</small></div><div><small>ITEM SWITCH CHANGE</small><strong class="${c.change>=0?'positive':'danger'}">${signed(c.change)}</strong></div></div>
+ <div class="disc-table-wrap"><table class="disc-table"><thead><tr><th>Hit</th><th>Type</th><th>${safe(a.item)}</th><th>${safe(b.item)}</th></tr></thead><tbody>${rows}</tbody></table></div>
+ <p class="disc-caveat">${safe(a.scope)}${a.approx?' * Some by-level values are estimates between the level 1 and 18 numbers.':''}</p>`;
 }
 function viewOffense(){
  if(!E.getSupport(s).ready)return showModelCoverage();
@@ -4264,13 +4325,14 @@ function viewOffense(){
   for(const piece of row.alternative.parts){if(!row.current.parts.some(x=>x.label===piece.label))pieces.push(`<tr><td>${safe(piece.label)}</td><td>—</td><td>${fmt(piece.damage)}</td></tr>`);}
   return `<div class="evidence-card"><div class="evidence-eyebrow">${safe(row.label)}</div><div class="disc-stats"><div><small>${safe(b.item)}</small><strong>${fmt(row.current.total)}</strong></div><div><small>${safe(t.item)}</small><strong>${fmt(row.alternative.total)}</strong></div><div><small>ITEM SWITCH CHANGE</small><strong class="${row.change>=0?'positive':'danger'}">${signed(row.change)}</strong></div></div><div class="disc-table-wrap"><table class="disc-table"><thead><tr><th>Damage component</th><th>Current</th><th>Alternative</th></tr></thead><tbody>${pieces.join('')}</tbody></table></div><p class="disc-caveat">${safe(row.current.note)}</p></div>`;
  }).join('');
- const body=`<p class="disc-lead">${safe(status)} These are single-hit counterfactuals against ${safe(b.target.name)} at level ${b.target.level}—<strong>not</strong> a simulated winning combo.</p>
+ const body=`<p class="disc-lead">What you deal to ${safe(b.target.name)} (level ${b.target.level}) with your current item and the item you are testing.</p>
  <div class="disc-stats"><div><small>TARGET ARMOR</small><strong>${fmt(b.target.armor)}</strong></div><div><small>TARGET MAGIC RESIST</small><strong>${fmt(b.target.mr)}</strong></div><div><small>TARGET MAX HP · BASE STATS</small><strong>${fmt(b.target.maxHp)}</strong></div></div>
  ${s.player==='garen'?`<h3>How healthy is ${safe(b.target.name)} before Garen R?</h3><p>Only the isolated R estimate changes; enemy health does not affect the incoming survival timeline.</p><div class="intent-options" aria-label="Enemy pre-ultimate health">${controls}</div>`:''}
- <h3>Your modeled individual attacks</h3>${details}
+ ${comboHtml()}
+ <h3>Single hits, item by item</h3><p>${safe(status)} Each is one hit on its own, not added into a combo.</p>${details}
  <p class="disc-caveat">${safe(b.rankAssumption)} ${safe(b.scope)} No enemy bonus health, item resists, shields, special passives, crits, attack resets, rune effects, knockups, or cast hit probabilities are included. We do not sum these attacks into a full combo.</p>
  <div class="disc-buttons"><button class="button-primary" data-action="view-decision">← Back to why this item</button><button class="button-secondary" data-action="view-response">Survive, then respond →</button></div>`;
- popup('What can I hit back with?',body,'Focused outgoing hits · patch 26.21 · not a full fight or kill estimate');
+ popup('Your damage',body,'Your damage · patch '+E.PATCH+' · not a full fight or kill estimate');
 }
 function viewResponse(){
  const report=B.inspect(s,{seconds:responseSeconds,buffer:responseBuffer,mode:responseMode});
@@ -4305,7 +4367,7 @@ function viewResponse(){
  <div class="response-card-grid">${cards}</div>
  ${inspection}<p class="disc-caveat">${safe(modeNote)} ${safe(report.caveat)}</p>
  <div class="disc-buttons"><button class="button-primary" data-action="view-decision">← Back to item explanation</button><button class="button-secondary" data-action="view-tradeoffs">Compare other items</button></div>`;
- popup('Survive, then respond',body,'Focused patch 26.21 · conditional response, not a duel or kill prediction');
+ popup('Survive, then respond',body,'Focused patch '+E.PATCH+' · conditional response, not a duel or kill prediction');
 }
 function viewThreat(){if(!E.getSupport(s).ready)return showModelCoverage();
  const map=E.exploreThreatAP(s);const n={bothSurvive:'Both survive',onlyTest:'Only alternative survives',onlyBase:'Only current survives',bothFall:'Both fall'};

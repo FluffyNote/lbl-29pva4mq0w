@@ -88,6 +88,55 @@ function compare(s){
   return {id:cur.id,label:cur.label,current:cur,alternative:alt,change:alt.total-cur.total};
  })};
 }
-const API={TARGETS,enemyStats,rankQ,rankR,inspect,compare};
+/* ---------------- Your full combo (every champion) ----------------
+ * Uses the SAME patch-verified ability formulas that the incoming side uses for that champion,
+ * cast by you with your build's AP and AD, at your level, with the default skill order.
+ * Mitigated by the target's level-based armor / MR after your penetration, applied in order so
+ * missing-health effects see the target's lower health. Your on-hit item damage is added to
+ * basic-attack hits. Not included: keystone and other rune damage, item actives and spell procs
+ * (Luden's, Sheen and similar), crits, the target's items, shields, healing and dodging. */
+const AB=root.LabAbilities||(typeof require==='function'?require('./ability_models.js'):null);
+function combo(s,itemId){
+ const hero=E.player(s),model=AB&&AB.get(hero.id),target=enemyStats(s);
+ if(!model)return {ready:false,reason:`${hero.name}'s abilities are not modeled, so no combo damage is shown.`};
+ if(!target)return {ready:false,reason:'Combo damage needs a modeled opponent as the target.'};
+ const st=E.simulate(s,itemId).stats,level=E.clamp(Number(st.level)||Number(s.level)||1,1,18);
+ if(!st.adGrowthKnown)return {ready:false,reason:`${hero.name}'s AD growth is not verified in this bundle, so no combo damage is shown.`};
+ const sp={level,modelOptions:{},...AB.autoRanks(hero.id,level)};
+ for(const sl of model.slots||[])sp[sl]=sl!=='pSpell'||!!model.pDefault;
+ const ap=st.ap||0;
+ const ctx0={level,ap,baseAd:st.baseAd,bonusAd:st.bonusAd,totalAd:st.ad,lethality:st.lethality||0,armorPenPct:st.armorPenPct||0,magicPenFlat:st.magicPenFlat||0,magicPenPct:st.magicPenPct||0,magicAmp:0,targetBonusHp:0};
+ const events=AB.getEvents(model,sp,ap,ctx0);
+ const magicMR=E.QUESTS.magicPenetratedMR(target.mr,st.magicPenFlat||0,st.magicPenPct||0);
+ const startPct=healthPct(s),maxHp=target.maxHp;let hp=maxHp*startPct/100;const startHp=hp;
+ let priorRaw=0,priorAbilityHits=0,lastDealt=0,priorDealt=0,approx=false;const hits=[];
+ for(const ev of events){
+  const ctx={...ctx0,priorRaw,priorAbilityHits,lastDealt,priorDealt,s:sp};
+  let raw=Number(ev.raw(Math.max(0,hp),maxHp,ctx))||0;if(!(raw>0))raw=0;
+  const armor=E.armorAfterPen(target.armor,{penPct:1-(1-(st.armorPenPct||0))*(1-(ev.armorPenPct||0)),lethality:st.lethality||0});
+  const type=ev.damageType||'magic';
+  let dealt=type==='true'?raw:type==='physical'?E.physical(raw,armor):E.magic(raw,magicMR);
+  const extras=[];
+  if(ev.basicAttack){
+   if(st.onHitPhysical){const d=E.physical(st.onHitPhysical,armor);dealt+=d;extras.push('item on-hit');}
+   if(st.onHit){const d=E.magic(st.onHit,magicMR);dealt+=d;extras.push('item magic on-hit');}
+  }
+  if(type!=='true')priorRaw+=raw;if(ev.ability!==false)priorAbilityHits++;
+  lastDealt=dealt;priorDealt+=dealt;hp-=dealt;if(ev.approx)approx=true;
+  hits.push({id:ev.id,title:ev.title,time:ev.time,type,raw,damage:dealt,extras,approx:!!ev.approx});
+ }
+ const total=hits.reduce((a,h)=>a+h.damage,0);
+ const by={physical:0,magic:0,true:0};for(const h of hits)by[h.type]=(by[h.type]||0)+h.damage;
+ const ranks=['q','w','eSpell','r'].map(k=>({q:'Q',w:'W',eSpell:'E',r:'R'})[k]+' '+(sp[k+'Rank']||0)).join(' · ');
+ return {ready:true,player:hero.name,item:(E.ITEMS[itemId]||E.ITEMS.none).name,target,level,ap,ad:st.ad,hits,total,byType:by,
+  startHp,targetPctLeft:Math.max(0,(startHp-total)/maxHp*100),coversTarget:total>=startHp,approx,ranks,notes:model.notes||'',
+  scope:'Your ability combo with the same patch-verified formulas used when this champion is your enemy. Not included: rune and keystone damage, item actives and spell procs, crits, and the target\'s items, shields, healing or dodging. The target has only its level-based stats.'};
+}
+function comboCompare(s){
+ const current=combo(s,s.base),alternative=combo(s,s.test);
+ if(!current.ready||!alternative.ready)return {ready:false,reason:current.reason||alternative.reason};
+ return {ready:true,current,alternative,change:alternative.total-current.total};
+}
+const API={TARGETS,enemyStats,rankQ,rankR,inspect,compare,combo,comboCompare};
 root.LabOffense=API;if(typeof module!=='undefined')module.exports=API;
 })(typeof window!=='undefined'?window:globalThis);

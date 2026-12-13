@@ -35,8 +35,8 @@ with sync_playwright() as p:
     assert page.locator('.lab-grid > .panel').count()==3
     page.locator('.insight-line').click()
     assert page.locator('#discoveryTitle').inner_text()=='What changed this fight?'
-    page.locator('[data-action="view-offense"]').click()
-    assert page.locator('#discoveryTitle').inner_text()=='What can I hit back with?'
+    page.locator('.modal [data-action="view-offense"]').click()
+    assert page.locator('#discoveryTitle').inner_text()=='Your damage'
     assert 'Alpha Strike' in page.locator('#modalRoot').inner_text()
     assert 'Wuju Style' in page.locator('#modalRoot').inner_text()
     page.locator('[data-action="view-decision"]').click()
@@ -46,7 +46,7 @@ with sync_playwright() as p:
     page.locator('#championRosterSearch').fill('Garen')
     page.locator('[data-action="pick-player"][data-player="garen"]').click()
     page.locator('.insight-line').click()
-    page.locator('[data-action="view-offense"]').click()
+    page.locator('.modal [data-action="view-offense"]').click()
     text=page.locator('#modalRoot').inner_text()
     assert 'decisive strike' in text.lower() and 'demacian justice' in text.lower()
     assert '100% HP' in text
@@ -67,7 +67,7 @@ with sync_playwright() as p:
     page.locator('[data-action="close-modal"]').click()
     page.set_viewport_size({'width':390,'height':844})
     page.locator('.insight-line').click()
-    page.locator('[data-action="view-offense"]').click()
+    page.locator('.modal [data-action="view-offense"]').click()
     assert page.evaluate('document.documentElement.scrollWidth<=window.innerWidth+1'),'Mobile horizontal overflow'
     page.screenshot(path=str(ROOT/'_counterattack_mobile.png'),animations='disabled',full_page=True)
     assert not errors,errors

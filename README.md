@@ -51,7 +51,8 @@ RUN_TESTS_WINDOWS.bat     # Windows
 | `ability_models.js` | Ability models for all 173 enemies: formulas, skill orders, options, notes. |
 | `engine.js` | Combat simulation, penetration, shields, lifelines, analysis helpers. |
 | `inventory.js`, `role_quests.js` | Build legality and role-quest rules. |
-| `offense_models.js`, `tradeoff_models.js`, `reliability_models.js`, `response_models.js`, `sequence_conditions.js` | Deeper popups. |
+| `offense_models.js` | Your damage: full ability combo for every champion against the chosen opponent, plus single hits. |
+| `tradeoff_models.js`, `reliability_models.js`, `response_models.js`, `sequence_conditions.js` | Deeper popups. |
 | `sw.js`, `manifest.webmanifest`, `icon*` | Installable offline PWA. |
 | `build_standalone.py` | Regenerates `Standalone_Demo.html` (images inlined). `--site site/index.html` builds the hosted page. |
 | `docs/IMPROVEMENTS.md` | What changed in v2. |
