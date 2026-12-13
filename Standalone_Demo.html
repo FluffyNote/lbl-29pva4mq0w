@@ -2754,7 +2754,10 @@ for(const [id,def] of Object.entries(PASSIVES)){const m=A.MODELS[id];if(!m)conti
 for(const [id,def] of Object.entries(ULTS)){const m=A.MODELS[id];if(!m)continue;
  const orig=m.events;m.events=(s,ap,ctx)=>{const base=orig(s,ap,ctx);return base.concat(def.add([...base].filter(e=>live(m,s,e)).sort((a,b)=>a.time-b.time),s,ap,ctx));};
  ensureSlot(m,'r','R',def.name,'Ult');m.notes=(m.notes||'')+` Update: ${def.name} damage is now included.`;touched.push(id+':R');}
-const API={PASSIVES,ULTS,touched};
+// Passives that deal damage but are not added: the wiki does not give exact values at every level.
+const NOT_ADDED={akshan:'Dirty Fighting',briar:'Crimson Curse',tahmkench:'An Acquired Taste',xinzhao:'Determination',rell:'Break the Mold',renataglasc:'Leverage',kayle:'Divine Ascent',mel:'Searing Brilliance'};
+for(const [id,name] of Object.entries(NOT_ADDED)){const m=A.MODELS[id];if(m)m.notes=(m.notes||'')+` The ${name} passive is not included: the wiki does not give exact values at every level.`;}
+const API={PASSIVES,ULTS,touched,NOT_ADDED};
 root.LabPassives=API;if(typeof module!=='undefined')module.exports=API;
 })(typeof window!=='undefined'?window:globalThis);
 
