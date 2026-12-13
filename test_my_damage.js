@@ -68,3 +68,14 @@ console.log(`test_my_damage: ok (${shown}/${n} combos)`);
  const war=E.simulate({...E.DEFAULT,player:'garen',opponent:'yi',level:11,veigarLevel:11,base:'none',test:'none',enemyBonusAd:100,pSpell:true},'i3082');
  assert(war.events.some(e=>/Warden/.test(e.detail||'')),"your Warden's Mail cuts basic attacks");
  console.log('test_my_damage batch 2: ok');}
+// Batch 3: champion passives and missing ultimates, no double counting.
+{const P=require('./passive_models.js');
+ for(const id of P.touched.map(x=>x.split(':')[0])){for(const lv of [1,6,11,18]){const st={...E.DEFAULT,player:id,opponent:'garen',level:lv,veigarLevel:lv,base:'none',test:'none'};const r=O.combo(st,'none');if(r.ready)for(const h of r.hits)assert(Number.isFinite(h.damage)&&h.damage>=0,id+' '+h.title);
+  const inc=E.simulate({...E.DEFAULT,player:'garen',opponent:id,level:lv,veigarLevel:lv,pSpell:true,base:'none',test:'none'},'none');assert(Number.isFinite(inc.hp),id);}}
+ const lux=O.combo({...E.DEFAULT,player:'lux',opponent:'garen',level:11,veigarLevel:11,base:'none',test:'none'},'none');
+ assert(lux.hits.some(h=>/Illumination/.test(h.title)),'Lux Illumination consumed by Final Spark');
+ const vk=O.combo({...E.DEFAULT,player:'velkoz',opponent:'garen',level:11,veigarLevel:11,base:'none',test:'none'},'none');
+ assert(vk.hits.filter(h=>/Deconstruction/.test(h.title)).length===1,"Vel'Koz passive counted once");
+ const varus=O.combo({...E.DEFAULT,player:'varus',opponent:'garen',level:11,veigarLevel:11,base:'none',test:'none'},'none');
+ assert(varus.hits.some(h=>/Chain of Corruption/.test(h.title)),'Varus R');
+ console.log('test_my_damage batch 3: ok');}

@@ -6,7 +6,7 @@ from playwright.sync_api import sync_playwright
 import re
 ROOT=Path(__file__).resolve().parent
 ORIGINAL=Path('/mnt/data/League_Build_Lab_Sequence_Reliability_Website.zip')
-PRIOR=['data/champion_stats.js','data/items_catalog.js','data/items.js','roster.js','ability_models.js','data/ability_review.js','sequence_conditions.js','engine.js','offense_models.js','tradeoff_models.js','reliability_models.js','app.js']
+PRIOR=['data/champion_stats.js','data/items_catalog.js','data/items.js','roster.js','ability_models.js','passive_models.js','data/ability_review.js','sequence_conditions.js','engine.js','offense_models.js','tradeoff_models.js','reliability_models.js','app.js']
 CURRENT=PRIOR[:3]+['role_quests.js','inventory.js']+PRIOR[3:-1]+['response_models.js','app.js']
 def inject(page,html,css,script_sources):
     shell=re.sub(r'<script src="[^"]+"></script>','',html)

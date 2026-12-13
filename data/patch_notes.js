@@ -1,0 +1,28 @@
+/* League Build Lab patch notes. Newest first. Every update to the site adds an entry here and
+ * bumps the version (0.x while the site is in testing). The League patch the data comes from is
+ * shown next to it. */
+(function(root){
+const NOTES=[
+ {version:'0.4',date:'2026-12-13',title:'Champion passives',notes:[
+  'Champion passives now deal their damage in combos, both when you play the champion and when it is your enemy: Aurora, Hwei, Irelia, Jarvan IV, K\'Sante, Lux, Poppy, Qiyana, Sejuani, Skarner, Taric, Volibear, Sett, Galio and Orianna.',
+  'Missing ultimates added: Varus (Chain of Corruption), K\'Sante (All Out) and Bel\'Veth (Endless Banquet true damage).',
+  'New: these patch notes. Find them at the bottom of the page.']},
+ {version:'0.3',date:'2026-12-13',title:'Item passives and an empty start',notes:[
+  'The site opens with nothing picked: choose both champions to begin. Reset clears everything.',
+  '42 item damage effects now work for you and the enemy: Spellblade items, on-hit items, Energized items, burns (Liandry\'s, Blackfire), Luden\'s, Collector, Black Cleaver, Hydras and more.',
+  'Stat passives: Rabadon\'s Deathcap, Riftmaker, Seraph\'s Embrace, Archangel\'s Staff, Manamune.',
+  'Damage auras: Sunfire Aegis, Hollow Radiance, Bami\'s Cinder, Unending Despair, Zeke\'s Convergence.',
+  'The enemy\'s defensive items protect them: spell shields, Lifeline shields, Kaenic Rookern, Guardian Angel, Warden\'s Mail, Jak\'Sho.']},
+ {version:'0.2',date:'2026-12-13',title:'My damage and enemy items',notes:[
+  'My damage: your full ability combo against the enemy, for all 173 champions, counting your items and role quest.',
+  'Enemy items: give the enemy up to 6 items. Their stats count both ways.',
+  'A fresh visit starts at level 1 with base stats and no items.']},
+ {version:'0.1',date:'2026-12-13',title:'Launch',notes:[
+  'League Build Lab goes live on its own hidden link.',
+  'All 173 champions and every Summoner\'s Rift item, with pictures.',
+  'Survival simulation with your champion\'s defensive kit, runes, summoner spells and consumables.',
+  'Updates itself daily from Riot\'s public game data.']}
+];
+const API={NOTES,current:NOTES[0].version};
+root.LabPatchNotes=API;if(typeof module!=='undefined')module.exports=API;
+})(typeof window!=='undefined'?window:globalThis);

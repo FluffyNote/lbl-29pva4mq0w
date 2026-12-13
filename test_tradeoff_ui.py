@@ -6,7 +6,7 @@ from playwright.sync_api import sync_playwright
 import re
 ROOT=Path(__file__).resolve().parent
 PREVIOUS=Path('/mnt/data/League_Build_Lab_Counterattack_Website.zip')
-SOURCE=['data/champion_stats.js','data/items_catalog.js','data/items.js','roster.js','ability_models.js','data/ability_review.js','sequence_conditions.js','role_quests.js','inventory.js','item_passives.js','engine.js','offense_models.js','tradeoff_models.js','reliability_models.js','response_models.js','app.js']
+SOURCE=['data/champion_stats.js','data/items_catalog.js','data/items.js','roster.js','ability_models.js','passive_models.js','data/ability_review.js','sequence_conditions.js','role_quests.js','inventory.js','item_passives.js','engine.js','offense_models.js','tradeoff_models.js','reliability_models.js','response_models.js','app.js']
 
 def load(page,html,css,scripts):
     html=re.sub(r'<script src="[^"]+"></script>','',html)
@@ -23,7 +23,7 @@ with sync_playwright() as p:
     if PREVIOUS.exists():
         with ZipFile(PREVIOUS) as z:
             oldHTML=z.read('league-build-lab/index.html').decode();oldCSS=z.read('league-build-lab/style.css').decode()
-            scripts=[z.read('league-build-lab/'+name).decode() for name in ['roster.js','ability_models.js','data/ability_review.js','engine.js','offense_models.js','app.js']]
+            scripts=[z.read('league-build-lab/'+name).decode() for name in ['roster.js','ability_models.js','passive_models.js','data/ability_review.js','engine.js','offense_models.js','app.js']]
         old=ctx.new_page();old.on('pageerror',lambda e:errors.append('baseline '+str(e)))
         load(old,oldHTML,oldCSS,scripts)
         old.screenshot(path=str(ROOT/'_previous_homepage.png'),animations='disabled')

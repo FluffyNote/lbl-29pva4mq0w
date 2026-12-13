@@ -21,6 +21,7 @@ const ROSTER=rosterAPI.ROSTER;
 const SEQUENCE=req('LabSequence','./sequence_conditions.js');if(!SEQUENCE)throw new Error('Missing sequence conditions. Load sequence_conditions.js before engine.js.');
 const QUESTS=req('LabRoleQuests','./role_quests.js');if(!QUESTS)throw new Error('Missing role quest model. Load role_quests.js before engine.js.');
 const ABILITIES=req('LabAbilities','./ability_models.js');if(!ABILITIES)throw new Error('Missing ability models. Load ability_models.js before engine.js.');
+req('LabPassives','./passive_models.js'); // champion passives and missing ultimates (extends the ability models)
 const ITEM_PROCS=req('LabItemPassives','./item_passives.js'); // optional: enemy item damage passives
 const INVENTORY=req('LabInventory','./inventory.js');if(!INVENTORY)throw new Error('Load inventory.js before engine.js.');
 const STATS=req('LabChampionStats','./data/champion_stats.js');if(!STATS)throw new Error('Load data/champion_stats.js before engine.js.');

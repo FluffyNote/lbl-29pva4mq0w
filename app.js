@@ -192,6 +192,7 @@ function setInputs(){
  const maxLevel=Q.status(s,'player').maxLevel;const levelEl=$('yiLevel');levelEl.max=maxLevel;levelEl.parentElement.querySelector('.range-ends span:last-child').textContent='LVL '+maxLevel;levelEl.value=s.level;$('yiLevelOut').textContent=s.level;
  $('roleQuestStatus').textContent=questStatusLabel();
  const inventory=I.summary(s,s.base,E.ITEMS);$('inventoryStatus').textContent=`Build inventory · ${inventory.filled}/${inventory.maxSlots} slots · Optional`;
+ {const pl=$('patchNotesLink');if(pl&&window.LabPatchNotes)pl.textContent=`Version ${window.LabPatchNotes.current} · League ${E.PATCH} · Patch notes`;}
  {const n=E.enemyItems(s).filter(x=>x!=='none').length;const el=$('enemyItemsStatus');if(el)el.textContent=`${E.encounter(s).name}'s items · ${n?n+'/'+E.ENEMY_SLOTS:'None'}`;}
  if(document.activeElement!==$('apInput'))$('apInput').value=power;$('apInput').style.width=Math.max(55,Math.min(135,18+String(power).length*8))+'px';$('apInput').title=fmt(power)+' '+unit;$('apRange').value=power;
  $('hpRange').value=s.hpPct;$('hpValue').textContent=s.hpPct+'%';
@@ -248,6 +249,11 @@ function viewInventory(){
  <div class="inventory-totals"><div><b>Current build</b><span>${stats(snap)}</span><small>Modeled item gold: ${fmt(snap.stats.cost)}</small></div><div><b>Alternative build</b><span>${stats(comparison)}</span><small>Modeled item gold: ${fmt(comparison.stats.cost)}</small></div></div>
  <p class="disc-caveat">Stats come from the patch ${E.PATCH} item catalog (${Object.keys(E.ITEMS).length-1} items). Items marked “Stats only” in the item picker contribute their statistics but not their passive. Illegal combinations (two Lifeline items, two starters, a repeated legendary, two pairs of boots) are greyed out with the reason. An ordinary build has six slots <strong>including boots</strong>. Mid quest boots occupy a normal slot, and are configured under Role quests; Bot gets a seventh boots-only slot only after quest completion.</p>`;
  popup('Build inventory — your context',body,'Optional build context · patch '+E.PATCH);
+}
+function viewPatchNotes(){
+ const PN=window.LabPatchNotes;if(!PN)return;
+ const body=`<p class="disc-lead">Site version <strong>${safe(PN.current)}</strong> · game data from League patch <strong>${safe(E.PATCH)}</strong>.</p>`+PN.NOTES.map(n=>`<div class="pn-entry"><h3>Version ${safe(n.version)} · ${safe(n.title)}</h3><small>${safe(n.date)}</small><ul>${n.notes.map(x=>`<li>${safe(x)}</li>`).join('')}</ul></div>`).join('');
+ popup('Patch notes',body,'League Build Lab '+PN.current+' · League patch '+E.PATCH);
 }
 function viewEnemyItems(){
  const cur=E.enemyItems(s),sum=E.enemyItemStats(s),name=E.encounter(s).name;
@@ -645,6 +651,7 @@ function handleAction(b){const action=b.dataset.action;
  if(action==='role-quests'){viewRoleQuests();return}
  if(action==='inventory'){viewInventory();return}
  if(action==='enemy-items'){viewEnemyItems();return}
+ if(action==='patch-notes'){viewPatchNotes();return}
  if(action==='enemy-items-clear'){s.enemyItems=[];update();viewEnemyItems();return}
  if(action==='focus'){document.body.classList.toggle('focus');$('focusBtn').innerHTML=document.body.classList.contains('focus')?'Expand view <span>↗</span>':'Focus view <span>↗</span>';return}
  if(action==='tab'){s.tab=b.dataset.tab;return update()}

@@ -6,7 +6,7 @@ from PIL import Image, ImageChops
 from playwright.sync_api import sync_playwright
 ROOT=Path(__file__).resolve().parent
 ORIGINAL_ZIP=Path('/mnt/data/League_Build_Lab_Role_Quests_Website.zip')
-SCRIPTS=['data/champion_stats.js','data/items_catalog.js','data/items.js','roster.js','ability_models.js','data/ability_review.js','sequence_conditions.js','role_quests.js','inventory.js','item_passives.js','engine.js','offense_models.js','tradeoff_models.js','reliability_models.js','response_models.js','app.js']
+SCRIPTS=['data/champion_stats.js','data/items_catalog.js','data/items.js','roster.js','ability_models.js','passive_models.js','data/ability_review.js','sequence_conditions.js','role_quests.js','inventory.js','item_passives.js','engine.js','offense_models.js','tradeoff_models.js','reliability_models.js','response_models.js','app.js']
 errors=[]
 
 def install(page, source):

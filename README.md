@@ -62,3 +62,6 @@ RUN_TESTS_WINDOWS.bat     # Windows
 | `docs/history/` | Notes from every earlier milestone. |
 
 Not affiliated with or endorsed by Riot Games. Game data © Riot Games.
+
+## Releasing an update
+Every change to the site gets a new entry at the top of `data/patch_notes.js` and bumps the version (0.x while in testing). The footer shows the version, the League patch the data comes from, and opens the notes.

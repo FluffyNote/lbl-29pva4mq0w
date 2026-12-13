@@ -3,7 +3,7 @@ import json, os, re
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 ROOT=Path(__file__).resolve().parent
-FILES=['data/champion_stats.js','data/items_catalog.js','data/items.js','roster.js','ability_models.js','data/ability_review.js','sequence_conditions.js','role_quests.js','inventory.js','item_passives.js','engine.js','offense_models.js','tradeoff_models.js','reliability_models.js','response_models.js','app.js']
+FILES=['data/champion_stats.js','data/items_catalog.js','data/items.js','roster.js','ability_models.js','passive_models.js','data/ability_review.js','sequence_conditions.js','role_quests.js','inventory.js','item_passives.js','engine.js','offense_models.js','tradeoff_models.js','reliability_models.js','response_models.js','app.js']
 def load(page):
     html=re.sub(r'<script src="[^"]+"></script>','',(ROOT/'index.html').read_text())
     html=html.replace('<link rel="stylesheet" href="style.css">','<style>'+(ROOT/'style.css').read_text()+'</style>')
@@ -60,3 +60,14 @@ with sync_playwright() as p2:
     assert not errs,errs
     b2.close()
 print('test_my_damage_ui: ok')
+# Patch notes open from the footer and show the site version and the League patch.
+with sync_playwright() as p3:
+    b3=p3.chromium.launch(headless=True,executable_path=os.environ.get('CHROMIUM_PATH') or None,args=['--no-sandbox','--disable-gpu'])
+    pg=b3.new_page();errs=[];pg.on('pageerror',lambda e:errs.append(str(e)))
+    pg.set_content((ROOT/'Standalone_Demo.html').read_text());pg.wait_for_timeout(300)
+    pg.locator('#patchNotesLink').click();pg.wait_for_timeout(200)
+    t=pg.locator('#modalRoot').inner_text()
+    assert 'Patch notes' in t and 'Version 0.1' in t and '26.24' in t,t[:400]
+    assert not errs,errs
+    b3.close()
+print('test_my_damage_ui patch notes: ok')
