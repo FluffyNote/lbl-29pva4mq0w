@@ -82,6 +82,9 @@ with sync_playwright() as p:
     assert 'Model coverage' in page.locator('#discoveryTitle').inner_text()
     page.keyboard.press('Escape')
     page.locator('[data-action="reset"]').click()
+    assert page.locator('.person:not(.opponent) strong').inner_text()=='Choose your champion'
+    assert page.locator('#pickFirst').is_visible()
+    page.evaluate("()=>window.__LAB_TEST__.setState({...window.LabEngine.DEFAULT,playerPicked:true,opponentPicked:true})")
     assert page.locator('.person:not(.opponent) strong').inner_text()=='Master Yi'
     assert page.locator('.person.opponent strong').inner_text()=='Veigar'
     assert 'SURVIVES' in page.locator('#testOutcome').inner_text()

@@ -44,4 +44,19 @@ with sync_playwright() as p:
     assert page.evaluate('window.__LAB_TEST__.getState().enemyItems[0]')=='kaenic'
     assert not errors,errors
     b.close()
+# A fresh visit: no champions picked, the lab is hidden behind the pick prompt.
+with sync_playwright() as p2:
+    b2=p2.chromium.launch(headless=True,executable_path=os.environ.get('CHROMIUM_PATH') or None,args=['--no-sandbox','--disable-gpu'])
+    pg=b2.new_page();errs=[];pg.on('pageerror',lambda e:errs.append(str(e)))
+    pg.set_content((ROOT/'Standalone_Demo.html').read_text());pg.wait_for_timeout(300)
+    assert pg.locator('#pickFirst').is_visible() and not pg.locator('.lab-grid').is_visible()
+    assert 'Choose your champion' in pg.locator('.person:not(.opponent)').inner_text()
+    pg.locator('#pickPlayerBtn').click();pg.locator('[data-action="pick-player"][data-player="ahri"]').click()
+    assert not pg.locator('.lab-grid').is_visible()
+    pg.locator('#pickOpponentBtn').click();pg.locator('[data-action="pick-opponent"][data-opponent="garen"]').click()
+    assert pg.locator('.lab-grid').is_visible() and not pg.locator('#pickFirst').is_visible()
+    st=pg.evaluate('window.__LAB_TEST__.getState()')
+    assert st['level']==1 and st['base']=='none' and st['enemyBonusAd']==0 and st['ap']==0,st
+    assert not errs,errs
+    b2.close()
 print('test_my_damage_ui: ok')

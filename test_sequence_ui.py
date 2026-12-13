@@ -67,10 +67,10 @@ with sync_playwright() as p:
     assert page.evaluate("() => {const code=document.querySelector('#shareCode').textContent.slice(4);return JSON.parse(decodeURIComponent(escape(atob(code.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-code.length%4)%4))))).physicalFollowUp}")==300
     page.locator('[data-action="close-modal"]').click()
     page.locator('[data-action="reset"]').click()
-    assert page.locator('.event-tab[data-event="FOLLOW_UP"]').count()==0
+    assert page.locator('#pickFirst').is_visible()  # reset clears everything, champions included
     st=page.evaluate('window.__LAB_TEST__.getState()')
     assert st['level']==1 and st['base']=='none' and st['physicalFollowUp']==0,st
-    page.evaluate("()=>window.__LAB_TEST__.setState({...window.LabEngine.DEFAULT})")
+    page.evaluate("()=>window.__LAB_TEST__.setState({...window.LabEngine.DEFAULT,playerPicked:true,opponentPicked:true})")
     page.set_viewport_size({'width':390,'height':844})
     page.locator('.insight-line').click();page.locator('[data-action="view-reliability"]').click()
     assert page.evaluate('document.documentElement.scrollWidth <= window.innerWidth+1'),'Mobile layout overflow'

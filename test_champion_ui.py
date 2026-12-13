@@ -74,6 +74,8 @@ with sync_playwright() as p:
     assert page.evaluate("window.__LAB_TEST__.getState().w") is False
     assert page.locator('.event-tab[data-event="E"]').count()==0
     page.locator('[data-action="reset"]').click()
+    assert page.locator('.person:not(.opponent) strong').inner_text()=='Choose your champion'
+    page.evaluate("()=>window.__LAB_TEST__.setState({...window.LabEngine.DEFAULT,playerPicked:true,opponentPicked:true})")
     assert page.locator('.person:not(.opponent) strong').inner_text()=='Master Yi'
     assert page.locator('.person.opponent strong').inner_text()=='Veigar'
     # Compound opponent selection and high stacking AP, decision evidence and notebook all retained.

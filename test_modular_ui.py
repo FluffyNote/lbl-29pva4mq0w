@@ -56,6 +56,8 @@ with sync_playwright() as p:
     page.locator('[data-action="try-miss-spell"][data-spell="q"]').click()
     assert page.locator('.event-tab[data-event="Q_RETURN"]').count()==0
     page.locator('[data-action="reset"]').click()
+    page.locator('.person:not(.opponent)').click()
+    page.locator('[data-action="pick-player"][data-player="yi"]').click()
     page.locator('.person.opponent').click()
     page.locator('[data-action="pick-opponent"][data-opponent="ahri"]').click()
     page.locator('#apInput').fill('2500')

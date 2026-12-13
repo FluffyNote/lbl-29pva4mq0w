@@ -198,6 +198,7 @@ body.focus .hero-section{display:none}body.focus .encounter-bar{min-height:70px}
 
 .quick-steps{list-style:none;display:flex;flex-wrap:wrap;gap:6px 18px;margin:14px 0 0;padding:0;max-width:720px}.quick-steps li{font-size:11px;color:#aab4c2;display:block;line-height:1.6}.quick-steps b{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;border:1px solid #8f734b;color:#e6c88f;font-size:10px;margin-right:7px;vertical-align:1px}.quick-steps em{color:#e6d7bc}@media(max-width:550px){.quick-steps{flex-direction:column;gap:6px}.quick-steps li{font-size:11px}}
 .modal,.modal *{scrollbar-color:#5a4c3a #141c2a;scrollbar-width:thin}
+.pick-first{padding:36px 30px;text-align:center;margin-bottom:13px}.pick-first h2{font-family:'Space Grotesk','Manrope',system-ui,sans-serif;font-size:26px;letter-spacing:-1px;margin:12px 0 8px}.pick-first p{color:#9ba5b3;font-size:12px;margin:0 auto 20px;max-width:520px;line-height:1.6}.pick-first-buttons{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}.pick-first-buttons .done{background:#242937;color:#9cd8ba;border:1px solid #415246}
 
 </style>
 </head><body>
@@ -222,6 +223,7 @@ body.focus .hero-section{display:none}body.focus .encounter-bar{min-height:70px}
           <div class="person opponent"><div class="portrait veigar"><img loading="lazy" alt="Veigar portrait" src="data:image/webp;base64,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" onerror="this.style.display='none'"><span class="monogram">V</span></div><div><div class="minor">THE THREAT</div><strong>Veigar</strong></div></div>
         </div><div class="encounter-note"><span>◇</span> Verified mechanics where noted. <button data-action="nav" data-view="method">View model scope →</button></div></section>
         <section class="intent"><div class="intent-label">WHAT ARE WE TESTING?</div><div class="intent-options" role="tablist" aria-label="Experiment objective"><button class="intent-tab active" data-action="tab" data-tab="survive" role="tab" aria-selected="true"><span>✧</span> Survive the burst</button><button class="intent-tab" data-action="tab" data-tab="damage" role="tab" aria-selected="false"><span>⌁</span> Keep my damage</button><button class="intent-tab" data-action="tab" data-tab="budget" role="tab" aria-selected="false"><span>◎</span> Spend smarter</button></div></section>
+        <section class="pick-first panel" id="pickFirst" hidden><div class="section-label">START HERE</div><h2>Pick both champions to begin.</h2><p>Nothing is preset. Choose who you are playing and who you are up against, then set levels, items and runes.</p><div class="pick-first-buttons"><button class="button-primary" data-action="pick-start" data-side="player" id="pickPlayerBtn">Choose your champion</button><button class="button-primary" data-action="pick-start" data-side="opponent" id="pickOpponentBtn">Choose the enemy</button></div></section>
         <section class="lab-grid">
           <aside class="config-panel panel"><div class="section-label">01 / FIGHT CONDITIONS</div><div class="config-intro">Build the moment.</div><p class="config-caption">Everything starts blank: level 1, base stats, no items. Pick the champions, levels and items.</p>
             <div class="config-block"><div class="field-head"><label for="yiLevel">Your level</label><span class="level-pill" id="yiLevelOut">11</span></div><input id="yiLevel" type="range" min="1" max="18" value="11" step="1"><div class="range-ends"><span>LVL 1</span><span>LVL 18</span></div></div>
@@ -3827,7 +3829,7 @@ const signed=n=>(n>0?'+':'')+fmt(n);
 const safe=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 // A fresh visit starts blank: level 1 for both champions, base stats only, no items, no quests,
 // no enemy AP/AD. Saved experiments, share links and your last session still open as they were.
-const FRESH=(()=>{const f={...E.DEFAULT,enemyItems:[],level:1,veigarLevel:1,ap:0,enemyBonusAd:0,hpPct:100,base:'none',test:'none',gold:0,sharedItems:E.INVENTORY.EMPTY(),enemyGear:[],modelOptions:{},runes:{},summoners:{},consumables:{},defUse:{}};
+const FRESH=(()=>{const f={...E.DEFAULT,playerPicked:false,opponentPicked:false,enemyItems:[],level:1,veigarLevel:1,ap:0,enemyBonusAd:0,hpPct:100,base:'none',test:'none',gold:0,sharedItems:E.INVENTORY.EMPTY(),enemyGear:[],modelOptions:{},runes:{},summoners:{},consumables:{},defUse:{}};
  const m=E.ABILITIES.get(f.opponent);Object.assign(f,E.ABILITIES.autoRanks(f.opponent,1));if(m)for(const sl of m.slots||[])f[sl]=sl!=='pSpell'||!!m.pDefault;return f;})();
 let s={...FRESH};let view='lab';
 const A=E.ABILITIES;
@@ -3853,7 +3855,7 @@ const MODEL_BADGE={full:['Modeled','Every combat effect of this item that matter
 function badge(id){const m=MODEL_BADGE[(E.ITEMS[id]||{}).model||'stats'];return `<span class="model-badge ${safe((E.ITEMS[id]||{}).model||'stats')}" title="${safe(m[1])}">${safe(m[0])}</span>`;}
 function itemVisual(id){const item=E.ITEMS[id]||E.ITEMS.none;return `<div class="item-symbol ${item.kind}"><span>${icons[id]||KIND_GLYPH[item.kind]||'✦'}</span>${item.dd?`<img src="${img('item',item.dd)}" loading="lazy" alt="" onerror="window.__labImgFallback(this,'item','${item.dd}')">`:''}</div>`;}
 function toast(msg){let el=$('toast');el.textContent=msg;el.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),3000)}
-const STATE_KEYS=['enemyItems','player','opponent','level','veigarLevel','enemyLevelLinked','ap','enemyBonusAd','hpPct','q','w','r','eSpell','pSpell','meditate','base','test','qRank','wRank','rRank','eSpellRank','gold','window','ult','e','enemyHpPct','tab','enemyGear','modelOptions','garenW','defUse','zhonyaAt','locketAt','runes','summoners','consumables','inCombat','forceStacks'];
+const STATE_KEYS=['playerPicked','opponentPicked','enemyItems','player','opponent','level','veigarLevel','enemyLevelLinked','ap','enemyBonusAd','hpPct','q','w','r','eSpell','pSpell','meditate','base','test','qRank','wRank','rRank','eSpellRank','gold','window','ult','e','enemyHpPct','tab','enemyGear','modelOptions','garenW','defUse','zhonyaAt','locketAt','runes','summoners','consumables','inCombat','forceStacks'];
 function modelState(){const out={patch:E.PATCH};for(const k of STATE_KEYS)out[k]=s[k];
  return {...out,shieldState:S.shieldState(s.shieldState),physicalFollowUp:S.followUpValue(s.physicalFollowUp),playerRole:Q.normalizeRole(s.playerRole),enemyRole:Q.normalizeRole(s.enemyRole),playerQuest:!!s.playerQuest,enemyQuest:!!s.enemyQuest,playerBoot:Q.normalizeBoot(s.playerBoot),enemyBoot:Q.normalizeBoot(s.enemyBoot),playerTeleportShield:!!s.playerTeleportShield,sharedItems:[...I.normalized(s,E.ITEMS).shared],botBoot:I.normalized(s,E.ITEMS).botBoot};}
 // Normalises any saved/shared/imported state, including v1 (patch 26.21) codes.
@@ -3969,6 +3971,7 @@ function setInputs(){
  if(heroImage.dataset.who!==hero.portrait){heroImage.dataset.who=hero.portrait;delete heroImage.dataset.cdn;heroImage.onerror=()=>imgFallback(heroImage,'champion',hero.portrait);heroImage.src=img('champion',hero.portrait);heroImage.style.display='';}
  heroImage.alt=hero.name+' portrait';
  heroTop.querySelector('.monogram').textContent=hero.monogram;
+ if(s.playerPicked===false){heroTop.querySelector('strong').textContent='Choose your champion';heroImage.style.display='none';heroImage.dataset.who='';heroTop.querySelector('.monogram').textContent='?';}
  const defensive=$('meditate');
  document.querySelector('label[for="meditate"]').textContent=isYi?'Yi Meditate on hit':hero.id==='garen'?'Garen Courage (W): set timing below':'Champion defensive spell';
  if(defensive.dataset.hero!==hero.id+':'+enemy.id){
@@ -3983,6 +3986,7 @@ function setInputs(){
  if(portrait.dataset.who!==enemy.portrait){portrait.dataset.who=enemy.portrait;delete portrait.dataset.cdn;portrait.onerror=()=>imgFallback(portrait,'champion',enemy.portrait);portrait.src=img('champion',enemy.portrait);portrait.style.display='';}
  portrait.alt=enemy.name+' portrait';
  top.querySelector('.monogram').textContent=enemy.monogram;
+ if(s.opponentPicked===false){top.querySelector('strong').textContent='Choose the enemy';portrait.style.display='none';portrait.dataset.who='';top.querySelector('.monogram').textContent='?';}
  const midEnemy=Q.status(s,'enemy').role==='mid'&&Q.status(s,'enemy').completed;
  const unit=ad?'AD':'AP';const power=Number(s[powerKey()])||0;
  document.querySelector('label[for="apInput"]').textContent=enemy.name+(ad?(midEnemy?' bonus AD before quest':' bonus AD'):(midEnemy?' AP before quest':' total AP'));
@@ -4090,7 +4094,13 @@ function emptyOutcome(id,label){const el=$(id+'Outcome');el.querySelector('.outc
 function resistKind(sim){const p=E.damageProfile(sim);if(p.total<=0)return 'mr';if(p.true/p.total>.6)return 'hp';return p.dominant==='physical'?'armor':'mr';}
 const KIND_LABEL={mr:'MR',armor:'Armor',hp:'HP'};
 function update(){
- sanitizeQuestState();persist();setInputs();$('baseButton').innerHTML=safe(E.ITEMS[s.base].name)+' <span>⌄</span>';$('testButton').innerHTML=safe(E.ITEMS[s.test].name)+' <span>⌄</span>';
+ sanitizeQuestState();persist();setInputs();
+ {const ready=s.playerPicked!==false&&s.opponentPicked!==false;
+  $('pickFirst').hidden=ready;document.querySelector('.lab-grid').hidden=!ready;document.querySelector('.intent').hidden=!ready;
+  const pb=$('pickPlayerBtn'),ob=$('pickOpponentBtn');
+  pb.textContent=s.playerPicked===false?'Choose your champion':'✓ '+E.player(s).name+' (change)';pb.classList.toggle('done',s.playerPicked!==false);
+  ob.textContent=s.opponentPicked===false?'Choose the enemy':'✓ '+E.encounter(s).name+' (change)';ob.classList.toggle('done',s.opponentPicked!==false);
+  if(!ready){result=null;return;}}$('baseButton').innerHTML=safe(E.ITEMS[s.base].name)+' <span>⌄</span>';$('testButton').innerHTML=safe(E.ITEMS[s.test].name)+' <span>⌄</span>';
  const m=E.getSupport(s);
  const chip=document.querySelector('.model-chip');chip.innerHTML=m.ready?`<span></span> ${m.kind==='generic'?'AUTOS + YOUR NUMBERS':m.kind==='focused'?'FOCUSED SIMULATION':'BASE STATS + ITEMS'}`:'MODEL PENDING';
  chip.title=m.reason;
@@ -4480,17 +4490,18 @@ function handleAction(b){const action=b.dataset.action;
  if(action==='ap-sample'){s[powerKey()]=E.apValue(b.dataset.ap,s[powerKey()]);closeModal();update();return}
  if(action==='pick-opponent'){
   if(!E.ROSTER[b.dataset.opponent])return;
-  s.opponent=b.dataset.opponent;
+  s.opponent=b.dataset.opponent;s.opponentPicked=true;
   const nm=A.get(s.opponent);
   if(nm){Object.assign(s,autoRanks());for(const sl of nm.slots)s[sl]=sl!=='pSpell'||!!nm.pDefault;s.modelOptions={};s.enemyGear=[];s.enemyItems=[];s.zhonyaAt='none';s.locketAt='none';s.garenW='none';s.defUse={};if(s.runes){s.runes={...s.runes,aftershockAt:'none',stopwatchAt:'none'};}s.summoners={};if(s.consumables)s.consumables={elixirIron:s.consumables.elixirIron||'none'};
-   if(nm.scales[0]==='bonusAd'&&!s.enemyBonusAd)s.enemyBonusAd=nm.defaultBonusAd||100;if(nm.scales[0]==='ap'&&s.ap===E.DEFAULT.ap&&nm.defaultAp)s.ap=nm.defaultAp;
+   if(nm.scales[0]==='bonusAd'&&!s.enemyBonusAd&&s.ap!==0)s.enemyBonusAd=nm.defaultBonusAd||100;if(nm.scales[0]==='ap'&&s.ap===E.DEFAULT.ap&&nm.defaultAp)s.ap=nm.defaultAp;
    if(!(nm.slots||[]).some(sl=>s.meditate===nm.spellKeys[sl]))s.meditate='none';}
-  s.activeEvent='R';closeModal();update();toast('Now testing '+E.player(s).name+' vs '+E.encounter(s).name+'.');return;
+  s.activeEvent='R';closeModal();update();toast(s.playerPicked===false?'Enemy: '+E.encounter(s).name+'. Now choose your champion.':'Now testing '+E.player(s).name+' vs '+E.encounter(s).name+'.');return;
  }
+ if(action==='pick-start'){if(b.dataset.side==='player')choosePlayer();else chooseOpponent();return}
  if(action==='pick-player'){
   if(!E.ROSTER[b.dataset.player])return;
-  s.player=b.dataset.player;s.meditate='none';s.defUse={};
-  closeModal();update();toast('Now playing '+E.player(s).name+'.');return;
+  s.player=b.dataset.player;s.playerPicked=true;s.meditate='none';s.defUse={};
+  closeModal();update();toast(s.opponentPicked===false?'You: '+E.player(s).name+'. Now choose the enemy.':'Now playing '+E.player(s).name+'.');return;
  }
  if(action==='share'){shareExperiment();return}
  if(action==='load-note'){let n=getNotes().find(x=>x.id===b.dataset.id);if(n){adopt(n.state||{});update();navigate('lab');toast('Loaded saved experiment.')}return}

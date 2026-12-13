@@ -101,6 +101,7 @@ with sync_playwright() as p:
     standalone=context.new_page();standalone.on('pageerror',lambda e:errors.append('standalone: '+str(e)))
     standalone.set_content((ROOT/'Standalone_Demo.html').read_text())
     assert standalone.evaluate('window.__LAB_TEST__.getState().level')==1  # a fresh visit starts blank
+    standalone.evaluate("()=>window.__LAB_TEST__.setState({playerPicked:true,opponentPicked:true})")
     standalone.locator('#roleQuestStatus').click()
     standalone.locator('#playerRole').select_option('top')
     assert standalone.locator('#playerBoot').count()==0

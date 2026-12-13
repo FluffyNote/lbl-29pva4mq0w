@@ -14,7 +14,7 @@ const signed=n=>(n>0?'+':'')+fmt(n);
 const safe=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 // A fresh visit starts blank: level 1 for both champions, base stats only, no items, no quests,
 // no enemy AP/AD. Saved experiments, share links and your last session still open as they were.
-const FRESH=(()=>{const f={...E.DEFAULT,enemyItems:[],level:1,veigarLevel:1,ap:0,enemyBonusAd:0,hpPct:100,base:'none',test:'none',gold:0,sharedItems:E.INVENTORY.EMPTY(),enemyGear:[],modelOptions:{},runes:{},summoners:{},consumables:{},defUse:{}};
+const FRESH=(()=>{const f={...E.DEFAULT,playerPicked:false,opponentPicked:false,enemyItems:[],level:1,veigarLevel:1,ap:0,enemyBonusAd:0,hpPct:100,base:'none',test:'none',gold:0,sharedItems:E.INVENTORY.EMPTY(),enemyGear:[],modelOptions:{},runes:{},summoners:{},consumables:{},defUse:{}};
  const m=E.ABILITIES.get(f.opponent);Object.assign(f,E.ABILITIES.autoRanks(f.opponent,1));if(m)for(const sl of m.slots||[])f[sl]=sl!=='pSpell'||!!m.pDefault;return f;})();
 let s={...FRESH};let view='lab';
 const A=E.ABILITIES;
@@ -40,7 +40,7 @@ const MODEL_BADGE={full:['Modeled','Every combat effect of this item that matter
 function badge(id){const m=MODEL_BADGE[(E.ITEMS[id]||{}).model||'stats'];return `<span class="model-badge ${safe((E.ITEMS[id]||{}).model||'stats')}" title="${safe(m[1])}">${safe(m[0])}</span>`;}
 function itemVisual(id){const item=E.ITEMS[id]||E.ITEMS.none;return `<div class="item-symbol ${item.kind}"><span>${icons[id]||KIND_GLYPH[item.kind]||'✦'}</span>${item.dd?`<img src="${img('item',item.dd)}" loading="lazy" alt="" onerror="window.__labImgFallback(this,'item','${item.dd}')">`:''}</div>`;}
 function toast(msg){let el=$('toast');el.textContent=msg;el.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),3000)}
-const STATE_KEYS=['enemyItems','player','opponent','level','veigarLevel','enemyLevelLinked','ap','enemyBonusAd','hpPct','q','w','r','eSpell','pSpell','meditate','base','test','qRank','wRank','rRank','eSpellRank','gold','window','ult','e','enemyHpPct','tab','enemyGear','modelOptions','garenW','defUse','zhonyaAt','locketAt','runes','summoners','consumables','inCombat','forceStacks'];
+const STATE_KEYS=['playerPicked','opponentPicked','enemyItems','player','opponent','level','veigarLevel','enemyLevelLinked','ap','enemyBonusAd','hpPct','q','w','r','eSpell','pSpell','meditate','base','test','qRank','wRank','rRank','eSpellRank','gold','window','ult','e','enemyHpPct','tab','enemyGear','modelOptions','garenW','defUse','zhonyaAt','locketAt','runes','summoners','consumables','inCombat','forceStacks'];
 function modelState(){const out={patch:E.PATCH};for(const k of STATE_KEYS)out[k]=s[k];
  return {...out,shieldState:S.shieldState(s.shieldState),physicalFollowUp:S.followUpValue(s.physicalFollowUp),playerRole:Q.normalizeRole(s.playerRole),enemyRole:Q.normalizeRole(s.enemyRole),playerQuest:!!s.playerQuest,enemyQuest:!!s.enemyQuest,playerBoot:Q.normalizeBoot(s.playerBoot),enemyBoot:Q.normalizeBoot(s.enemyBoot),playerTeleportShield:!!s.playerTeleportShield,sharedItems:[...I.normalized(s,E.ITEMS).shared],botBoot:I.normalized(s,E.ITEMS).botBoot};}
 // Normalises any saved/shared/imported state, including v1 (patch 26.21) codes.
@@ -156,6 +156,7 @@ function setInputs(){
  if(heroImage.dataset.who!==hero.portrait){heroImage.dataset.who=hero.portrait;delete heroImage.dataset.cdn;heroImage.onerror=()=>imgFallback(heroImage,'champion',hero.portrait);heroImage.src=img('champion',hero.portrait);heroImage.style.display='';}
  heroImage.alt=hero.name+' portrait';
  heroTop.querySelector('.monogram').textContent=hero.monogram;
+ if(s.playerPicked===false){heroTop.querySelector('strong').textContent='Choose your champion';heroImage.style.display='none';heroImage.dataset.who='';heroTop.querySelector('.monogram').textContent='?';}
  const defensive=$('meditate');
  document.querySelector('label[for="meditate"]').textContent=isYi?'Yi Meditate on hit':hero.id==='garen'?'Garen Courage (W): set timing below':'Champion defensive spell';
  if(defensive.dataset.hero!==hero.id+':'+enemy.id){
@@ -170,6 +171,7 @@ function setInputs(){
  if(portrait.dataset.who!==enemy.portrait){portrait.dataset.who=enemy.portrait;delete portrait.dataset.cdn;portrait.onerror=()=>imgFallback(portrait,'champion',enemy.portrait);portrait.src=img('champion',enemy.portrait);portrait.style.display='';}
  portrait.alt=enemy.name+' portrait';
  top.querySelector('.monogram').textContent=enemy.monogram;
+ if(s.opponentPicked===false){top.querySelector('strong').textContent='Choose the enemy';portrait.style.display='none';portrait.dataset.who='';top.querySelector('.monogram').textContent='?';}
  const midEnemy=Q.status(s,'enemy').role==='mid'&&Q.status(s,'enemy').completed;
  const unit=ad?'AD':'AP';const power=Number(s[powerKey()])||0;
  document.querySelector('label[for="apInput"]').textContent=enemy.name+(ad?(midEnemy?' bonus AD before quest':' bonus AD'):(midEnemy?' AP before quest':' total AP'));
@@ -277,7 +279,13 @@ function emptyOutcome(id,label){const el=$(id+'Outcome');el.querySelector('.outc
 function resistKind(sim){const p=E.damageProfile(sim);if(p.total<=0)return 'mr';if(p.true/p.total>.6)return 'hp';return p.dominant==='physical'?'armor':'mr';}
 const KIND_LABEL={mr:'MR',armor:'Armor',hp:'HP'};
 function update(){
- sanitizeQuestState();persist();setInputs();$('baseButton').innerHTML=safe(E.ITEMS[s.base].name)+' <span>⌄</span>';$('testButton').innerHTML=safe(E.ITEMS[s.test].name)+' <span>⌄</span>';
+ sanitizeQuestState();persist();setInputs();
+ {const ready=s.playerPicked!==false&&s.opponentPicked!==false;
+  $('pickFirst').hidden=ready;document.querySelector('.lab-grid').hidden=!ready;document.querySelector('.intent').hidden=!ready;
+  const pb=$('pickPlayerBtn'),ob=$('pickOpponentBtn');
+  pb.textContent=s.playerPicked===false?'Choose your champion':'✓ '+E.player(s).name+' (change)';pb.classList.toggle('done',s.playerPicked!==false);
+  ob.textContent=s.opponentPicked===false?'Choose the enemy':'✓ '+E.encounter(s).name+' (change)';ob.classList.toggle('done',s.opponentPicked!==false);
+  if(!ready){result=null;return;}}$('baseButton').innerHTML=safe(E.ITEMS[s.base].name)+' <span>⌄</span>';$('testButton').innerHTML=safe(E.ITEMS[s.test].name)+' <span>⌄</span>';
  const m=E.getSupport(s);
  const chip=document.querySelector('.model-chip');chip.innerHTML=m.ready?`<span></span> ${m.kind==='generic'?'AUTOS + YOUR NUMBERS':m.kind==='focused'?'FOCUSED SIMULATION':'BASE STATS + ITEMS'}`:'MODEL PENDING';
  chip.title=m.reason;
@@ -667,17 +675,18 @@ function handleAction(b){const action=b.dataset.action;
  if(action==='ap-sample'){s[powerKey()]=E.apValue(b.dataset.ap,s[powerKey()]);closeModal();update();return}
  if(action==='pick-opponent'){
   if(!E.ROSTER[b.dataset.opponent])return;
-  s.opponent=b.dataset.opponent;
+  s.opponent=b.dataset.opponent;s.opponentPicked=true;
   const nm=A.get(s.opponent);
   if(nm){Object.assign(s,autoRanks());for(const sl of nm.slots)s[sl]=sl!=='pSpell'||!!nm.pDefault;s.modelOptions={};s.enemyGear=[];s.enemyItems=[];s.zhonyaAt='none';s.locketAt='none';s.garenW='none';s.defUse={};if(s.runes){s.runes={...s.runes,aftershockAt:'none',stopwatchAt:'none'};}s.summoners={};if(s.consumables)s.consumables={elixirIron:s.consumables.elixirIron||'none'};
-   if(nm.scales[0]==='bonusAd'&&!s.enemyBonusAd)s.enemyBonusAd=nm.defaultBonusAd||100;if(nm.scales[0]==='ap'&&s.ap===E.DEFAULT.ap&&nm.defaultAp)s.ap=nm.defaultAp;
+   if(nm.scales[0]==='bonusAd'&&!s.enemyBonusAd&&s.ap!==0)s.enemyBonusAd=nm.defaultBonusAd||100;if(nm.scales[0]==='ap'&&s.ap===E.DEFAULT.ap&&nm.defaultAp)s.ap=nm.defaultAp;
    if(!(nm.slots||[]).some(sl=>s.meditate===nm.spellKeys[sl]))s.meditate='none';}
-  s.activeEvent='R';closeModal();update();toast('Now testing '+E.player(s).name+' vs '+E.encounter(s).name+'.');return;
+  s.activeEvent='R';closeModal();update();toast(s.playerPicked===false?'Enemy: '+E.encounter(s).name+'. Now choose your champion.':'Now testing '+E.player(s).name+' vs '+E.encounter(s).name+'.');return;
  }
+ if(action==='pick-start'){if(b.dataset.side==='player')choosePlayer();else chooseOpponent();return}
  if(action==='pick-player'){
   if(!E.ROSTER[b.dataset.player])return;
-  s.player=b.dataset.player;s.meditate='none';s.defUse={};
-  closeModal();update();toast('Now playing '+E.player(s).name+'.');return;
+  s.player=b.dataset.player;s.playerPicked=true;s.meditate='none';s.defUse={};
+  closeModal();update();toast(s.opponentPicked===false?'You: '+E.player(s).name+'. Now choose the enemy.':'Now playing '+E.player(s).name+'.');return;
  }
  if(action==='share'){shareExperiment();return}
  if(action==='load-note'){let n=getNotes().find(x=>x.id===b.dataset.id);if(n){adopt(n.state||{});update();navigate('lab');toast('Loaded saved experiment.')}return}
