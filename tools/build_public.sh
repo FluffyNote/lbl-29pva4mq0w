@@ -9,5 +9,6 @@ cp index.html style.css app.js roster.js ability_models.js sequence_conditions.j
    icon.svg icon-192.png icon-512.png public/
 cp data/champion_stats.js data/items_catalog.js data/items.js data/ability_review.js public/data/
 cp -r assets public/assets
+cp robots.txt public/robots.txt
 touch public/.nojekyll
 echo "Built public/ ($(du -sh public | cut -f1)). Upload this folder to your host."

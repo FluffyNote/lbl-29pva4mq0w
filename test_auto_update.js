@@ -13,4 +13,8 @@ assert(wf.indexOf('update_patch.sh')<wf.indexOf('run_tests.sh')&&wf.indexOf('run
 assert(wf.includes('check_drift.sh')&&wf.includes('path: public'),'wiki check and public deploy');
 const pub=fs.readFileSync(__dirname+'/tools/build_public.sh','utf8');
 for(const f of fs.readFileSync(__dirname+'/index.html','utf8').match(/src="([^"]+\.js)"/g).map(x=>x.slice(5,-1)))assert(pub.includes(f.split('/').pop()),'public build copies '+f);
+// Hidden link: search engines are told not to list the site.
+assert(/<meta name="robots" content="noindex, nofollow/.test(fs.readFileSync(__dirname+'/index.html','utf8')),'noindex meta');
+assert.equal(fs.readFileSync(__dirname+'/robots.txt','utf8'),'User-agent: *\nDisallow: /\n','robots.txt blocks crawlers');
+assert(pub.includes('cp robots.txt public/robots.txt'),'public build ships robots.txt');
 console.log('test_auto_update: ok');
