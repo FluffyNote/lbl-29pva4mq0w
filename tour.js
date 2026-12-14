@@ -7,6 +7,8 @@ const STEPS=[
  {sel:null,title:'Welcome to League Build Lab',text:'This site shows what really happens in a fight. Will you survive the enemy\'s burst? How much damage do you deal? Would one item change the outcome? This short tour shows you how to use it.'},
  {sel:'.encounter-duel',title:'Your matchup',text:'You on the left, the enemy on the right. Tap either champion to change it at any time.'},
  {sel:'.intent',title:'What are you testing?',text:'Choose a goal: survive the enemy\'s burst, keep your damage, or spend your gold well. The results change to answer that question.'},
+ {sel:'#simplePanel',title:'The verdict',text:'Who wins a 1 v 1 duel with your build, whether you survive the enemy\'s full burst, and who wins at every level from 1 to 18. Tap “See the fight hit by hit” for every cast, stun and basic attack.'},
+ {sel:'#modeToggle',title:'Simple view or full lab',text:'This is the simple view. “Full lab” (or “More” at the bottom) opens everything else: comparing items, item ideas and survival details. You can switch back anytime.'},
  {sel:'.config-panel',title:'Set up the fight',text:'Set your level, the enemy\'s level and AP or AD, and your starting health. Everything starts blank: level 1, base stats, no items.'},
  {sel:'.config-block.spells',title:'Spells that land',text:'These are the enemy\'s spells. Switch off any spell you would dodge, and the result updates.'},
  {sel:'#inventoryStatus',title:'Your build',text:'Add up to 6 items, including boots. Comparing never changes them. Use “Compare this slot” to choose which item the experiment swaps. An empty slot tests the experiment as an extra item.'},
@@ -14,7 +16,7 @@ const STEPS=[
  {sel:'.compare-header',title:'Current item vs the experiment',text:'Left is the item in your compared slot. Right is the item you want to test. Pick any item on the right to see the difference.'},
  {sel:'.timeline-box',title:'The verdict',text:'Above: whether you survive with each item and how much HP is left. Here: the fight hit by hit. Tap a hit below the chart to see its exact numbers.'},
  {sel:'#myDamageBtn',title:'My damage',text:'Your full ability combo on the enemy, counting your items, passives and the enemy\'s defensive items.'},
- {sel:'#duelBtn',title:'Duel',text:'Both champions fight each other: full combos at the same moment, then basic attacks until one falls. See who wins and with how much HP.'},
+ {sel:'#duelBtn',title:'Duel',text:'Both champions fight each other with real cooldowns, crowd control, basic attacks and runes until one falls. See who wins, the fight hit by hit, and who wins at every level.'},
  {sel:'.discover-panel',title:'Ideas (optional)',text:'Press “Show item ideas” to see items your build can legally hold, ranked for this exact fight. They stay hidden until you ask. Below it: how much extra defense you need to survive.'},
  {sel:'.bottom-band',title:'Keep and share',text:'Save an experiment to your notebook, or share a link so a friend opens the exact same fight.'},
  {sel:'#feedbackLink',title:'Tell us what you think',text:'Found a bug or have an idea? Send feedback here. You can replay this tour anytime from the Help button.'}

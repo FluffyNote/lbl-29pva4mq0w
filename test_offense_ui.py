@@ -32,7 +32,7 @@ with sync_playwright() as p:
         before=Image.open(ROOT/'_before_offense.png').convert('RGBA')
         after=Image.open(ROOT/'_after_offense.png').convert('RGBA')
         assert ImageChops.difference(before,after).getbbox() is None,'Homepage changed visually'
-    assert page.locator('.lab-grid > .panel').count()==3
+    assert page.locator('.lab-grid > .panel:not(.simple-panel)').count()==3
     page.locator('.insight-line').click()
     assert page.locator('#discoveryTitle').inner_text()=='What changed this fight?'
     page.locator('.modal [data-action="view-offense"]').click()

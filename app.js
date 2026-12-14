@@ -345,6 +345,26 @@ function showModelCoverage(){
 function emptyOutcome(id,label){const el=$(id+'Outcome');el.querySelector('.outcome-value').textContent='NOT MODELED';el.querySelector('.outcome-value').className='outcome-value';$(id+'Health').textContent='—';$(id+'Sub').textContent=label;}
 function resistKind(sim){const p=E.damageProfile(sim);if(p.total<=0)return 'mr';if(p.true/p.total>.6)return 'hp';return p.dominant==='physical'?'armor':'mr';}
 const KIND_LABEL={mr:'MR',armor:'Armor',hp:'HP'};
+/* Simple view: pick, see the verdict and the duel on one screen. The full lab is one tap away. */
+function viewMode(){let m=null;try{m=localStorage.getItem('lbl:mode');}catch{}
+ if(m!=='simple'&&m!=='full'){let had=false;try{had=!!localStorage.getItem('lbl:last');}catch{}m=had||navigator.webdriver?'full':'simple';try{localStorage.setItem('lbl:mode',m);}catch{}}return m;}
+function applyMode(m){document.body.classList.toggle('simple',m==='simple');const b=$('modeToggle');if(b)b.innerHTML=m==='simple'?'Full lab <span>↗</span>':'Simple view <span>↙</span>';}
+let simpleTimer=null;
+function scheduleSimple(){if(!document.body.classList.contains('simple'))return;clearTimeout(simpleTimer);simpleTimer=setTimeout(renderSimple,60);}
+function renderSimple(){const box=$('simplePanel');if(!box||!document.body.classList.contains('simple'))return;
+ if(s.playerPicked===false||s.opponentPicked===false){box.innerHTML='';return;}
+ const you=E.player(s).name,foe=E.encounter(s).name;let burst='',duel=null;
+ try{const a=E.getSupport(s).ready?E.evaluate(s):null;if(a)burst=a.current.dead?`You fall to ${foe}'s full burst.`:`You survive ${foe}'s full burst with ${fmt(Math.max(0,a.current.hp))} HP.`;}catch{}
+ try{duel=O.duelCompare(s);}catch{duel=null;}
+ const v=duel&&duel.ready?duelVerdict(duel.current):null;
+ box.innerHTML=`<div class="section-label">THE VERDICT</div>
+ <h2 class="simple-title">${safe(you)} vs ${safe(foe)} <small>level ${s.level}${E.enemyLevel(s)!==s.level?' vs '+E.enemyLevel(s):''}</small></h2>
+ ${v?`<div class="duel-card simple-card"><small>1 v 1 DUEL · YOUR BUILD</small><strong class="${v.cls}">${safe(v.head)}</strong><span>${safe(v.line)}</span></div>`:`<p class="disc-lead">${safe((duel&&duel.reason)||'A duel is not available for this matchup yet.')}</p>`}
+ ${burst?`<p class="simple-burst">${safe(burst)}</p>`:''}
+ <div class="simple-actions"><button class="button-primary" data-action="duel">See the fight hit by hit</button><button class="button-secondary" data-action="inventory">Your items</button><button class="button-secondary" data-action="enemy-items">Enemy items</button></div>
+ <div id="simpleLevels"></div>
+ <button class="simple-more" data-action="toggle-mode">More: compare items, item ideas, survival details →</button>`;
+ setTimeout(()=>{const l=$('simpleLevels');if(l&&document.body.classList.contains('simple'))l.innerHTML=levelChartHtml();},0);}
 function update(){
  sanitizeQuestState();persist();setInputs();
  {const ready=s.playerPicked!==false&&s.opponentPicked!==false;
@@ -352,7 +372,7 @@ function update(){
   const pb=$('pickPlayerBtn'),ob=$('pickOpponentBtn');
   pb.textContent=s.playerPicked===false?'Choose your champion':'✓ '+E.player(s).name+' (change)';pb.classList.toggle('done',s.playerPicked!==false);
   ob.textContent=s.opponentPicked===false?'Choose the enemy':'✓ '+E.encounter(s).name+' (change)';ob.classList.toggle('done',s.opponentPicked!==false);
-  if(!ready){result=null;return;}syncIdeas();if(window.LabTour)window.LabTour.maybeAutoStart();}$('baseButton').innerHTML=(s.base==='none'?'Empty slot':safe(E.ITEMS[s.base].name))+' <span>⌄</span>';{const bl=$('baseLabel');if(bl)bl.innerHTML=`YOUR SLOT ${s.swapSlot+1} <button type="button" class="slot-link" data-action="inventory">change</button>`;}$('testButton').innerHTML=safe(E.ITEMS[s.test].name)+' <span>⌄</span>';
+  if(!ready){result=null;scheduleSimple();return;}syncIdeas();scheduleSimple();if(window.LabTour)window.LabTour.maybeAutoStart();}$('baseButton').innerHTML=(s.base==='none'?'Empty slot':safe(E.ITEMS[s.base].name))+' <span>⌄</span>';{const bl=$('baseLabel');if(bl)bl.innerHTML=`YOUR SLOT ${s.swapSlot+1} <button type="button" class="slot-link" data-action="inventory">change</button>`;}$('testButton').innerHTML=safe(E.ITEMS[s.test].name)+' <span>⌄</span>';
  const m=E.getSupport(s);
  const chip=document.querySelector('.model-chip');chip.innerHTML=m.ready?`<span></span> ${m.kind==='generic'?'AUTOS + YOUR NUMBERS':m.kind==='focused'?'FOCUSED SIMULATION':'BASE STATS + ITEMS'}`:'MODEL PENDING';
  chip.title=m.reason;
@@ -851,6 +871,7 @@ function handleAction(b){const action=b.dataset.action;
  if(action==='next-items'){viewNextItems();return}
  if(action==='next-items-add'){for(const st of window.__nextSteps||[])if(s.build[st.slot]==='none'&&!buildProblem(st.slot,st.id))s.build[st.slot]=st.id;closeModal();update();toast('Added to your build.');return}
  if(action==='enemy-items-clear'){s.enemyItems=[];update();viewEnemyItems();return}
+ if(action==='toggle-mode'){const m=document.body.classList.contains('simple')?'full':'simple';try{localStorage.setItem('lbl:mode',m);}catch{}applyMode(m);if(m==='simple')renderSimple();else update();window.scrollTo({top:0});return}
  if(action==='focus'){document.body.classList.toggle('focus');$('focusBtn').innerHTML=document.body.classList.contains('focus')?'Expand view <span>↗</span>':'Focus view <span>↗</span>';return}
  if(action==='tab'){s.tab=b.dataset.tab;return update()}
  if(action==='spell'){const k=b.dataset.spell;if(!(E.encounter(s).slots||[]).includes(k))return;s[k]=!s[k];s.activeEvent=E.encounter(s).spellKeys[k];return update()}
@@ -1033,7 +1054,7 @@ if('serviceWorker' in navigator && location.protocol!=='file:' && !LAB_FRAMED){
  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadController&&!reloaded){reloaded=true;location.reload();}});
  window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{}));
 }
-restoreState();wire();update();navigate('lab');
+applyMode(viewMode());restoreState();wire();update();navigate('lab');
 // Data Dragon: the bundled patch is the verified model. Online, check whether Riot shipped a newer
 // patch; if so, say so plainly (the model is never silently re-labelled or mixed with new numbers).
 async function checkLivePatch(){

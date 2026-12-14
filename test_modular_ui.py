@@ -38,7 +38,7 @@ with sync_playwright() as p:
         assert prev.size==curr.size,(prev.size,curr.size)
         assert ImageChops.difference(prev,curr).getbbox() is None, 'Original first screen changed'
         print('PASS: original homepage pixel-identical to previous ZIP')
-    assert page.locator('.lab-grid>.panel').count()==3
+    assert page.locator('.lab-grid>.panel:not(.simple-panel)').count()==3
     page.locator('.person.opponent').click()
     page.locator('#championRosterSearch').fill('Ahri')
     assert page.locator('[data-action="pick-opponent"]').count()==1

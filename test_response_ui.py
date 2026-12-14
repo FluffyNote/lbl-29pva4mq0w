@@ -33,7 +33,7 @@ with sync_playwright() as p:
     if ORIGINAL.exists():assert ImageChops.difference(Image.open(ROOT/'_response_before_home.png').convert('RGBA'),Image.open(ROOT/'_response_after_home.png').convert('RGBA')).getbbox() is None,'Original homepage changed'
     assert page.locator('#baseHealth').inner_text()=='−126 HP'
     assert page.locator('#testHealth').inner_text()=='+121 HP'
-    assert page.locator('.lab-grid > .panel').count()==3
+    assert page.locator('.lab-grid > .panel:not(.simple-panel)').count()==3
     page.locator('.insight-line').click()
     assert page.locator('[data-action="view-response"]').count()==1
     page.locator('[data-action="view-response"]').click()

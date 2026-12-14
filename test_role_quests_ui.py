@@ -19,7 +19,7 @@ with sync_playwright() as p:
     for name in SCRIPTS:page.add_script_tag(content=(ROOT/name).read_text())
     assert page.locator('#baseHealth').inner_text()=='−126 HP'
     assert page.locator('#testHealth').inner_text()=='+121 HP'
-    assert page.locator('.lab-grid>.panel').count()==3
+    assert page.locator('.lab-grid>.panel:not(.simple-panel)').count()==3
     assert page.locator('#roleQuestStatus').count()==1
     # Top reward available at level 20 only after completion.
     page.locator('#roleQuestStatus').click()

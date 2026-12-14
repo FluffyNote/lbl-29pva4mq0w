@@ -3,6 +3,11 @@
  * shown next to it. */
 (function(root){
 const NOTES=[
+ {version:'0.2.0',date:'2026-12-15',title:'Simple view',notes:[
+  'New: a simple view. Pick both champions and see the verdict on one screen: who wins a 1 v 1 duel with your build, whether you survive the enemy\'s full burst, and who wins at every level from 1 to 18.',
+  'Your level, health, items and the enemy\'s items sit right beside it. "See the fight hit by hit" opens the full duel.',
+  'Everything else (comparing items, item ideas, survival details) is one tap away under "More" or the "Full lab" button at the top. The site remembers which view you like.',
+  'First-time visitors start in the simple view. If you have used the site before, you stay in the full lab until you switch.']},
  {version:'0.1.9',date:'2026-12-15',title:'Choose your skill order',notes:[
   'Pick which ability you max first and second (for example "Max E, then Q"), in Duel or in Advanced assumptions. Your ult still levels at 6, 11 and 16, and levels 1 to 3 take one point in each ability.',
   'Your ability ranks, My damage, Duel and the Every level chart all follow the order you pick. "Usual" keeps the common order for your champion.']},

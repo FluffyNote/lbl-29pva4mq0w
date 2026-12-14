@@ -279,6 +279,23 @@ body.focus .hero-section{display:none}body.focus .encounter-bar{min-height:70px}
 .lvl-col:nth-child(-n+5):hover::after,.lvl-col:nth-child(-n+5):focus::after{left:0;transform:none}
 .lvl-col:nth-last-child(-n+6):hover::after,.lvl-col:nth-last-child(-n+6):focus::after{left:auto;right:0;transform:none}
 .duel-rune-side select{color:#e6e4e3;background:#232c3c;border:1px solid #414d61;border-radius:8px;padding:7px 8px;font-size:11px}
+/* Simple view */
+.simple-panel{display:none;padding:23px 24px}
+body.simple .simple-panel{display:block}
+body.simple .hero-section,body.simple .intent,body.simple .result-panel,body.simple .discover-panel,body.simple .bottom-band,body.simple .advanced-details,body.simple .config-block.spells,body.simple #roleQuestStatus,body.simple #focusBtn{display:none!important}
+body.simple .lab-grid{grid-template-columns:minmax(237px,320px) minmax(0,1fr)}
+.simple-title{font-family:'Space Grotesk','Manrope',system-ui,sans-serif;font-size:24px;letter-spacing:-.8px;margin:10px 0 16px}
+.simple-title small{font-size:12px;color:#8f9bae;font-weight:500;letter-spacing:0;margin-left:6px}
+.simple-card strong{font-size:30px}
+.simple-burst{color:#bbc5d0;font-size:13px;margin:12px 0}
+.simple-actions{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 6px}
+.simple-more{margin-top:14px;background:none;border:1px solid #655539;color:#d7bb8a;border-radius:8px;padding:12px 14px;font-size:12px;width:100%;text-align:left}
+.simple-more:hover{background:#302a26}
+@media (max-width:900px){body.simple .lab-grid{grid-template-columns:1fr}}
+@media (max-width:900px){body.simple .simple-panel{order:-1}}
+.top-ghost.mode-toggle{display:inline-block;border:1px solid #4a4137;border-radius:50px;padding:7px 11px;color:#d5b98d;white-space:nowrap}
+@media (max-width:550px){.topbar .patch-pill{display:none}.top-ghost.mode-toggle{font-size:10px;padding:6px 9px}}
+.simple-panel .duel-h{margin-top:20px}
 
 </style>
 </head><body>
@@ -294,7 +311,7 @@ body.focus .hero-section{display:none}body.focus .encounter-bar{min-height:70px}
     <div class="rail-bottom"><span class="rail-version">26.24</span><div class="rail-dot"></div></div>
   </aside>
   <div class="main-shell">
-    <header class="topbar"><div class="top-left"><span class="brand">LEAGUE <span>BUILD LAB</span></span><span class="top-divider"></span><span class="top-crumb" id="breadcrumb">/ THE EXPERIMENT</span></div><div class="top-right"><span class="patch-pill" id="patchPill" title="Model data version"><span class="live-dot"></span> <span id="patchText">PATCH 26.24 · VERIFIED MODEL</span></span><button class="top-ghost" id="focusBtn" data-action="focus" title="Hide the intro while experimenting">Focus view <span>↗</span></button></div></header>
+    <header class="topbar"><div class="top-left"><span class="brand">LEAGUE <span>BUILD LAB</span></span><span class="top-divider"></span><span class="top-crumb" id="breadcrumb">/ THE EXPERIMENT</span></div><div class="top-right"><span class="patch-pill" id="patchPill" title="Model data version"><span class="live-dot"></span> <span id="patchText">PATCH 26.24 · VERIFIED MODEL</span></span><button class="top-ghost mode-toggle" id="modeToggle" data-action="toggle-mode" title="Switch between the simple view and the full lab">Full lab <span>↗</span></button><button class="top-ghost" id="focusBtn" data-action="focus" title="Hide the intro while experimenting">Focus view <span>↗</span></button></div></header>
     <main id="mainView">
       <section class="hero-section"><div class="hero-copy"><div class="eyebrow"><span class="eyebrow-line"></span> INTRODUCING THE EXPERIMENT LAB <span class="eyebrow-no">/ 001</span></div><h1>One decision.<br><em>A different fight.</em></h1><p>Don't just follow a build. <strong>Challenge it.</strong> Discover the exact tradeoff behind every choice, then see the difference unfold.</p><ol class="quick-steps" aria-label="How to use"><li><b>1</b> Tap <em>You are playing</em> and <em>The threat</em> to pick any two champions.</li><li><b>2</b> Set your level, items and the enemy's AP or AD.</li><li><b>3</b> Read the verdict. New here? Press <em>Help</em> for a short tour.</li></ol></div><div class="hero-illustration" aria-hidden="true"><span class="orb-ring orb-a"></span><span class="orb-ring orb-b"></span><span class="orb-core">✦</span><span class="orbit-label a">DEFENSE</span><span class="orbit-label b">DAMAGE</span><span class="orbit-label c">GOLD</span></div></section>
       <div id="labPanel">
@@ -317,6 +334,7 @@ body.focus .hero-section{display:none}body.focus .encounter-bar{min-height:70px}
             <button class="quest-link" id="roleQuestStatus" data-action="role-quests" type="button" aria-label="Configure role quests for both champions">Role quests · You: Not set · Enemy: Not set</button>
             <button class="reset-link" data-action="reset">↺ Reset experiment</button>
           </aside>
+          <section class="simple-panel panel" id="simplePanel" aria-live="polite"></section>
           <section class="result-panel panel"><div class="result-top"><div><div class="section-label">02 / THE REVEAL</div><h2 id="resultHeading">The difference is in the details.</h2></div><span class="model-chip" title="This is a focused simulation with declared exclusions"><span></span> FOCUSED SIMULATION</span></div>
             <div class="compare-header"><div class="build-head"><span class="build-dot current"></span><span id="baseLabel">YOUR CURRENT CHOICE</span><button id="baseButton" data-action="choose" data-target="base">Wit's End <span>⌄</span></button></div><div class="build-head"><span class="build-dot test"></span><span>THE EXPERIMENT</span><button id="testButton" data-action="choose" data-target="test">Maw of Malmortius <span>⌄</span></button></div></div>
             <div class="big-outcome"><div id="baseOutcome" class="outcome current"><div class="outcome-kicker">CURRENT</div><div class="outcome-value danger">FALLS</div><div class="outcome-number" id="baseHealth">−257 HP</div><div class="outcome-sub" id="baseSub">after selected burst</div></div><div class="outcome-arrow">→</div><div id="testOutcome" class="outcome test"><div class="outcome-kicker">ALTERNATIVE</div><div class="outcome-value positive">SURVIVES</div><div class="outcome-number" id="testHealth">+56 HP</div><div class="outcome-sub" id="testSub">after selected burst</div></div></div>
@@ -700,6 +718,11 @@ if(typeof module!=='undefined'&&module.exports)module.exports=api;
  * shown next to it. */
 (function(root){
 const NOTES=[
+ {version:'0.2.0',date:'2026-12-15',title:'Simple view',notes:[
+  'New: a simple view. Pick both champions and see the verdict on one screen: who wins a 1 v 1 duel with your build, whether you survive the enemy\'s full burst, and who wins at every level from 1 to 18.',
+  'Your level, health, items and the enemy\'s items sit right beside it. "See the fight hit by hit" opens the full duel.',
+  'Everything else (comparing items, item ideas, survival details) is one tap away under "More" or the "Full lab" button at the top. The site remembers which view you like.',
+  'First-time visitors start in the simple view. If you have used the site before, you stay in the full lab until you switch.']},
  {version:'0.1.9',date:'2026-12-15',title:'Choose your skill order',notes:[
   'Pick which ability you max first and second (for example "Max E, then Q"), in Duel or in Advanced assumptions. Your ult still levels at 6, 11 and 16, and levels 1 to 3 take one point in each ability.',
   'Your ability ranks, My damage, Duel and the Every level chart all follow the order you pick. "Usual" keeps the common order for your champion.']},
@@ -5167,6 +5190,26 @@ function showModelCoverage(){
 function emptyOutcome(id,label){const el=$(id+'Outcome');el.querySelector('.outcome-value').textContent='NOT MODELED';el.querySelector('.outcome-value').className='outcome-value';$(id+'Health').textContent='—';$(id+'Sub').textContent=label;}
 function resistKind(sim){const p=E.damageProfile(sim);if(p.total<=0)return 'mr';if(p.true/p.total>.6)return 'hp';return p.dominant==='physical'?'armor':'mr';}
 const KIND_LABEL={mr:'MR',armor:'Armor',hp:'HP'};
+/* Simple view: pick, see the verdict and the duel on one screen. The full lab is one tap away. */
+function viewMode(){let m=null;try{m=localStorage.getItem('lbl:mode');}catch{}
+ if(m!=='simple'&&m!=='full'){let had=false;try{had=!!localStorage.getItem('lbl:last');}catch{}m=had||navigator.webdriver?'full':'simple';try{localStorage.setItem('lbl:mode',m);}catch{}}return m;}
+function applyMode(m){document.body.classList.toggle('simple',m==='simple');const b=$('modeToggle');if(b)b.innerHTML=m==='simple'?'Full lab <span>↗</span>':'Simple view <span>↙</span>';}
+let simpleTimer=null;
+function scheduleSimple(){if(!document.body.classList.contains('simple'))return;clearTimeout(simpleTimer);simpleTimer=setTimeout(renderSimple,60);}
+function renderSimple(){const box=$('simplePanel');if(!box||!document.body.classList.contains('simple'))return;
+ if(s.playerPicked===false||s.opponentPicked===false){box.innerHTML='';return;}
+ const you=E.player(s).name,foe=E.encounter(s).name;let burst='',duel=null;
+ try{const a=E.getSupport(s).ready?E.evaluate(s):null;if(a)burst=a.current.dead?`You fall to ${foe}'s full burst.`:`You survive ${foe}'s full burst with ${fmt(Math.max(0,a.current.hp))} HP.`;}catch{}
+ try{duel=O.duelCompare(s);}catch{duel=null;}
+ const v=duel&&duel.ready?duelVerdict(duel.current):null;
+ box.innerHTML=`<div class="section-label">THE VERDICT</div>
+ <h2 class="simple-title">${safe(you)} vs ${safe(foe)} <small>level ${s.level}${E.enemyLevel(s)!==s.level?' vs '+E.enemyLevel(s):''}</small></h2>
+ ${v?`<div class="duel-card simple-card"><small>1 v 1 DUEL · YOUR BUILD</small><strong class="${v.cls}">${safe(v.head)}</strong><span>${safe(v.line)}</span></div>`:`<p class="disc-lead">${safe((duel&&duel.reason)||'A duel is not available for this matchup yet.')}</p>`}
+ ${burst?`<p class="simple-burst">${safe(burst)}</p>`:''}
+ <div class="simple-actions"><button class="button-primary" data-action="duel">See the fight hit by hit</button><button class="button-secondary" data-action="inventory">Your items</button><button class="button-secondary" data-action="enemy-items">Enemy items</button></div>
+ <div id="simpleLevels"></div>
+ <button class="simple-more" data-action="toggle-mode">More: compare items, item ideas, survival details →</button>`;
+ setTimeout(()=>{const l=$('simpleLevels');if(l&&document.body.classList.contains('simple'))l.innerHTML=levelChartHtml();},0);}
 function update(){
  sanitizeQuestState();persist();setInputs();
  {const ready=s.playerPicked!==false&&s.opponentPicked!==false;
@@ -5174,7 +5217,7 @@ function update(){
   const pb=$('pickPlayerBtn'),ob=$('pickOpponentBtn');
   pb.textContent=s.playerPicked===false?'Choose your champion':'✓ '+E.player(s).name+' (change)';pb.classList.toggle('done',s.playerPicked!==false);
   ob.textContent=s.opponentPicked===false?'Choose the enemy':'✓ '+E.encounter(s).name+' (change)';ob.classList.toggle('done',s.opponentPicked!==false);
-  if(!ready){result=null;return;}syncIdeas();if(window.LabTour)window.LabTour.maybeAutoStart();}$('baseButton').innerHTML=(s.base==='none'?'Empty slot':safe(E.ITEMS[s.base].name))+' <span>⌄</span>';{const bl=$('baseLabel');if(bl)bl.innerHTML=`YOUR SLOT ${s.swapSlot+1} <button type="button" class="slot-link" data-action="inventory">change</button>`;}$('testButton').innerHTML=safe(E.ITEMS[s.test].name)+' <span>⌄</span>';
+  if(!ready){result=null;scheduleSimple();return;}syncIdeas();scheduleSimple();if(window.LabTour)window.LabTour.maybeAutoStart();}$('baseButton').innerHTML=(s.base==='none'?'Empty slot':safe(E.ITEMS[s.base].name))+' <span>⌄</span>';{const bl=$('baseLabel');if(bl)bl.innerHTML=`YOUR SLOT ${s.swapSlot+1} <button type="button" class="slot-link" data-action="inventory">change</button>`;}$('testButton').innerHTML=safe(E.ITEMS[s.test].name)+' <span>⌄</span>';
  const m=E.getSupport(s);
  const chip=document.querySelector('.model-chip');chip.innerHTML=m.ready?`<span></span> ${m.kind==='generic'?'AUTOS + YOUR NUMBERS':m.kind==='focused'?'FOCUSED SIMULATION':'BASE STATS + ITEMS'}`:'MODEL PENDING';
  chip.title=m.reason;
@@ -5673,6 +5716,7 @@ function handleAction(b){const action=b.dataset.action;
  if(action==='next-items'){viewNextItems();return}
  if(action==='next-items-add'){for(const st of window.__nextSteps||[])if(s.build[st.slot]==='none'&&!buildProblem(st.slot,st.id))s.build[st.slot]=st.id;closeModal();update();toast('Added to your build.');return}
  if(action==='enemy-items-clear'){s.enemyItems=[];update();viewEnemyItems();return}
+ if(action==='toggle-mode'){const m=document.body.classList.contains('simple')?'full':'simple';try{localStorage.setItem('lbl:mode',m);}catch{}applyMode(m);if(m==='simple')renderSimple();else update();window.scrollTo({top:0});return}
  if(action==='focus'){document.body.classList.toggle('focus');$('focusBtn').innerHTML=document.body.classList.contains('focus')?'Expand view <span>↗</span>':'Focus view <span>↗</span>';return}
  if(action==='tab'){s.tab=b.dataset.tab;return update()}
  if(action==='spell'){const k=b.dataset.spell;if(!(E.encounter(s).slots||[]).includes(k))return;s[k]=!s[k];s.activeEvent=E.encounter(s).spellKeys[k];return update()}
@@ -5855,7 +5899,7 @@ if('serviceWorker' in navigator && location.protocol!=='file:' && !LAB_FRAMED){
  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadController&&!reloaded){reloaded=true;location.reload();}});
  window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{}));
 }
-restoreState();wire();update();navigate('lab');
+applyMode(viewMode());restoreState();wire();update();navigate('lab');
 // Data Dragon: the bundled patch is the verified model. Online, check whether Riot shipped a newer
 // patch; if so, say so plainly (the model is never silently re-labelled or mixed with new numbers).
 async function checkLivePatch(){
@@ -5885,6 +5929,8 @@ const STEPS=[
  {sel:null,title:'Welcome to League Build Lab',text:'This site shows what really happens in a fight. Will you survive the enemy\'s burst? How much damage do you deal? Would one item change the outcome? This short tour shows you how to use it.'},
  {sel:'.encounter-duel',title:'Your matchup',text:'You on the left, the enemy on the right. Tap either champion to change it at any time.'},
  {sel:'.intent',title:'What are you testing?',text:'Choose a goal: survive the enemy\'s burst, keep your damage, or spend your gold well. The results change to answer that question.'},
+ {sel:'#simplePanel',title:'The verdict',text:'Who wins a 1 v 1 duel with your build, whether you survive the enemy\'s full burst, and who wins at every level from 1 to 18. Tap “See the fight hit by hit” for every cast, stun and basic attack.'},
+ {sel:'#modeToggle',title:'Simple view or full lab',text:'This is the simple view. “Full lab” (or “More” at the bottom) opens everything else: comparing items, item ideas and survival details. You can switch back anytime.'},
  {sel:'.config-panel',title:'Set up the fight',text:'Set your level, the enemy\'s level and AP or AD, and your starting health. Everything starts blank: level 1, base stats, no items.'},
  {sel:'.config-block.spells',title:'Spells that land',text:'These are the enemy\'s spells. Switch off any spell you would dodge, and the result updates.'},
  {sel:'#inventoryStatus',title:'Your build',text:'Add up to 6 items, including boots. Comparing never changes them. Use “Compare this slot” to choose which item the experiment swaps. An empty slot tests the experiment as an extra item.'},
@@ -5892,7 +5938,7 @@ const STEPS=[
  {sel:'.compare-header',title:'Current item vs the experiment',text:'Left is the item in your compared slot. Right is the item you want to test. Pick any item on the right to see the difference.'},
  {sel:'.timeline-box',title:'The verdict',text:'Above: whether you survive with each item and how much HP is left. Here: the fight hit by hit. Tap a hit below the chart to see its exact numbers.'},
  {sel:'#myDamageBtn',title:'My damage',text:'Your full ability combo on the enemy, counting your items, passives and the enemy\'s defensive items.'},
- {sel:'#duelBtn',title:'Duel',text:'Both champions fight each other: full combos at the same moment, then basic attacks until one falls. See who wins and with how much HP.'},
+ {sel:'#duelBtn',title:'Duel',text:'Both champions fight each other with real cooldowns, crowd control, basic attacks and runes until one falls. See who wins, the fight hit by hit, and who wins at every level.'},
  {sel:'.discover-panel',title:'Ideas (optional)',text:'Press “Show item ideas” to see items your build can legally hold, ranked for this exact fight. They stay hidden until you ask. Below it: how much extra defense you need to survive.'},
  {sel:'.bottom-band',title:'Keep and share',text:'Save an experiment to your notebook, or share a link so a friend opens the exact same fight.'},
  {sel:'#feedbackLink',title:'Tell us what you think',text:'Found a bug or have an idea? Send feedback here. You can replay this tour anytime from the Help button.'}

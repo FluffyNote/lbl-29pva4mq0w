@@ -37,7 +37,7 @@ with sync_playwright() as p:
         assert ImageChops.difference(original,current).getbbox() is None,'Approved homepage was changed'
     else:
         print('SKIP: historical pixel comparison (original release ZIP not installed); functional checks still run')
-    assert page.locator('.lab-grid>.panel').count()==3
+    assert page.locator('.lab-grid>.panel:not(.simple-panel)').count()==3
     assert page.locator('#baseHealth').inner_text()=='−126 HP'
     assert page.locator('#testHealth').inner_text()=='+121 HP'
     page.locator('.insight-line').click()

@@ -273,3 +273,20 @@ body.focus .hero-section{display:none}body.focus .encounter-bar{min-height:70px}
 .lvl-col:nth-child(-n+5):hover::after,.lvl-col:nth-child(-n+5):focus::after{left:0;transform:none}
 .lvl-col:nth-last-child(-n+6):hover::after,.lvl-col:nth-last-child(-n+6):focus::after{left:auto;right:0;transform:none}
 .duel-rune-side select{color:#e6e4e3;background:#232c3c;border:1px solid #414d61;border-radius:8px;padding:7px 8px;font-size:11px}
+/* Simple view */
+.simple-panel{display:none;padding:23px 24px}
+body.simple .simple-panel{display:block}
+body.simple .hero-section,body.simple .intent,body.simple .result-panel,body.simple .discover-panel,body.simple .bottom-band,body.simple .advanced-details,body.simple .config-block.spells,body.simple #roleQuestStatus,body.simple #focusBtn{display:none!important}
+body.simple .lab-grid{grid-template-columns:minmax(237px,320px) minmax(0,1fr)}
+.simple-title{font-family:'Space Grotesk','Manrope',system-ui,sans-serif;font-size:24px;letter-spacing:-.8px;margin:10px 0 16px}
+.simple-title small{font-size:12px;color:#8f9bae;font-weight:500;letter-spacing:0;margin-left:6px}
+.simple-card strong{font-size:30px}
+.simple-burst{color:#bbc5d0;font-size:13px;margin:12px 0}
+.simple-actions{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0 6px}
+.simple-more{margin-top:14px;background:none;border:1px solid #655539;color:#d7bb8a;border-radius:8px;padding:12px 14px;font-size:12px;width:100%;text-align:left}
+.simple-more:hover{background:#302a26}
+@media (max-width:900px){body.simple .lab-grid{grid-template-columns:1fr}}
+@media (max-width:900px){body.simple .simple-panel{order:-1}}
+.top-ghost.mode-toggle{display:inline-block;border:1px solid #4a4137;border-radius:50px;padding:7px 11px;color:#d5b98d;white-space:nowrap}
+@media (max-width:550px){.topbar .patch-pill{display:none}.top-ghost.mode-toggle{font-size:10px;padding:6px 9px}}
+.simple-panel .duel-h{margin-top:20px}

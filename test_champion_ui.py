@@ -46,7 +46,7 @@ with sync_playwright() as p:
     old_health=page.locator('#currentStart').inner_text()
     page.screenshot(path=str(ROOT/'_champion_baseline.png'),full_page=True,animations='disabled')
     # No redesign: same three original panels, selections behind their existing portraits.
-    assert page.locator('.lab-grid>.panel').count()==3
+    assert page.locator('.lab-grid>.panel:not(.simple-panel)').count()==3
     # Both selectors must be operable by click and keyboard, not just hidden hotkeys.
     page.locator('.person:not(.opponent)').click()
     assert page.locator('#discoveryTitle').inner_text()=='Choose your champion'
