@@ -327,7 +327,7 @@ function simulate(s,itemId,options={}){
  const defActs=[];
  for(const tool of defTools){const use=Object.hasOwn(defUse,tool.key)?defUse[tool.key]:(tool.passive?'start':'none');if(!use||use==='none')continue;
   const at=use==='start'?(tool.firstHit&&allEvents.length?Math.max(0,allEvents[0].time-.01):0):firstTime(use);if(at===null)continue;defActs.push({tool,at,done:false});}
- const drWins=[],resWins=[],untWins=[],floorWins=[],hots=[],flats=[];let defSpell=null,defRevive=null,defReviveUsed=false,defHealed=0,itemHealed=0,summonerHealed=0,consumableHealed=0,defBlocked=0,lastHealT=0;const defLog=[],dmgLog=[];
+ const drWins=[],resWins=[],untWins=[],floorWins=[],hots=[],flats=[];let defSpell=null,defRevive=null,defReviveUsed=false,defHealed=0,itemHealed=0,summonerHealed=0,duelHealed=0,consumableHealed=0,defBlocked=0,lastHealT=0;const defLog=[],dmgLog=[];
  const dval=(f,c)=>ABILITIES.defenseValue(f,c);
  if(RU.keystone==='aftershock'&&RU.aftershockAt!=='none'){const t0=RU.aftershockAt==='start'?0:firstTime(RU.aftershockAt);if(t0!==null){const cap=byLevel(80,150,stats.level);resWins.push({start:t0,end:t0+2.5,armor:Math.min(cap,45+.75*stats.bonusArmor),mr:Math.min(cap,45+.75*stats.bonusMr),label:'Aftershock'});defLog.push({time:t0,label:'Aftershock'});}}
  // Summoner spells (League Wiki spell data, patch 26.24): Barrier, Heal, Exhaust on the enemy.
@@ -336,6 +336,8 @@ function simulate(s,itemId,options={}){
  {const J=s.jungle;if(J&&J.pet==='moss'&&J.stage===2)addShield('mosstomper',"Mosstomper's Courage",75+255*(sLv-1)/17,'all',0);}
  {const b=sumAt('barrierAt');if(b!==null)addShield('barrier','Barrier',100+360*(sLv-1)/17,'all',b,2.5);
   const h=sumAt('healAt');if(h!==null)hots.push({start:h,end:h+.01,rate:(80+238*(sLv-1)/17)/.01,summ:true});
+  // Duel healing from your own damage (life steal, omnivamp, Conqueror, Grasp), worked out by the duel. Never revives.
+  if(Array.isArray(s.duelHeals))for(const d of s.duelHeals)if(d&&d.amount>0&&Number.isFinite(d.time))hots.push({start:d.time,end:d.time+.01,rate:d.amount/.01,duel:true});
   const x=sumAt('exhaustAt');if(x!==null)drWins.push({start:x,end:x+3,pct:.35,types:'all',label:'Exhaust'});
   const CO=s.consumables&&typeof s.consumables==='object'?s.consumables:{};const coAt=k=>typeof CO[k]==='string'&&CO[k]!=='none'?(CO[k]==='start'?0:firstTime(CO[k])):null;
   const hp1=coAt('potionAt');if(hp1!==null)hots.push({start:hp1,end:hp1+15,rate:8,cons:true}); // Health Potion: 120 over 15 s
@@ -358,7 +360,7 @@ function simulate(s,itemId,options={}){
    else if(fx.t==='flat')flats.push({amount:dval(fx.amount,c),types:fx.types,cap:fx.cap,label:lbl});
   }
   defLog.push(`${lbl} used at ${time.toFixed(2)} s`);};
- const healOverTime=time=>{for(const h of hots){const a=Math.max(h.start,lastHealT),b=Math.min(h.end,time);if(b>a){const amt=Math.min(maxHp-hp,h.rate*(b-a));if(amt>0){hp+=amt;if(h.cons)consumableHealed+=amt;else if(h.summ)summonerHealed+=amt;else if(h.rune)runeHealed+=amt;else if(h.item)itemHealed+=amt;else defHealed+=amt;}}}lastHealT=Math.max(lastHealT,time);};
+ const healOverTime=time=>{for(const h of hots){const a=Math.max(h.start,lastHealT),b=Math.min(h.end,time);if(b>a){if(h.duel&&hp<=0)continue;const amt=Math.min(maxHp-hp,h.rate*(b-a));if(amt>0){hp+=amt;if(h.duel)duelHealed+=amt;else if(h.cons)consumableHealed+=amt;else if(h.summ)summonerHealed+=amt;else if(h.rune)runeHealed+=amt;else if(h.item)itemHealed+=amt;else defHealed+=amt;}}}lastHealT=Math.max(lastHealT,time);};
  for(const act of defActs)if(act.at<=0)activate(act,0);
  let reviveAt=null,revived=false;
  const guardian=has('guardian')&&itemShieldsEnabled;
@@ -497,7 +499,7 @@ function simulate(s,itemId,options={}){
  const hits=events.length-1;
  const dead=hp<=0;
  return {stats,item,hp,maxHp,startHp,remaining:Math.max(0,hp),dead,overkill:Math.max(0,-hp),events,total,absorbed:shieldAbsorbed,magicAbsorbed,mitigated:reduceAmount,hits,
-  delayed:delayedTotal,spellShieldBlocked:blockedBySpellShield,revived,offense:off,kitHealed:defHealed,itemHealed,runeHealed,summonerHealed,consumableHealed,runes:RU,kitLog:defLog,kitTools:defTools.map(t=>t.key),
+  delayed:delayedTotal,spellShieldBlocked:blockedBySpellShield,revived,offense:off,kitHealed:defHealed,itemHealed,duelHealed,runeHealed,summonerHealed,consumableHealed,runes:RU,kitLog:defLog,kitTools:defTools.map(t=>t.key),
   endTime:events.length?events[events.length-1].time:0};
 }
 /* ---------------- Outgoing estimate ---------------- */

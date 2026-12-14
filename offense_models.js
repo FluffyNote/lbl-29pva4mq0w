@@ -399,7 +399,7 @@ function applyRunes(events,cfg,me,firstFoe){
    if(h<.5*m&&tt>=st.next){st.next=tt+35;return 30+11*cfg.souls+.1*(c.bonusAd||0)+.05*(c.ap||0);}return 0;});}
  if(ks==='conqueror'){let stacks=0,last=-9;const per=byLvl(1.8,4,L),useAd=me.bonusAd>=me.ap;
   for(const e of out.sort((a,b)=>a.time-b.time)){if(!dmg(e))continue;if(e.time-last>5)stacks=0;
-   const sNow=stacks;if(sNow>0){const orig=e.raw;e.raw=(h,m,c)=>orig(h,m,useAd?{...c,bonusAd:(c.bonusAd||0)+.6*per*sNow,totalAd:(c.totalAd||0)+.6*per*sNow}:{...c,ap:(c.ap||0)+per*sNow});}
+   const sNow=stacks;if(sNow>=12)e.conqFull=true;if(sNow>0){const orig=e.raw;e.raw=(h,m,c)=>orig(h,m,useAd?{...c,bonusAd:(c.bonusAd||0)+.6*per*sNow,totalAd:(c.totalAd||0)+.6*per*sNow}:{...c,ap:(c.ap||0)+per*sNow});}
    if(e.basicAttack)stacks=Math.min(12,stacks+(me.melee?2:1));else if(e.castFirst!==false)stacks=Math.min(12,stacks+2);last=e.time;}}
  if(dr==='suddenimpact'){const dashes=new Set(me.dashLetters||[]);let armed=-1,ready=0;
   for(const e of out.filter(dmg).sort((a,b)=>a.time-b.time)){const letter=me.letterOf(e);if(dashes.has(letter)&&e.castFirst!==false&&e.time>=ready)armed=e.time;
@@ -506,6 +506,28 @@ function duel(s0,itemId){
   if(Object.keys(res.summoners).length)sState={...s,summoners:res.summoners};
   [mine,theirs]=runSims();if(!mine.ready)return {ready:false,reason:mine.reason};
  }
+ // Healing (League Wiki): life steal on basic attacks and omnivamp on all damage from items, Conqueror at
+ // 12 stacks (8% of damage dealt, 5% ranged) and Grasp (1.3% of max health, 0.52% ranged). Each side's
+ // heals come from the damage it really dealt, so both fights run again with them (twice, so heals that
+ // make a fight longer also count the hits that follow).
+ const ls=ids=>ids.reduce((a,x)=>a+(Number(E.ITEMS[x]&&E.ITEMS[x].lifesteal)||0),0)/100,ov=ids=>ids.reduce((a,x)=>a+(Number(E.ITEMS[x]&&E.ITEMS[x].omnivamp)||0),0)/100;
+ const heal={you:{ls:ls(mine0),ov:ov(mine0),melee:hero.melee!==false,maxHp:null,total:0,parts:{}},enemy:{ls:ls(foeItems),ov:ov(foeItems),melee:foeMelee,maxHp:null,total:0,parts:{}}};
+ const isAuto=h=>(h.id&&/^AUTO\d/.test(h.id))||h.title==='Basic attack';
+ const healsFrom=(k,list,maxHp)=>{const H=heal[k],conq=new Set((fight.events[k]||[]).filter(e=>e.conqFull).map(e=>e.id)),out=[];H.parts={};
+  const add=(time,amt,why)=>{if(amt>0){out.push({time,amount:amt});H.parts[why]=(H.parts[why]||0)+amt;}};
+  for(const h of list){const d=h.damage||0;if(h.foeAction)continue;
+   if(d>0){if(H.ls&&isAuto(h)&&h.type!=='magic')add(h.time,d*H.ls,'Life steal');if(H.ov)add(h.time,d*H.ov,'Omnivamp');if(conq.has(h.id))add(h.time,d*(H.melee?.08:.05),'Conqueror');}
+   if(h.title==='Grasp of the Undying')add(h.time,(H.melee?.013:.0052)*maxHp,'Grasp of the Undying');}
+  return out;};
+ const anyHeal=['you','enemy'].some(k=>heal[k].ls||heal[k].ov)||['conqueror','grasp'].includes(myRunes.keystone)||['conqueror','grasp'].includes(foeRunes.keystone);
+ if(anyHeal&&theirs&&Array.isArray(theirs.events)&&cap.you&&fight.events.you){
+  const baseYou=fight.events.you;
+  for(let pass=0;pass<2;pass++){
+   const myH=healsFrom('you',mine.hits,theirs.maxHp),foeH=healsFrom('enemy',theirs.events.map(e=>({...e,type:e.damageType})),mine.target.maxHp);
+   fight.events.you=[...baseYou,...foeH.map((h,i)=>({id:'FOEHEAL'+i,stateKey:'q',time:+h.time.toFixed(3),title:'Enemy healing',damageType:'true',raw:()=>0,ability:false,targetHeal:h.amount,foeAction:true,quiet:true}))].sort((a,b)=>a.time-b.time);
+   sState={...sState,duelHeals:myH};
+   [mine,theirs]=runSims();if(!mine.ready)return {ready:false,reason:mine.reason};if(!theirs||!Array.isArray(theirs.events))break;}
+ }
  if(!theirs||!Array.isArray(theirs.events))return {ready:false,reason:'The enemy has no modeled combo for this matchup.'};
  const inc=theirs.events.filter(e=>!e.skipped&&(e.time>0||(e.damage||0)>0)&&Number.isFinite(e.after));
  let youDie=Infinity;
@@ -520,7 +542,8 @@ function duel(s0,itemId){
  const foeHp=youLanded.length?youLanded[youLanded.length-1].after:mine.startHp;
  const winner=tie?'both':youDie<foeDie?'enemy':foeDie<youDie?'you':'none';
  const label=h=>(h.id&&/^AUTO\d/.test(h.id))||h.title==='Basic attack'?'Basic attack':h.title;
- const timeline=[...youLanded.filter(h=>h.foeAction).map(h=>({side:'enemy',time:h.time,title:h.title,damage:0,hpLeft:null,note:true})),
+ const healed={you:theirs.duelHealed||0,enemy:youLanded.filter(h=>/^FOEHEAL/.test(h.id||'')).reduce((a,h)=>a+(h.heal||0),0),sources:{you:Object.keys(heal.you.parts),enemy:Object.keys(heal.enemy.parts)}};
+ const timeline=[...youLanded.filter(h=>h.foeAction&&!/^FOEHEAL/.test(h.id||'')).map(h=>({side:'enemy',time:h.time,title:h.title,damage:0,hpLeft:null,note:true})),
   ...youLanded.filter(h=>!h.foeAction&&!(/^RUNE\d/.test(h.id||'')&&!(h.damage>0))).map(h=>({side:'you',time:h.time,title:label(h),damage:h.damage,hpLeft:h.after,item:!!h.item,recast:/#\d/.test(h.id||'')})),
   ...theyLanded.filter(e=>(e.damage||0)>0).map(e=>({side:'enemy',time:e.time,title:label(e)||e.id,damage:e.damage,hpLeft:Math.max(0,e.after),recast:/#\d/.test(e.id||'')}))].sort((a,b)=>a.time-b.time);
  for(const n of [...fight.notes,...spellNotes])if(n.time<=end+1e-9)timeline.push({side:n.side,time:n.time,title:n.title,damage:0,hpLeft:null,note:true});
@@ -528,7 +551,7 @@ function duel(s0,itemId){
  const autoCount=timeline.filter(x=>x.title==='Basic attack').length;
  return {ready:true,winner,time:Number.isFinite(end)?end:null,yourHp,yourMaxHp:theirs.maxHp,foeHp,foeMaxHp:mine.target.maxHp,timeline,
   cancelledYou:out.length-youLanded.length,cancelledThem:inc.filter(e=>(e.damage||0)>0).length-theyLanded.filter(e=>(e.damage||0)>0).length,autoCount,approx:!!mine.approx,
-  haste:{you:myAh,enemy:foeAh},runes:{you:myRunes,enemy:foeRunes,procs:runeCount},spells,ccNotes:fight.notes.length,ccHits:timeline.filter(x=>/ · (stuns|knocks up|suppresses|charms|fears|puts to sleep|polymorphs|silences|taunts|berserks|roots|grounds|blinds) /.test(x.title)).length,recasts:{you:info.you?info.you.recasts:0,enemy:info.enemy?info.enemy.recasts:0},limit:DUEL_LIMIT};
+  haste:{you:myAh,enemy:foeAh},runes:{you:myRunes,enemy:foeRunes,procs:runeCount},spells,healed,ccNotes:fight.notes.length,ccHits:timeline.filter(x=>/ · (stuns|knocks up|suppresses|charms|fears|puts to sleep|polymorphs|silences|taunts|berserks|roots|grounds|blinds) /.test(x.title)).length,recasts:{you:info.you?info.you.recasts:0,enemy:info.enemy?info.enemy.recasts:0},limit:DUEL_LIMIT};
 }
 function duelCompare(s){const current=duel(s,s.base),alternative=duel(s,s.test);
  if(!current.ready)return {ready:false,reason:current.reason};return {ready:true,current,alternative:alternative.ready?alternative:null};}

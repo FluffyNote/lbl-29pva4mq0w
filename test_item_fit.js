@@ -22,3 +22,13 @@ assert(!fits('jinx','Infinity Edge',['Stormrazor','Mortal Reminder','The Collect
 for(const c of E.ROSTER_LIST){const p=F.profile(c.portrait,(E.threatStats(c.id)||{}).melee);
  assert(Object.values(E.ITEMS).filter(i=>i.id!=='none'&&!F.misfit(p,i,11,[])).length>=15,c.id);}
 console.log('test_item_fit: ok');
+// 0.2.3: typical build by game minute (rule of thumb), never more than 5 items plus boots, and it fits the champion.
+for(const c of E.ROSTER_LIST){const melee=(E.threatStats(c.id)||{}).melee;const p=F.profile(c.portrait,melee);
+ let prev=-1;for(const m of [5,10,15,20,25,30,35]){const b=F.typicalBuild(c.portrait,melee,m,E.ITEMS);
+  assert(b.items.length<=5&&b.items.length>=prev,c.id+' '+m);prev=b.items.length;
+  const cost=b.items.reduce((a,x)=>a+E.ITEMS[x].cost,0)+(b.boots?F.BOOTS_GOLD:0);assert(cost<=b.gold&&b.left===b.gold-cost,c.id+' gold '+m);
+  assert(b.level===F.levelAt(m));}}
+{const j=E.ROSTER_LIST.find(x=>x.id==='jinx');const b=F.typicalBuild(j.portrait,false,30,E.ITEMS);assert(b.kind==='marksman'&&b.boots==='berserkers'&&b.items.length>=3);}
+{const y=E.ROSTER_LIST.find(x=>x.id==='yasuo');const b=F.typicalBuild(y.portrait,true,35,E.ITEMS);assert(b.items.filter(x=>E.ITEMS[x].crit>0).length<=2,'Yasuo: 2 crit items at most');}
+assert.equal(F.levelAt(0),1);assert.equal(F.levelAt(15),11);assert.equal(F.levelAt(40),18);
+console.log('test_item_fit 0.2.3: ok');

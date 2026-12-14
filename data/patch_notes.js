@@ -3,6 +3,10 @@
  * shown next to it. */
 (function(root){
 const NOTES=[
+ {version:'0.2.3',date:'2026-12-15',title:'Typical enemy builds, healing and favorites',notes:[
+  'New: "Fill in a typical build" in the enemy\'s items. Pick a game minute and it fills in the usual items for the enemy\'s class, bought in order with a rough laner income, and sets both champions to the usual level for that minute. It is a starting point: change any slot or level afterwards.',
+  'New: healing in Duel. Life steal and omnivamp from items, Conqueror at full stacks and Grasp of the Undying now heal, for both sides. The duel shows how much each side healed. Champion self-heals from abilities are not counted yet.',
+  'New: favorite matchups. Press "Save matchup" (or the star at the top) to keep a matchup with its levels, items, runes and spells, and open it again later. Favorites stay on this device.']},
  {version:'0.2.2',date:'2026-12-15',title:'Summoner spells, typical runes and smarter next items',notes:[
   'New: summoner spells in Duel, two per side, for both you and the enemy. Ignite burns over 5 seconds, Exhaust cuts the other side\'s damage by 35% for 3 seconds, Barrier and Heal are used when health drops below 40%, Cleanse removes the first long stun, root, silence, charm, fear, taunt or sleep, and Smite hits for 40 true damage. Flash, Ghost and Teleport can be picked but do nothing in a standing duel.',
   'Runes and summoner spells now start on "Typical" for every champion on both sides: the usual keystone for its class and the usual spells for its assigned position. You can still change any of them. These are rules of thumb, not live popularity data.',

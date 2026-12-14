@@ -316,6 +316,20 @@ function viewPatchNotes(){
  const body=`<p class="disc-lead">Site version <strong>${safe(PN.current)}</strong> · game data from League patch <strong>${safe(E.PATCH)}</strong>.</p>`+PN.NOTES.map(n=>`<div class="pn-entry"><h3>Version ${safe(n.version)} · ${safe(n.title)}</h3><small>${safe(n.date)}</small><ul>${n.notes.map(x=>`<li>${safe(x)}</li>`).join('')}</ul></div>`).join('');
  popup('Patch notes',body,'League Build Lab '+PN.current+' · League patch '+E.PATCH);
 }
+// Typical enemy build for a game minute (rule of thumb by class, see item_fit.js). It only fills the
+// slots and levels once; everything stays editable afterwards.
+let typicalMinute=15;
+function typicalBuildBox(name){const F=window.LabItemFit;if(!F||!F.typicalBuild)return '';
+ return `<div class="typical-box"><b>Fill in a typical build</b><div class="jungle-row"><select id="typicalMinute" data-typical-minute aria-label="Game minute">${[5,10,15,20,25,30,35].map(m=>`<option value="${m}" ${typicalMinute===m?'selected':''}>Minute ${m} (level ${F.levelAt(m)})</option>`).join('')}</select><button class="button-secondary" data-action="enemy-typical">Fill in</button></div>
+ <small>Usual items for ${safe(name)}'s class, bought in order with about ${fmt(F.GOLD_PER_MIN)} gold a minute (plus ${fmt(F.GOLD_START)} to start). Both champions get the usual level for that minute. A rough estimate: change any slot or level afterwards.</small></div>`;}
+function fillTypicalEnemy(){const F=window.LabItemFit;if(!F)return;const id=E.encounter(s).id,c=E.ROSTER_LIST.find(x=>x.id===id)||{};
+ const b=F.typicalBuild(c.portrait||id,(E.threatStats(id)||{}).melee,typicalMinute,E.ITEMS);
+ const slots=[...b.items,...(b.boots?['boot:'+b.boots]:[])];while(slots.length<E.ENEMY_SLOTS)slots.push('none');
+ s.enemyItems=slots.slice(0,E.ENEMY_SLOTS);s.enemyItems=E.enemyItems(s);
+ const L=Math.min(b.level,Q.status(s,'enemy').maxLevel);
+ if(s.enemyLevelLinked!==false){s.level=L;s.veigarLevel=L;}else s.veigarLevel=L;
+ Object.assign(s,autoRanks());
+ toast(`Filled in ${b.items.length} item${b.items.length===1?'':'s'}${b.boots?' and boots':''} and level ${L} for minute ${typicalMinute}. Change anything you like.`);}
 function viewEnemyItems(){
  const cur=E.enemyItems(s),sum=E.enemyItemStats(s),name=E.encounter(s).name;
  const bootOptions=Object.entries(Q.BOOTS).filter(([id])=>id!=='none').map(([id,b])=>({id:'boot:'+id,name:b.name}));
@@ -323,6 +337,7 @@ function viewEnemyItems(){
  const row=i=>`<label class="inventory-slot"><strong>Slot ${i+1}</strong><select data-enemy-slot="${i}" aria-label="${safe(name)} item slot ${i+1}">${options.map(o=>{const taken=o.id!=='none'&&o.id!==cur[i]&&cur.some((x,j)=>j!==i&&I.conflicts(o.id,x,E.ITEMS));return `<option value="${safe(o.id)}" ${o.id===cur[i]?'selected':''} ${taken?'disabled':''}>${safe(o.name)}</option>`;}).join('')}</select></label>`;
  const pct=v=>Math.round(v*100);
  const body=`<p class="disc-lead">Give <strong>${safe(name)}</strong> their build. Their items count in <strong>both directions</strong>: their health, armor and magic resist make them harder for you to damage (My damage), and their AP, AD and penetration make their combo hit you harder.</p>
+ ${typicalBuildBox(name)}
  ${quickAddBox('enemy')}
  <div class="inventory-list">${Array.from({length:E.ENEMY_SLOTS},(_,i)=>row(i)).join('')}</div>
  <div class="inventory-totals"><div><b>${safe(name)}'s items add</b><span>+${fmt(sum.hp)} HP · +${fmt(sum.armor)} Armor · +${fmt(sum.mr)} MR · +${fmt(sum.ap)} AP · +${fmt(sum.ad)} AD</span><small>Penetration: ${fmt(sum.lethality)} lethality · ${pct(sum.armorPenPct)}% armor pen · ${fmt(sum.magicPenFlat)} flat / ${pct(sum.magicPenPct)}% magic pen · item gold ${fmt(sum.cost)}</small></div></div>
@@ -363,7 +378,7 @@ function renderSimple(){const box=$('simplePanel');if(!box||!document.body.class
  <h2 class="simple-title">${safe(you)} vs ${safe(foe)} <small>level ${s.level}${E.enemyLevel(s)!==s.level?' vs '+E.enemyLevel(s):''}</small></h2>
  ${v?`<div class="duel-card simple-card"><small>1 v 1 DUEL · YOUR BUILD</small><strong class="${v.cls}">${safe(v.head)}</strong><span>${safe(v.line)}</span></div>`:`<p class="disc-lead">${safe((duel&&duel.reason)||'A duel is not available for this matchup yet.')}</p>`}
  ${burst?`<p class="simple-burst">${safe(burst)}</p>`:''}
- <div class="simple-actions"><button class="button-primary" data-action="duel">See the fight hit by hit</button><button class="button-secondary" data-action="share-image">Share as image</button><button class="button-secondary" data-action="inventory">Your items</button><button class="button-secondary" data-action="enemy-items">Enemy items</button></div>
+ <div class="simple-actions"><button class="button-primary" data-action="duel">See the fight hit by hit</button><button class="button-secondary" data-action="share-image">Share as image</button><button class="button-secondary" data-action="fav-save">★ Save matchup</button><button class="button-secondary" data-action="inventory">Your items</button><button class="button-secondary" data-action="enemy-items">Enemy items</button></div>
  <div id="simpleLevels"></div>
  <button class="simple-more" data-action="toggle-mode">More: compare items, item ideas, survival details →</button>`;
  setTimeout(()=>{const l=$('simpleLevels');if(l&&document.body.classList.contains('simple'))l.innerHTML=levelChartHtml();},0);}
@@ -801,6 +816,9 @@ async function shareImage(){toast('Making your image…');let blob=null;try{blob
  const name=`${E.player(s).name}-vs-${E.encounter(s).name}.png`.replace(/[^A-Za-z0-9.-]+/g,'-');const file=new File([blob],name,{type:'image/png'});
  if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:'League Build Lab'});return;}catch(e){if(e&&e.name==='AbortError')return;}}
  const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),4000);toast('Image saved: '+name);}
+function healLine(d){const h=d&&d.healed;if(!h||(!(h.you>=1)&&!(h.enemy>=1)))return '';const foe=E.encounter(s).name,you=E.player(s).name;
+ const part=(n,v,src)=>v>=1?`${safe(n)} +${fmt(v)} HP (${safe(src.join(', '))})`:'';
+ return `<p class="duel-heal">Healing counted: ${[part(you,h.you,h.sources.you),part(foe,h.enemy,h.sources.enemy)].filter(Boolean).join(' · ')}</p>`;}
 function hasteLine(d){const h=d&&d.haste;if(!h)return '';const foe=E.encounter(s).name;
  return `<p class="duel-haste">Ability haste: you ${fmt(h.you)} · ${safe(foe)} ${fmt(h.enemy)}. Cast again: you ${d.recasts.you}× · ${safe(foe)} ${d.recasts.enemy}×.</p>`;}
 function viewDuel(){
@@ -812,10 +830,10 @@ function viewDuel(){
  const cur=s.base==='none'?'Your build':`Your build (${E.ITEMS[s.base].name})`;
  const cards=card(r.current,cur)+(same?'':card(r.alternative,`With ${E.ITEMS[s.test].name}`));
  const rows=r.current.timeline.map(h=>h.note?`<div class="duel-row ${h.side} duel-note"><span class="duel-t">${h.time.toFixed(1)} s</span><span class="duel-who">${h.side==='you'?safe(you):safe(foe)}</span><span class="duel-hit">${safe(h.title)}</span><span class="duel-dmg">—</span><span class="duel-hp"></span></div>`:`<div class="duel-row ${h.side}"><span class="duel-t">${h.time.toFixed(1)} s</span><span class="duel-who">${h.side==='you'?safe(you):safe(foe)}</span><span class="duel-hit">${safe(h.title)}${h.item?' ◆':''}${h.recast?' <small class="duel-again">again</small>':''}</span><span class="duel-dmg">${fmt(h.damage)}</span><span class="duel-hp">${h.side==='you'?safe(foe):'You'}: ${fmt(h.hpLeft)}</span></div>`).join('');
- const body=`${duelRunesHtml(you,foe)}<p class="disc-lead">Both champions start their combo at the same moment. Each ability is cast again as soon as its real cooldown is back (ability haste from items counts), with basic attacks in between, until one falls (up to 30 seconds). Stuns, knock-ups, silences and roots delay the other side, Poppy W stops dashes, and Yasuo and Samira W block projectiles.</p>${hasteLine(r.current)}
+ const body=`${duelRunesHtml(you,foe)}<p class="disc-lead">Both champions start their combo at the same moment. Each ability is cast again as soon as its real cooldown is back (ability haste from items counts), with basic attacks in between, until one falls (up to 30 seconds). Stuns, knock-ups, silences and roots delay the other side, Poppy W stops dashes, and Yasuo and Samira W block projectiles.</p>${hasteLine(r.current)}${healLine(r.current)}
  <div class="duel-cards">${cards}</div>
- <div class="duel-share"><button class="button-secondary" data-action="share-image">Share as image</button></div>${levelChartHtml()}<h3 class="duel-h">Hit by hit${same?'':' · your build'}</h3><div class="duel-list">${rows||'<p>No hits.</p>'}</div>
- <p class="disc-caveat">Uses the same numbers as the rest of the site: your combo with your items and passives against the enemy's defenses, and the enemy's combo (the spells you set to land) against your defenses. When one champion falls, their later hits are cancelled. Crowd control durations come from the League Wiki ability data; wall stuns and effects without a listed duration are left out. Runes: the keystone and damage rune you pick for each side above (rune healing, Summon Aery and Arcane Comet's long-range bonus are not counted). Not counted yet: dodging, movement and range, slows and cleanses. Abilities with charges or cooldowns under 2 seconds are cast once. ◆ marks an item effect.</p>`;
+ <div class="duel-share"><button class="button-secondary" data-action="share-image">Share as image</button><button class="button-secondary" data-action="fav-save">★ Save matchup</button></div>${levelChartHtml()}<h3 class="duel-h">Hit by hit${same?'':' · your build'}</h3><div class="duel-list">${rows||'<p>No hits.</p>'}</div>
+ <p class="disc-caveat">Uses the same numbers as the rest of the site: your combo with your items and passives against the enemy's defenses, and the enemy's combo (the spells you set to land) against your defenses. When one champion falls, their later hits are cancelled. Crowd control durations come from the League Wiki ability data; wall stuns and effects without a listed duration are left out. Runes: the keystone and damage rune you pick for each side above (Summon Aery and Arcane Comet's long-range bonus are not counted). Healing counts life steal and omnivamp from items, Conqueror and Grasp; champion self-heals from abilities are not counted yet. Not counted yet: dodging, movement and range, and slows. Abilities with charges or cooldowns under 2 seconds are cast once. ◆ marks an item effect.</p>`;
  popup('Duel: '+you+' vs '+foe,body,'Duel · patch '+E.PATCH+' · an estimate, not a full game');
 }
 function viewOffense(){
@@ -919,8 +937,13 @@ function handleAction(b){const action=b.dataset.action;
   toast(E.ITEMS[id].name+' added.');setTimeout(()=>$('quickAddInput')?.focus(),30);return}
  if(action==='next-items'){viewNextItems();return}
  if(action==='next-items-add'){for(const st of window.__nextSteps||[])if(s.build[st.slot]==='none'&&!buildProblem(st.slot,st.id))s.build[st.slot]=st.id;closeModal();update();toast('Added to your build.');return}
+ if(action==='enemy-typical'){fillTypicalEnemy();update();viewEnemyItems();return}
  if(action==='enemy-items-clear'){s.enemyItems=[];update();viewEnemyItems();return}
  if(action==='share-image'){shareImage();return}
+ if(action==='favs'){viewFavs();return}
+ if(action==='fav-save'){saveFav();if($('modalRoot')&&!$('modalRoot').hidden&&document.querySelector('.fav-list'))viewFavs();return}
+ if(action==='fav-open'){const f=loadFavs()[Number(b.dataset.fav)];if(f&&openShared(f.code)){closeModal();toast('Opened '+f.name+'.');}return}
+ if(action==='fav-remove'){const list=loadFavs();list.splice(Number(b.dataset.fav),1);storeFavs(list);renderFavCount();viewFavs();return}
  if(action==='toggle-mode'){const m=document.body.classList.contains('simple')?'full':'simple';try{localStorage.setItem('lbl:mode',m);}catch{}applyMode(m);if(m==='simple')renderSimple();else update();window.scrollTo({top:0});return}
  if(action==='focus'){document.body.classList.toggle('focus');$('focusBtn').innerHTML=document.body.classList.contains('focus')?'Expand view <span>↗</span>':'Focus view <span>↗</span>';return}
  if(action==='tab'){s.tab=b.dataset.tab;return update()}
@@ -998,6 +1021,24 @@ function viewFeedback(){
  popup('Send feedback',body,'League Build Lab '+(window.LabPatchNotes?window.LabPatchNotes.current:''));
  setTimeout(()=>$('feedbackText')?.focus(),50);
 }
+// Favorite matchups: saved on this device only (browser storage), each with its full setup.
+const FAV_KEY='lbl:favs',FAV_MAX=30;
+function loadFavs(){try{const v=JSON.parse(localStorage.getItem(FAV_KEY)||'[]');return Array.isArray(v)?v.filter(f=>f&&typeof f.code==='string'&&typeof f.name==='string'):[];}catch{return [];}}
+function storeFavs(list){try{localStorage.setItem(FAV_KEY,JSON.stringify(list.slice(0,FAV_MAX)));return true;}catch{return false;}}
+function favKey(){return E.player(s).id+'|'+E.encounter(s).id;}
+function saveFav(){if(!s.playerPicked||!s.opponentPicked){toast('Pick both champions first.');return;}
+ const items=(s.build||[]).filter(x=>x&&x!=='none').length,foeItems=E.enemyItems(s).filter(x=>x!=='none').length;
+ const fav={key:favKey(),name:`${E.player(s).name} vs ${E.encounter(s).name}`,sub:`Level ${s.level} vs ${E.enemyLevel(s)} · your items ${items} · theirs ${foeItems}`,code:encodeState(modelState()),at:Date.now()};
+ const list=loadFavs().filter(f=>f.key!==fav.key);list.unshift(fav);
+ if(storeFavs(list)){toast(`Saved ${fav.name} to your favorites.`);renderFavCount();}else toast('Could not save here: this browser blocks storage.');}
+function renderFavCount(){const b=$('favBtn');if(b){const n=loadFavs().length;b.querySelector('span').textContent=n?String(n):'';}}
+function viewFavs(){const list=loadFavs();
+ const rows=list.map((f,i)=>`<div class="fav-row"><button class="fav-open" data-action="fav-open" data-fav="${i}"><strong>${safe(f.name)}</strong><small>${safe(f.sub||'')}</small></button><button class="fav-remove" data-action="fav-remove" data-fav="${i}" aria-label="Remove ${safe(f.name)}">✕</button></div>`).join('');
+ const can=s.playerPicked&&s.opponentPicked;
+ popup('Favorite matchups',`<p class="disc-lead">Your saved matchups, with levels, items, runes and spells. Saved on this device only.</p>
+ ${can?`<div class="disc-buttons"><button class="button-primary" data-action="fav-save">Save ${safe(E.player(s).name)} vs ${safe(E.encounter(s).name)}</button></div>`:''}
+ <div class="fav-list">${rows||'<p class="disc-caveat">No favorites yet. Pick two champions and press Save.</p>'}</div>
+ <p class="disc-caveat">Saving the same two champions again replaces the old one. Up to ${FAV_MAX} matchups.</p>`,'Favorites');}
 function openShared(code){const data=decodeState(code);if(!data||typeof data!=='object')return false;adopt(data);update();navigate('lab');return true;}
 function shareExperiment(){
  const link=location.href.split('#')[0]+'#experiment='+encodeState(modelState());
@@ -1013,6 +1054,7 @@ function wire(){
   if(el?.dataset?.jungle){if(el.dataset.jungle==='pet')setPet(el.value,s.jungle.pet==='none'?0:s.jungle.stage);else setPet(s.jungle.pet,Number(el.value));update();viewInventory();return;}
   if(el?.hasAttribute?.('data-skill-order')){s.skillOrder=/^[QWE]{2}$/.test(el.value)?el.value:'auto';update();if(document.querySelector('.duel-runes'))viewDuel();return;}
   if(el?.dataset?.duelRune){s.runes={...(s.runes||{}),[el.dataset.duelRune]:el.value};update();viewDuel();return;}
+  if(el?.hasAttribute?.('data-typical-minute')){typicalMinute=Number(el.value)||15;return;}
   if(el?.hasAttribute?.('data-enemy-slot')){
    const cur=E.enemyItems(s);cur[Number(el.dataset.enemySlot)]=el.value;s.enemyItems=cur;s.enemyItems=E.enemyItems(s);update();viewEnemyItems();return;
   }
@@ -1104,7 +1146,7 @@ if('serviceWorker' in navigator && location.protocol!=='file:' && !LAB_FRAMED){
  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadController&&!reloaded){reloaded=true;location.reload();}});
  window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{}));
 }
-applyMode(viewMode());restoreState();wire();update();navigate('lab');
+applyMode(viewMode());restoreState();wire();update();navigate('lab');renderFavCount();
 // Data Dragon: the bundled patch is the verified model. Online, check whether Riot shipped a newer
 // patch; if so, say so plainly (the model is never silently re-labelled or mixed with new numbers).
 async function checkLivePatch(){

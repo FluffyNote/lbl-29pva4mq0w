@@ -67,6 +67,51 @@ function leaning(item,buildItems){
  for(const k of ['crit','leth','as','ap','hp','onhit','mana'])if(t[k])score+=share(k);
  return score;
 }
-const API={profile,traits,misfit,leaning,PROFILES};
+/* Typical build for a game minute: a rule-of-thumb item order by class (finished items only, boots after
+ * the first item), bought with a rough laner income. Every number here is an assumption the visitor can
+ * change afterwards; none of it is live build data. */
+const ENCHANTERS=new Set(['Janna','Lulu','Soraka','Nami','Sona','Yuumi','Milio','Karma','Renata','Ivern','Bard','Rakan','Seraphine','Taric']);
+const BUILDS={
+ marksman:{boots:'berserkers',items:["Yun Tal Wildarrows","Infinity Edge","Lord Dominik's Regards","Phantom Dancer","Bloodthirster","Guardian Angel","Mortal Reminder"]},
+ onhit:{boots:'berserkers',items:["Blade of The Ruined King","Guinsoo's Rageblade","Kraken Slayer","Wit's End","Terminus","Guardian Angel"]},
+ apOnhit:{boots:'berserkers',items:["Nashor's Tooth","Guinsoo's Rageblade","Rabadon's Deathcap","Shadowflame","Zhonya's Hourglass","Void Staff"]},
+ critFighter:{boots:'berserkers',items:["Stormrazor","Infinity Edge","Bloodthirster","Death's Dance","Guardian Angel","Immortal Shieldbow","Mortal Reminder"]},
+ fighter:{boots:'steelcaps',items:["Black Cleaver","Sterak's Gage","Death's Dance","Spirit Visage","Sundered Sky","Guardian Angel","Randuin's Omen"]},
+ tank:{boots:'steelcaps',items:["Sunfire Aegis","Thornmail","Spirit Visage","Randuin's Omen","Force of Nature","Jak'Sho, The Protean","Kaenic Rookern"]},
+ adAssassin:{boots:'lucidity',items:["Youmuu's Ghostblade","Profane Hydra","Serylda's Grudge","Edge of Night","Axiom Arc","Guardian Angel"]},
+ apAssassin:{boots:'sorcs',items:["Hextech Rocketbelt","Lich Bane","Shadowflame","Zhonya's Hourglass","Rabadon's Deathcap","Void Staff"]},
+ apFighter:{boots:'mercs',items:["Riftmaker","Liandry's Torment","Zhonya's Hourglass","Rabadon's Deathcap","Spirit Visage","Void Staff"]},
+ mage:{boots:'sorcs',items:["Luden's Echo","Shadowflame","Rabadon's Deathcap","Zhonya's Hourglass","Void Staff","Banshee's Veil","Malignance","Liandry's Torment"]},
+ enchanter:{boots:'lucidity',items:["Moonstone Renewer","Redemption","Mikael's Blessing","Ardent Censer","Imperial Mandate"]}};
+const KIND_OVERRIDE={Garen:'fighter',Sett:'fighter',Ahri:'mage',Leblanc:'mage',Neeko:'mage',Zoe:'mage',Fizz:'apAssassin',Diana:'apAssassin',Ekko:'apAssassin',Evelynn:'apAssassin',Kassadin:'apAssassin',Akali:'apAssassin',Katarina:'apAssassin',Sylas:'apAssassin'};
+function buildKind(p){const tg=p.tags;if(KIND_OVERRIDE[p.portrait])return KIND_OVERRIDE[p.portrait];
+ if(ENCHANTERS.has(p.portrait))return 'enchanter';
+ if(tg.has('Tank')&&(p.def>=7||!tg.has('Fighter')))return 'tank';
+ if(tg.has('Marksman')&&p.dmg==='ad')return p.onhit?'onhit':'marksman';
+ if(p.dmg==='ap'){if(p.onhit)return 'apOnhit';if(tg.has('Assassin')&&!tg.has('Mage'))return 'apAssassin';if(tg.has('Fighter')||p.tanky)return 'apFighter';return 'mage';}
+ if(p.crit)return 'critFighter';
+ if(tg.has('Assassin')&&!tg.has('Fighter'))return 'adAssassin';
+ return 'fighter';}
+// Rough averages for a laner (assumptions, shown to the visitor): 500 gold to start, then about 400 a
+// minute; levels by minute below. Boots are counted as 1100 gold.
+const GOLD_START=500,GOLD_PER_MIN=400,BOOTS_GOLD=1100;
+const LEVEL_AT=[[0,1],[2,3],[4,5],[6,6],[8,7],[10,9],[12,10],[14,11],[16,12],[18,13],[20,14],[22,15],[25,16],[28,17],[32,18]];
+const levelAt=min=>{let L=1;for(const [m,l] of LEVEL_AT)if(min>=m)L=l;return L;};
+const goldAt=min=>GOLD_START+GOLD_PER_MIN*Math.max(0,min-1);
+function typicalBuild(portrait,melee,minute,items){
+ const p=profile(portrait,melee),kind=buildKind(p),plan=BUILDS[kind],byName={};
+ for(const it of Object.values(items||{}))if(it&&it.name&&!byName[it.name])byName[it.name]=it;
+ const gold=goldAt(minute);let left=gold;const bought=[];let boots=null;
+ const conflicts=(root.LabInventory||(typeof require==='function'?require('./inventory.js'):null));
+ for(const name of plan.items){const it=byName[name];if(!it)continue;
+  if(misfit(p,it,18,bought)&&kind!=='enchanter')continue;
+  if(conflicts&&bought.some(b=>conflicts.conflicts(it.id,b.id,items)))continue;
+  if(bought.length>=5)break;
+  if(it.cost>left)break;
+  left-=it.cost;bought.push(it);
+  if(!boots&&left>=BOOTS_GOLD){boots=plan.boots;left-=BOOTS_GOLD;}}
+ if(!boots&&bought.length===0&&left>=BOOTS_GOLD){boots=plan.boots;left-=BOOTS_GOLD;}
+ return {kind,minute,gold,left,level:levelAt(minute),items:bought.map(x=>x.id),boots};}
+const API={profile,traits,misfit,leaning,PROFILES,typicalBuild,buildKind,levelAt,goldAt,GOLD_PER_MIN,GOLD_START,BOOTS_GOLD};
 root.LabItemFit=API;if(typeof module!=='undefined')module.exports=API;
 })(typeof window!=='undefined'?window:globalThis);

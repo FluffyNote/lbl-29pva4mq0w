@@ -132,3 +132,18 @@ console.log('test_duel: all ok');
  const picked=realDuel(mk('jinx','garen',{keystone:'none',enemySpell2:'exhaust'}),'none');assert.equal(picked.runes.you.keystone,'none');assert(picked.spells.enemy.includes('exhaust'));
  console.log('test_duel 0.2.2: ok');
 }
+// 0.2.3: healing. Life steal, omnivamp, Conqueror and Grasp heal the side that deals the damage.
+{
+ const mk=(a,b,runes,build=[],lvl=13,enemyItems=[])=>{const s={...E.DEFAULT,player:a,opponent:b,level:lvl,veigarLevel:lvl,ap:0,enemyBonusAd:0,base:'none',test:'none',hpPct:100,enemyHpPct:100,runes,
+  build:[...build,...Array(6-build.length).fill('none')],sharedItems:[...build,...Array(5).fill('none')].slice(0,5),enemyItems};Object.assign(s,A.autoRanks(b,lvl));return s;};
+ assert.equal(E.ITEMS.i3072.lifesteal,15,'Bloodthirster 15% life steal');assert.equal(E.ITEMS.mercurial.lifesteal,10,'Mercurial 10% life steal');assert.equal(E.ITEMS.i3146.omnivamp,10,'Gunblade 10% omnivamp');
+ const plain=O.duel(mk('jinx','garen',{}),'none'),bt=O.duel(mk('jinx','garen',{},['i3072']),'none');
+ assert.equal(plain.healed.you,0);assert(bt.healed.you>0&&bt.healed.sources.you.includes('Life steal'),'your life steal heals');
+ const conq=O.duel(mk('garen','jinx',{keystone:'conqueror'}),'none');assert(conq.healed.you>0&&conq.healed.sources.you.includes('Conqueror'));
+ const grasp=O.duel(mk('garen','jinx',{keystone:'grasp'}),'none');assert(grasp.healed.you>0&&grasp.healed.sources.you.includes('Grasp of the Undying'));
+ const foe=O.duel(mk('jinx','yasuo',{},[],13,['i3072']),'none'),foe0=O.duel(mk('jinx','yasuo',{}),'none');
+ assert(foe.healed.enemy>0&&foe.healed.sources.enemy.includes('Life steal'),'enemy life steal heals');
+ assert(!foe.timeline.some(x=>/Enemy healing/.test(x.title)),'no heal rows flooding the timeline');
+ for(const d of [bt,conq,grasp,foe])assert(d.yourHp<=d.yourMaxHp+1&&d.foeHp<=d.foeMaxHp+1);
+ console.log('test_duel 0.2.3: ok');
+}

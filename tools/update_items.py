@@ -10,7 +10,7 @@ ROOT=Path(__file__).resolve().parents[1]
 src,version=Path(sys.argv[1]),sys.argv[2]
 data=json.loads(src.read_text())['data']
 STAT={'Health':'hp','Armor':'armor','Magic Resist':'mr','Attack Damage':'ad','Ability Power':'ap','Attack Speed':'as',
-      'Critical Strike Chance':'crit','Lethality':'lethality','Armor Penetration':'armorPenPct','Ability Haste':'ah','Mana':'mana'}
+      'Critical Strike Chance':'crit','Lethality':'lethality','Armor Penetration':'armorPenPct','Ability Haste':'ah','Mana':'mana','Life Steal':'lifesteal','Omnivamp':'omnivamp'}
 LIMITED=['Lifeline','Spellblade','Immolate','Cleave','Mana Charge','Annul','Eternity','Blight','Fatality','Last Whisper','Quicksilver','Hydra']
 out=[]
 for k,v in data.items():

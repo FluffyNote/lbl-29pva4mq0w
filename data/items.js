@@ -88,6 +88,8 @@ const ITEMS=[
 // Hand-verified entries above always win; catalog entries are matched to them by icon id.
 const CATALOG=(typeof module!=='undefined'&&typeof require==='function')?require('./items_catalog.js'):root.LabItemCatalog;
 if(CATALOG&&Array.isArray(CATALOG.ITEMS)){const have=new Set(ITEMS.map(i=>i.dd).filter(Boolean));
+ // Life steal and omnivamp come from the catalog for hand-verified items too (used for duel healing).
+ {const byDd=new Map(CATALOG.ITEMS.map(c=>[c.dd,c]));ITEMS.forEach((it,i)=>{const c=byDd.get(it.dd);if(!c||!c.stats)return;const add={};for(const k of ['lifesteal','omnivamp'])if(c.stats[k]&&!it[k])add[k]=c.stats[k];if(Object.keys(add).length)ITEMS[i]=Object.freeze({...it,...add});});}
  for(const c of CATALOG.ITEMS){if(have.has(c.dd))continue;
   const st={...c.stats};ITEMS.push(I(c.id,c.name,c.cost,c.dd,c.kind,st,{model:'stats',limit:c.limit||null,desc:c.desc,excluded:'Passive and active effects are not simulated.',catalog:true}));}}
 const BY_ID=Object.freeze(Object.fromEntries(ITEMS.map(i=>[i.id,i])));
