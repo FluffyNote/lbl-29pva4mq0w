@@ -3,6 +3,11 @@
  * shown next to it. */
 (function(root){
 const NOTES=[
+ {version:'0.2.7',date:'2026-12-15',title:'Draft: team-only picks and items for the draft',notes:[
+  'The Draft tab now works with only your team entered. Put in your position and teammates, and it suggests what your team is missing: for example a top laner for Jarvan IV, Talon, Ashe and Seraphine gets tanky magic damage picks like Maokai, Gragas, Zac and Malphite, because that team is mostly AD with no frontline.',
+  'The team score is finer now: AD and AP balance, frontline, crowd control and damage are each weighed by how badly your team lacks them.',
+  'New: "Items for this draft" under every pick. Six slots, boots included, with what each item does and why it fits: armor or magic resist by the enemy team\'s damage, anti-heal against healers like Vladimir or Darius, penetration against tanks, boots for crowd control, and a safety item for carries.',
+  'Fix: Vex, Twisted Fate and Seraphine now get ability power items in typical builds.']},
  {version:'0.2.6',date:'2026-12-15',title:'Draft helper (beta)',notes:[
   'New: the Draft tab. Pick your position, add your teammates and the enemy team, and it ranks the champions that play your position for this draft.',
   'Each champion gets a score from three parts: the lane duel against your lane opponent at minutes 5, 10, 15 and 25 (half the score), what your team is missing such as a frontline, crowd control or the other damage type (a quarter), and how it fights each other enemy at minute 15 (a quarter).',

@@ -30,48 +30,157 @@ function duelAt(you,foe,minute,role,foeRole){
  return {minute,level:L,winner:d.winner,margin:d.winner==='you'?yp:d.winner==='enemy'?-fp:yp-fp};
 }
 const avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:0;
-// What the team is missing, and what this pick adds (each part 0 to 100).
+// What the team is missing, and what this pick adds (0 to 100). Each need is weighed by how badly the team
+// lacks it, so a pick that fills a big gap scores higher than one that fills a small gap.
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 function teamFit(id,allies){
  const me=info(id)||{},team=allies.map(info).filter(Boolean),reasons=[];
- const phys=team.filter(t=>t.adaptive==='Physical').length,mag=team.filter(t=>t.adaptive==='Magic').length;
- let dmg=50;
- if(team.length>=2){if(me.adaptive==='Magic'&&phys>=mag+2){dmg=100;reasons.push(`Adds magic damage: your team is mostly AD (${phys} of ${team.length})`);}
-  else if(me.adaptive==='Physical'&&mag>=phys+2){dmg=100;reasons.push(`Adds physical damage: your team is mostly AP (${mag} of ${team.length})`);}
-  else if((me.adaptive==='Magic'&&mag>=phys+2)||(me.adaptive==='Physical'&&phys>=mag+2)){dmg=10;reasons.push(`Your team already leans ${me.adaptive==='Magic'?'AP':'AD'}: easier for them to build armor or magic resist`);}}
- const tough=Math.max(0,...team.map(t=>t.toughness||0)),ctrl=team.reduce((a,t)=>a+(t.control||0),0);
- let front=50;if(team.length>=2){if(tough<3&&(me.toughness||0)>=3){front=100;reasons.push('Gives your team a frontline (no one else is tanky)');}else if(tough<3&&(me.toughness||0)<=1){front=20;}}
- let cc=50;if(team.length>=2){const avgCtrl=ctrl/team.length;if(avgCtrl<2&&(me.control||0)>=3){cc=100;reasons.push('Adds crowd control your team is short on');}else if(avgCtrl<1.6&&(me.control||0)<=1)cc=25;}
- return {score:(dmg+front+cc)/3,reasons};
+ if(!team.length)return {score:50,reasons,parts:null};
+ const n=team.length,phys=team.filter(t=>t.adaptive==='Physical').length,mag=team.filter(t=>t.adaptive==='Magic').length;
+ // 1. AD and AP balance: lean is +1 when every teammate deals physical damage, -1 when all deal magic.
+ const lean=(phys-mag)/n,mine=me.adaptive==='Magic'?1:me.adaptive==='Physical'?-1:0;
+ const dmgType=clamp(50+50*lean*mine,0,100);
+ if(lean>=.5&&mine>0)reasons.push(`Adds magic damage: your team is mostly AD (${phys} of ${n})`);
+ else if(lean<=-.5&&mine<0)reasons.push(`Adds physical damage: your team is mostly AP (${mag} of ${n})`);
+ else if(Math.abs(lean)>=.5&&mine===Math.sign(-lean))reasons.push(`Your team already leans ${lean<0?'AP':'AD'}: easier for the enemy to build ${lean<0?'magic resist':'armor'}`);
+ // 2. Frontline: how many teammates are tanky (League Wiki toughness 3 of 3).
+ const tanks=team.filter(t=>(t.toughness||0)>=3).length,frontNeed=tanks===0?1:tanks===1?.4:.1,meT=((me.toughness||1)-1)/2;
+ const front=clamp(50+50*(meT*2-1)*frontNeed,0,100);
+ if(tanks===0&&(me.toughness||0)>=3)reasons.push('Gives your team a frontline (no one else is tanky)');
+ else if(tanks===0&&(me.toughness||0)<=1)reasons.push('Your team still has no frontline, and this pick is not one');
+ // 3. Crowd control, against the team's average control rating.
+ const ctrlAvg=avg(team.map(t=>t.control||0)),ccNeed=ctrlAvg<2?1:ctrlAvg<2.5?.6:.3;
+ const cc=clamp(50+50*((me.control||0)-2)*ccNeed,0,100);
+ if(ctrlAvg<2&&(me.control||0)>=3)reasons.push('Adds crowd control your team is short on');
+ else if((me.control||0)>=3&&tanks===0&&(me.toughness||0)>=3)reasons.push('Can start fights for your team (crowd control plus a frontline)');
+ // 4. Damage, if the team is light on it.
+ const dmgAvg=avg(team.map(t=>t.damage||0)),dNeed=dmgAvg<2?1:dmgAvg<2.5?.5:.2;
+ const dmg=clamp(50+50*((me.damage||0)-2)*dNeed,0,100);
+ if(dmgAvg<2&&(me.damage||0)>=3)reasons.push('Adds damage your team is short on');
+ // Utility as a small tie-break.
+ const util=clamp(50+25*((me.utility||1)-2),0,100);
+ const score=.3*dmgType+.35*front+.2*cc+.1*dmg+.05*util;
+ return {score,reasons,parts:{dmgType,front,cc,dmg,util}};
 }
 function laneText(rows){const win=rows.filter(r=>r.margin>0).map(r=>r.minute),lose=rows.filter(r=>r.margin<0).map(r=>r.minute);
  if(!rows.length)return '';if(!lose.length)return 'Wins the lane duel at every minute checked';if(!win.length)return 'Loses the lane duel at every minute checked';
  return `Lane duel: ahead at minute ${win.join(', ')}, behind at minute ${lose.join(', ')}`;}
+/* Item plan for a pick: six slots (boots included) with what each item is and why it fits this draft.
+ * Starts from the usual build for the champion's class (the same rule of thumb as "Fill in a typical
+ * build"), then swaps items for the enemy team: armor or magic resist by their damage type, anti-heal
+ * against healers, penetration against tanks, and one safety item for carries. Rules of thumb, not
+ * live build data. */
+const WHAT={
+ "Sunfire Aegis":'health and armor; burns enemies near you',"Thornmail":'armor and health; attackers who hit you get Grievous Wounds (less healing)',
+ "Randuin's Omen":'armor and health; less damage from critical strikes',"Frozen Heart":'armor, mana and haste; slows the attack speed of enemies near you',
+ "Force of Nature":'health and magic resist; more magic resist after repeated magic hits',"Kaenic Rookern":'health and magic resist; a magic damage shield',
+ "Spirit Visage":'health and magic resist; boosts all your healing and shields by 25%',"Jak'Sho, The Protean":'health, armor and magic resist; grows tankier during a fight',
+ "Mortal Reminder":'attack damage, crit and armor penetration; Grievous Wounds on your attacks',"Morellonomicon":'ability power and health; Grievous Wounds on your magic damage',
+ "Chempunk Chainsword":'attack damage, health and haste; Grievous Wounds on your physical damage',"Void Staff":'ability power and 40% magic penetration',
+ "Lord Dominik's Regards":'attack damage, crit and armor penetration; extra damage to high-health targets',"Serylda's Grudge":'attack damage, haste and armor penetration',
+ "Black Cleaver":'attack damage, health and haste; shreds enemy armor',"Guardian Angel":'attack damage and armor; revives you once',
+ "Zhonya's Hourglass":'ability power and armor; 2.5 seconds of invulnerability on use',"Banshee's Veil":'ability power and magic resist; blocks one enemy ability',
+ "Maw of Malmortius":'attack damage and magic resist; a magic damage shield when low',"Unending Despair":'health and armor; drains nearby enemies and heals you',
+ "Heartsteel":'lots of health; grows your health over the game',"Dead Man's Plate":'health and armor; builds speed and a heavy first hit',
+ "Abyssal Mask":'health and magic resist; nearby enemies take more magic damage',"Knight's Vow":'armor and health; protects a chosen ally'};
+const BOOT_WHAT={steelcaps:'armor; less damage from basic attacks',mercs:'magic resist; shorter stuns and slows',sorcs:'magic penetration',berserkers:'attack speed',
+ lucidity:'ability and summoner spell haste',swiftness:'movement speed; shorter slows',none:''};
+const BOOT_NAME={steelcaps:'Plated Steelcaps',mercs:"Mercury's Treads",sorcs:"Sorcerer's Shoes",berserkers:"Berserker's Greaves",lucidity:'Ionian Boots of Lucidity',swiftness:'Boots of Swiftness'};
+function statLine(it){const p=[];if(it.ad)p.push('attack damage');if(it.ap)p.push('ability power');if(it.as)p.push('attack speed');if(it.crit)p.push('crit');if(it.lethality)p.push('lethality');
+ if(it.hp)p.push('health');if(it.armor)p.push('armor');if(it.mr)p.push('magic resist');if(it.ah)p.push('haste');if(it.mana)p.push('mana');return p.join(', ');}
+const HEALERS=()=>{const H=root.LabHeals||req('./data/ability_heals.js');return H&&H.HEALS?new Set(Object.keys(H.HEALS)):new Set();};
+function itemPlan(id,role,allies,enemies){
+ const C=byId(),c=C[id];if(!c)return null;
+ const melee=(E.threatStats(id)||{}).melee,prof=F.profile(c.portrait,melee),kind=F.buildKind(prof),plan=F.BUILDS[kind];
+ const by={};for(const it of Object.values(E.ITEMS))if(it&&it.name&&!by[it.name])by[it.name]=it;
+ const inv=root.LabInventory||req('./inventory.js');
+ const foes=(enemies||[]).map(e=>({id:e,c:C[e],d:info(e)})).filter(x=>x.c&&x.d);
+ const nAD=foes.filter(f=>f.d.adaptive==='Physical').length,nAP=foes.filter(f=>f.d.adaptive==='Magic').length;
+ const heal=HEALERS(),healers=foes.filter(f=>heal.has(f.c.portrait)).map(f=>f.c.name),tanks=foes.filter(f=>(f.d.toughness||0)>=3).map(f=>f.c.name);
+ const ccHeavy=foes.filter(f=>(f.d.control||0)>=3).length,crits=foes.filter(f=>(f.d.role||[]).includes('Marksman')).map(f=>f.c.name);
+ const team=(allies||[]).map(info).filter(Boolean),teamTanks=team.filter(t=>(t.toughness||0)>=3).length;
+ const tanky=['tank','fighter','apFighter'].includes(kind),names=list=>list.slice(0,3).join(', ')+(list.length>3?' and others':'');
+ const chosen=[],why={};
+ const ok=name=>{const it=by[name];if(!it||chosen.some(x=>x.id===it.id))return false;
+  if(kind!=='enchanter'&&F.misfit(prof,it,18,chosen))return false;if(inv&&chosen.some(b=>inv.conflicts(it.id,b.id,E.ITEMS)))return false;return true;};
+ const add=(name,reason)=>{if(chosen.length>=5||!ok(name))return false;chosen.push(by[name]);why[by[name].id]=reason;return true;};
+ const kindName={tank:'tanks',fighter:'fighters',apFighter:'magic damage fighters',mage:'mages',apAssassin:'magic damage assassins',adAssassin:'assassins',marksman:'marksmen',onhit:'on-hit attackers',apOnhit:'on-hit mages',critFighter:'crit fighters',enchanter:'enchanters'}[kind]||'this class';
+ // Slots 1 and 2: the class core.
+ const core=plan.items.filter(n=>ok(n)).slice(0,2);
+ for(const n of core)add(n,`Core item for ${kindName} like ${c.name}${chosen.length===0?': buy it first':''}`);
+ // Enemy-driven swaps.
+ if(foes.length){
+  if(healers.length){const gw=`Grievous Wounds cuts healing from ${names(healers)}`;
+   if(kind==='tank'){const t=chosen.find(x=>x.name==='Thornmail');if(t)why[t.id]+=`; its Grievous Wounds cuts healing from ${names(healers)}`;else add('Thornmail',gw)||add('Chempunk Chainsword',gw);}
+   else add(kind==='apFighter'?'Morellonomicon':kind==='fighter'?'Chempunk Chainsword':prof.dmg==='ap'?'Morellonomicon':prof.crit?'Mortal Reminder':'Chempunk Chainsword',gw);}
+  if(kind==='fighter'||kind==='apFighter'){
+   // Fighters keep their damage and add one resist item for the side that hurts them most.
+   const armorFirst=nAD>=nAP,opts=armorFirst?(kind==='fighter'?["Death's Dance","Randuin's Omen"]:["Zhonya's Hourglass","Randuin's Omen"]):(kind==='fighter'?["Maw of Malmortius","Spirit Visage"]:["Spirit Visage","Force of Nature"]);
+   const r=armorFirst?`Armor: their team deals mostly physical damage (${nAD} of ${foes.length})`:`Magic resist: their team deals mostly magic damage (${nAP} of ${foes.length})`;
+   const have=chosen.find(x=>opts.includes(x.name));if(have)why[have.id]+=`; also ${r[0].toLowerCase()+r.slice(1)}`;else for(const nm of opts)if(add(nm,r))break;
+  }else if(tanky){
+   const armorFirst=nAD>=nAP;
+   const armor=[crits.length?["Randuin's Omen",`Armor, and less crit damage from ${names(crits)}`]:null,["Frozen Heart",'Armor, and slows the attacks of physical damage dealers near you'],["Thornmail",'Armor against their physical damage'],["Sunfire Aegis",'Armor and health against their physical damage'],["Dead Man's Plate",'Armor and health against their physical damage']].filter(Boolean);
+   const mr=[["Force of Nature",'Magic resist against their magic damage'],["Kaenic Rookern",'A shield and magic resist against their magic damage'],["Spirit Visage",'Magic resist, and boosts your own healing'],["Abyssal Mask",'Magic resist, and your team deals more magic damage near you']];
+   const order=armorFirst?[...armor,...mr]:[...mr,...armor];
+   const why1=armorFirst?`their team deals mostly physical damage (${nAD} of ${foes.length})`:`their team deals mostly magic damage (${nAP} of ${foes.length})`;
+   if(Math.abs(nAD-nAP)<=1)add("Jak'Sho, The Protean",`Armor and magic resist: their damage is mixed (${nAD} physical, ${nAP} magic)`);
+   const lopsided=Math.abs(nAD-nAP)>=3,cap=lopsided?5:4,first=armorFirst?armor:mr,second=armorFirst?mr:armor;
+   for(const [nm,r] of first){if(chosen.length>=cap)break;add(nm,`${r}: ${why1}`);}
+   if(!lopsided)for(const [nm,r] of second){if(chosen.length>=5)break;add(nm,`${r}: some of their damage is ${armorFirst?'magic':'physical'} too`);}
+  }else{
+   if(tanks.length>=2){if(prof.dmg==='ap')add('Void Staff',`Magic penetration against their tanks (${names(tanks)})`);else add(prof.crit?"Lord Dominik's Regards":"Serylda's Grudge",`Armor penetration against their tanks (${names(tanks)})`)||add('Black Cleaver',`Shreds armor on their tanks (${names(tanks)})`);}
+   const safety=prof.dmg==='ap'?(nAD>nAP?["Zhonya's Hourglass",`Armor and a stasis to survive their physical damage dealers`]:["Banshee's Veil",`Magic resist and a spell shield against their magic damage`])
+    :(nAP>nAD&&prof.melee?["Maw of Malmortius",'Magic resist and a shield against their magic damage']:["Guardian Angel",'A second life, so their divers and assassins have to kill you twice']);
+   const keep=chosen.length;add(safety[0],safety[1]);if(chosen.length>keep){const last=chosen.pop();const fill=plan.items.filter(n=>ok(n));for(const nm of fill){if(chosen.length>=4)break;if(nm!==last.name)add(nm,`Core damage item for ${kindName}`);}chosen.push(last);}
+  }
+ }else if(tanky&&teamTanks===0&&team.length){
+  // No enemies entered: a tank that is the team's only frontline buys a mix of resists.
+  add("Jak'Sho, The Protean",'Armor and magic resist: you are the only frontline for your team');
+ }
+ // Fill the rest from the class build.
+ for(const n of plan.items){if(chosen.length>=5)break;add(n,`Usual item for ${kindName}`);}
+ // Boots.
+ let boots=plan.boots,bootWhy=`Usual boots for ${kindName}`;
+ if(foes.length&&kind!=='enchanter'&&kind!=='marksman'&&kind!=='onhit'&&kind!=='mage'){
+  if(ccHeavy>=3||nAP>=nAD+2){boots='mercs';bootWhy=ccHeavy>=3?`Shorter stuns and slows: ${ccHeavy} enemies have a lot of crowd control`:`Magic resist: their team deals mostly magic damage`;}
+  else if(nAD>=nAP+2&&(tanky||prof.melee)){boots='steelcaps';bootWhy=`Armor and less basic attack damage: their team deals mostly physical damage`;}}
+ const slots=[];
+ const item=(it,n)=>({slot:n,id:it.id,name:it.name,what:WHAT[it.name]||statLine(it),why:why[it.id]});
+ chosen.forEach((it,i)=>{if(i===1)slots.push({slot:0,boots,name:BOOT_NAME[boots]||boots,what:BOOT_WHAT[boots]||'',why:bootWhy});slots.push(item(it,0));});
+ if(chosen.length<2)slots.push({slot:0,boots,name:BOOT_NAME[boots]||boots,what:BOOT_WHAT[boots]||'',why:bootWhy});
+ slots.forEach((x,i)=>x.slot=i+1);
+ return {kind,slots,basedOnEnemies:foes.length>0};
+}
 /* opts: {role, allies:[ids], enemies:[ids], lane:id or '', exclude:[ids], limit}
  * Returns {picks:[{id,name,score,lane,team,vsTeam,laneRows,vsRows,reasons,setup}], considered, skipped} */
 function rank(opts){
  const role=POSITIONS[opts.role]?opts.role:'mid',allies=(opts.allies||[]).filter(Boolean),enemies=(opts.enemies||[]).filter(Boolean);
  const lane=opts.lane&&enemies.includes(opts.lane)?opts.lane:enemies.find(e=>plays(e,role))||'';
  const taken=new Set([...allies,...enemies,...(opts.exclude||[])]);
+ if(!allies.length&&!enemies.length)return {picks:[],all:[],lane:'',considered:0,skipped:0,role};
  const pool=(opts.pool&&opts.pool.length?opts.pool:E.ROSTER_LIST.map(c=>c.id)).filter(id=>A.MODELS[id]&&plays(id,role)&&!taken.has(id));
  const others=enemies.filter(e=>e!==lane),C=byId(),out=[];let skipped=0;
  for(const id of pool){
   const laneRows=lane?LANE_MINUTES.map(m=>duelAt(id,lane,m,role,role)).filter(Boolean):[];
   const vsRows=others.map(e=>{const r=duelAt(id,e,TEAM_MINUTE,role,'none');return r?{...r,vs:e}:null;}).filter(Boolean);
-  if(lane&&!laneRows.length&&!vsRows.length){skipped++;continue;}
+  if(enemies.length&&!laneRows.length&&!vsRows.length){skipped++;continue;}
   const laneScore=laneRows.length?50+avg(laneRows.map(r=>r.margin))/2:50,vsScore=vsRows.length?50+avg(vsRows.map(r=>r.margin))/2:50;
   const tf=teamFit(id,allies);
-  const score=0.5*laneScore+0.25*tf.score+0.25*vsScore;
+  // Only the parts that have something to go on count; their weights are scaled back up to 100%.
+  const parts=[[laneRows.length,.5,laneScore],[allies.length,.25,tf.score],[vsRows.length,.25,vsScore]].filter(x=>x[0]);
+  const wsum=parts.reduce((a,x)=>a+x[1],0),score=wsum?parts.reduce((a,x)=>a+x[1]*x[2],0)/wsum:50;
   const reasons=[];if(laneRows.length)reasons.push(laneText(laneRows)+` against ${C[lane].name}`);
   reasons.push(...tf.reasons);
   const beats=vsRows.filter(r=>r.margin>0).map(r=>C[r.vs].name),loses=vsRows.filter(r=>r.margin<0).map(r=>C[r.vs].name);
   if(beats.length)reasons.push(`Wins 1v1 at minute ${TEAM_MINUTE} against ${beats.join(', ')}`);
   if(loses.length)reasons.push(`Loses 1v1 at minute ${TEAM_MINUTE} against ${loses.join(', ')}`);
   const c=C[id],typ=O.typicalSetup(c.portrait,(E.threatStats(id)||{}).melee,role),b=F.typicalBuild(c.portrait,(E.threatStats(id)||{}).melee,35,E.ITEMS);
-  out.push({id,name:c.name,portrait:c.portrait,score,lane:laneScore,team:tf.score,vsTeam:vsScore,laneRows,vsRows,reasons,
-   setup:{keystone:typ.keystone,damageRune:typ.damageRune,spells:typ.spells,why:typ.why,items:b.items,boots:b.boots}});}
+  out.push({id,name:c.name,portrait:c.portrait,score,lane:laneRows.length?laneScore:null,team:allies.length?tf.score:null,vsTeam:vsRows.length?vsScore:null,laneRows,vsRows,reasons,
+   setup:{keystone:typ.keystone,damageRune:typ.damageRune,spells:typ.spells,why:typ.why,items:b.items,boots:b.boots},plan:itemPlan(id,role,allies,enemies)});}
  out.sort((a,b)=>b.score-a.score);
- return {picks:out.slice(0,opts.limit||5),all:out,lane,considered:pool.length,skipped,role};
+ return {picks:out.slice(0,opts.limit||5),all:out,lane,considered:pool.length,skipped,role,teamOnly:!enemies.length};
 }
-const API={rank,duelAt,teamFit,plays,POSITIONS,LANE_MINUTES,TEAM_MINUTE};
+const API={rank,itemPlan,duelAt,teamFit,plays,POSITIONS,LANE_MINUTES,TEAM_MINUTE};
 root.LabDraft=API;if(typeof module!=='undefined')module.exports=API;
 })(typeof window!=='undefined'?window:globalThis);

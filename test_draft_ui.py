@@ -14,15 +14,20 @@ with sync_playwright() as p:
         pg.wait_for_selector('#draftPanel',state='visible',timeout=15000)
         assert pg.locator('[data-action="draft-run"]').is_disabled()
         pg.locator('[data-action="draft-role"][data-role="top"]').click()
+        # Team only: no enemies needed.
+        for i,c in enumerate(['jarvaniv','talon','ashe','seraphine']):pg.locator(f'select[data-draft="ally"][data-i="{i}"]').select_option(c)
+        pg.locator('[data-action="draft-run"]').click();pg.wait_for_selector('.draft-pick',timeout=30000)
+        txt=pg.locator('#draftResults').inner_text();assert 'Your team' in txt and 'Lane\n' not in txt and 'Enemy team' not in txt and 'frontline' in txt,txt[:400]
         for i,c in enumerate(['darius','vi','zed','caitlyn','leona']):pg.locator(f'select[data-draft="enemy"][data-i="{i}"]').select_option(c)
         for i,c in enumerate(['ahri','leesin','jinx','thresh']):pg.locator(f'select[data-draft="ally"][data-i="{i}"]').select_option(c)
         pg.locator('select[data-draft="lane"]').select_option('darius')
         pg.locator('[data-action="draft-run"]').click()
         pg.wait_for_selector('.draft-pick',timeout=30000)
         assert pg.locator('.draft-pick').count()==5
-        txt=pg.locator('#draftResults').inner_text();assert 'Darius' in txt and 'Lane' in txt and 'Item path' in txt,txt[:300]
-        # Saved on the device: the draft is still there after a reload.
-        pg.reload();pg.wait_for_function('!!window.__LAB_TEST__',timeout=30000);pg.locator('.rail-link[data-view="draft"]').click()
+        txt=pg.locator('#draftResults').inner_text();assert 'Darius' in txt and 'Lane' in txt and 'Items for this draft' in txt and pg.locator('.draft-pick').first.locator('.draft-items li').count()==6,txt[:300]
+        # Saved on the device: the stored draft holds the picks, and the tab rebuilds from it after leaving and coming back.
+        assert 'darius' in (pg.evaluate("localStorage.getItem('lbl:draft')") or '')
+        pg.locator('.rail-link[data-view="notebook"], .rail-link[data-view="notes"]').first.click();pg.locator('.rail-link[data-view="draft"]').click()
         pg.wait_for_selector('select[data-draft="enemy"][data-i="0"]',timeout=15000)
         assert pg.locator('select[data-draft="enemy"][data-i="0"]').input_value()=='darius'
         pg.locator('[data-action="draft-run"]').click();pg.wait_for_selector('.draft-pick',timeout=30000)

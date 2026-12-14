@@ -567,28 +567,28 @@ function draftView(){const d=loadDraft(),DR=window.LabDraft;const P=$('draftPane
  const champs=[...E.ROSTER_LIST].sort((a,b)=>a.name.localeCompare(b.name));
  const sel=(attr,i,cur,label)=>`<select data-draft="${attr}" data-i="${i}" aria-label="${safe(label)}"><option value="">${safe(label)}</option>${champs.map(c=>`<option value="${safe(c.id)}" ${cur===c.id?'selected':''}>${safe(c.name)}</option>`).join('')}</select>`;
  const roles=Object.entries({top:'Top',jungle:'Jungle',mid:'Mid',bot:'Bot',support:'Support'});
- const chosen=d.enemies.filter(Boolean);
+ const chosen=d.enemies.filter(Boolean),anyone=chosen.length+d.allies.filter(Boolean).length;
  P.innerHTML=`<div class="section-label">DRAFT HELPER / BETA</div><h1>Which champion fits<br><em>this draft?</em></h1>
- <p class="disc-lead">Enter your position, your team and the enemy team. Every champion that plays your position is scored on your lane duel, what your team is missing, and how it fights each enemy.</p>
+ <p class="disc-lead">Enter your position, then your team, the enemy team, or both. Every champion that plays your position is scored on your lane duel, what your team is missing, and how it fights each enemy.</p>
  <div class="draft-form">
   <div class="draft-col"><b>Your position</b><div class="draft-roles">${roles.map(([k,v])=>`<button class="draft-role ${d.role===k?'active':''}" data-action="draft-role" data-role="${k}">${v}</button>`).join('')}</div>
-   <b>Your team (optional)</b>${d.allies.map((x,i)=>sel('ally',i,x,'Teammate '+(i+1))).join('')}</div>
-  <div class="draft-col"><b>Enemy team</b>${d.enemies.map((x,i)=>sel('enemy',i,x,'Enemy '+(i+1))).join('')}
+   <b>Your team</b>${d.allies.map((x,i)=>sel('ally',i,x,'Teammate '+(i+1))).join('')}</div>
+  <div class="draft-col"><b>Enemy team (optional)</b>${d.enemies.map((x,i)=>sel('enemy',i,x,'Enemy '+(i+1))).join('')}
    <b>Your lane opponent</b><select data-draft="lane" aria-label="Your lane opponent"><option value="">Guess from positions</option>${chosen.map(id=>`<option value="${safe(id)}" ${d.lane===id?'selected':''}>${safe(E.ROSTER_LIST.find(c=>c.id===id).name)}</option>`).join('')}</select></div>
  </div>
- <div class="disc-buttons"><button class="button-primary" data-action="draft-run" ${chosen.length?'':'disabled'}>Find my best pick</button><button class="button-secondary" data-action="draft-clear">Clear</button></div>
- <div id="draftResults">${draftResult?draftResultsHtml(draftResult):chosen.length?'':'<p class="disc-caveat">Add at least one enemy to start.</p>'}</div>
- <p class="disc-caveat">How the score works: lane 50% (the 1v1 duel against your lane opponent at minutes 5, 10, 15 and 25, both with the typical build, level, runes and spells for that minute), your team 25% (AD and AP balance, a frontline and crowd control, from the League Wiki's champion ratings), the enemy team 25% (the 1v1 duel at minute 15 against each other enemy). It is not based on win rates or popularity, and a standing duel leaves out dodging, range and teamfights. Positions come from the League Wiki.</p>`;}
+ <div class="disc-buttons"><button class="button-primary" data-action="draft-run" ${anyone?'':'disabled'}>Find my best pick</button><button class="button-secondary" data-action="draft-clear">Clear</button></div>
+ <div id="draftResults">${draftResult?draftResultsHtml(draftResult):anyone?'':'<p class="disc-caveat">Add at least one teammate or enemy to start.</p>'}</div>
+ <p class="disc-caveat">How the score works: lane 50% (the 1v1 duel against your lane opponent at minutes 5, 10, 15 and 25, both with the typical build, level, runes and spells for that minute), your team 25% (AD and AP balance, a frontline and crowd control, from the League Wiki's champion ratings), the enemy team 25% (the 1v1 duel at minute 15 against each other enemy). With only your team entered, the score is your team part alone; with only enemies, it is the lane and enemy parts. It is not based on win rates or popularity, and a standing duel leaves out dodging, range and teamfights. Positions come from the League Wiki.</p>`;}
 function draftResultsHtml(r){const O2=window.LabOffense,C={};for(const c of E.ROSTER_LIST)C[c.id]=c;
  if(!r.picks.length)return '<p class="disc-caveat">No champion for this position could be scored against this draft.</p>';
  const bar=(label,v)=>`<div class="draft-bar"><span>${label}</span><i><em style="width:${Math.max(2,Math.min(100,v)).toFixed(0)}%"></em></i><b>${Math.round(v)}</b></div>`;
- const itemsTxt=p=>[...p.setup.items.map(x=>E.ITEMS[x]?.name).filter(Boolean),...(p.setup.boots&&Q.BOOTS[p.setup.boots]?[Q.BOOTS[p.setup.boots].name]:[])].join(' → ');
- return `<p class="draft-sum">Best ${safe({top:'top',jungle:'jungle',mid:'mid',bot:'bot',support:'support'}[r.role])} picks${r.lane?` against <b>${safe(C[r.lane].name)}</b>`:''} out of ${r.considered} champions.</p>`+r.picks.map((p,n)=>`<div class="draft-pick">
+ return `<p class="draft-sum">Best ${safe({top:'top',jungle:'jungle',mid:'mid',bot:'bot',support:'support'}[r.role])} picks${r.lane?` against <b>${safe(C[r.lane].name)}</b>`:''}${!r.lane&&r.teamOnly?' for your team':''} out of ${r.considered} champions.</p>`+r.picks.map((p,n)=>`<div class="draft-pick">
   <div class="draft-head"><span class="suggestion-rank">${n+1}</span><img class="roster-face" src="${img('champion',p.portrait)}" alt=""><div><strong>${safe(p.name)}</strong><small>Score ${Math.round(p.score)} of 100</small></div></div>
-  ${bar('Lane',p.lane)}${bar('Your team',p.team)}${bar('Enemy team',p.vsTeam)}
+  ${p.lane!=null?bar('Lane',p.lane):''}${p.team!=null?bar('Your team',p.team):''}${p.vsTeam!=null?bar('Enemy team',p.vsTeam):''}
   <ul class="draft-why">${p.reasons.map(x=>`<li>${safe(x)}</li>`).join('')}</ul>
   ${p.laneRows.length?`<div class="draft-lane">${p.laneRows.map(x=>`<span class="${x.margin>0?'win':'loss'}">Min ${x.minute} · L${x.level}: ${x.margin>0?'ahead':'behind'}</span>`).join('')}</div>`:''}
-  <p class="draft-setup"><b>Typical setup:</b> ${safe(p.setup.keystone==='none'?'Keystone not modeled':O2.KEYSTONES[p.setup.keystone])} · ${safe(p.setup.spells.map(x=>O2.SPELLS[x]).join(' + '))}<br><b>Item path:</b> ${safe(itemsTxt(p))}</p>
+  <p class="draft-setup"><b>Typical setup:</b> ${safe(p.setup.keystone==='none'?'Keystone not modeled':O2.KEYSTONES[p.setup.keystone])} · ${safe(p.setup.spells.map(x=>O2.SPELLS[x]).join(' + '))}</p>
+  ${p.plan&&p.plan.slots.length?`<details class="draft-items" ${n===0?'open':''}><summary>Items for this draft${p.plan.basedOnEnemies?'':' (add enemies to tailor them)'}</summary><ol>${p.plan.slots.map(x=>`<li>${x.id?itemVisual(x.id):'<div class="item-symbol boots"><span>👢</span></div>'}<div><b>${x.slot}. ${safe(x.name)}</b>${x.what?`<small>${safe(x.what)}</small>`:''}<span>${safe(x.why)}</span></div></li>`).join('')}</ol><p class="disc-caveat">Rules of thumb from the champion's class and this draft, not live build data. Buy slot 1 first; boots usually come after it.</p></details>`:''}
   <div class="disc-buttons"><button class="button-secondary" data-action="draft-open" data-id="${safe(p.id)}">Open in the lab${r.lane?' vs '+safe(C[r.lane].name):''}</button></div></div>`).join('');}
 function runDraft(){const d=loadDraft(),DR=window.LabDraft;if(!DR)return;const box=$('draftResults');if(box)box.innerHTML='<p class="disc-lead">Running duels for every champion in this position…</p>';
  setTimeout(()=>{try{draftResult=DR.rank({role:d.role,allies:d.allies,enemies:d.enemies,lane:d.lane,limit:5});}catch(e){draftResult={picks:[],considered:0,role:d.role,lane:''};}if($('draftResults'))$('draftResults').innerHTML=draftResultsHtml(draftResult);},30);}

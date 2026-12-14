@@ -9,7 +9,7 @@ const PROFILES=root.LabProfiles||(typeof require==='function'?require('./data/ch
 // Champions that build crit without being marksmen (their kit is built around it).
 const CRIT_USERS=new Set(['Yasuo','Yone','Tryndamere','MasterYi','Gangplank','Nilah','Shaco','Rengar']);
 // Champions whose damage type Riot's ratings get wrong for usual builds.
-const DAMAGE_OVERRIDE={Kaisa:'ad',KogMaw:'ad',Varus:'ad',Kayle:'ap',Shyvana:'ad',Gwen:'ap',Corki:'ad',Ezreal:'ad',Jax:'ad',Katarina:'ap',Akali:'ap',Diana:'ap',Ekko:'ap',Evelynn:'ap',Elise:'ap',Nidalee:'ap',Fizz:'ap',Kassadin:'ap',Mordekaiser:'ap',Sylas:'ap',Teemo:'ap',Rumble:'ap',Lillia:'ap',Gragas:'ap',Amumu:'ap',Zac:'ap',Malphite:'ap',Galio:'ap',Maokai:'ap',Singed:'ap',Volibear:'ad',Udyr:'ad',Warwick:'ad',Briar:'ad',Belveth:'ad'};
+const DAMAGE_OVERRIDE={Vex:'ap',TwistedFate:'ap',Seraphine:'ap',Kaisa:'ad',KogMaw:'ad',Varus:'ad',Kayle:'ap',Shyvana:'ad',Gwen:'ap',Corki:'ad',Ezreal:'ad',Jax:'ad',Katarina:'ap',Akali:'ap',Diana:'ap',Ekko:'ap',Evelynn:'ap',Elise:'ap',Nidalee:'ap',Fizz:'ap',Kassadin:'ap',Mordekaiser:'ap',Sylas:'ap',Teemo:'ap',Rumble:'ap',Lillia:'ap',Gragas:'ap',Amumu:'ap',Zac:'ap',Malphite:'ap',Galio:'ap',Maokai:'ap',Singed:'ap',Volibear:'ad',Udyr:'ad',Warwick:'ad',Briar:'ad',Belveth:'ad'};
 // On-hit champions: attack speed items with AP or AD fit them either way.
 const ONHIT=new Set(['Kaisa','KogMaw','Varus','Kayle','Gwen','Shyvana','Azir','Jax']);
 // Melee-only items (their cleave or splash only works in melee range).
@@ -115,6 +115,6 @@ function typicalBuild(portrait,melee,minute,items){
   if(!boots&&left>=BOOTS_GOLD){boots=plan.boots;left-=BOOTS_GOLD;}}
  if(!boots&&bought.length===0&&left>=BOOTS_GOLD){boots=plan.boots;left-=BOOTS_GOLD;}
  return {kind,minute,gold,left,level:levelAt(minute),items:bought.map(x=>x.id),boots};}
-const API={profile,traits,misfit,leaning,PROFILES,typicalBuild,buildKind,levelAt,goldAt,GOLD_PER_MIN,GOLD_START,BOOTS_GOLD};
+const API={profile,traits,misfit,leaning,PROFILES,BUILDS,typicalBuild,buildKind,levelAt,goldAt,GOLD_PER_MIN,GOLD_START,BOOTS_GOLD};
 root.LabItemFit=API;if(typeof module!=='undefined')module.exports=API;
 })(typeof window!=='undefined'?window:globalThis);
