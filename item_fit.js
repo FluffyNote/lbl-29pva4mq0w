@@ -33,7 +33,7 @@ function traits(item){
 function misfit(prof,item,level,buildItems){
  const t=traits(item);if(!t)return 'unknown item';
  if(t.kind==='starter')return 'starter item';
- if(t.kind==='component'&&level>=9)return 'component';
+ if((t.kind==='component'||(root.LabItemData&&root.LabItemData.REPEATABLE&&root.LabItemData.REPEATABLE.has(item.id)))&&level>=9)return 'component';
  if(t.kind==='support'&&!prof.support)return 'support item';
  if(t.mana&&!prof.mana)return 'no mana';
  if(!prof.melee&&MELEE_ONLY.test(item.name||''))return 'melee item';

@@ -3,6 +3,10 @@
  * shown next to it. */
 (function(root){
 const NOTES=[
+ {version:'0.1.3',date:'2026-12-14',title:'Ideas you can understand',notes:[
+  'Every item idea is numbered 1 to 3 and says why: the enemy\'s damage type and how the item answers it, the extra damage you deal, revives and shields, and whether it matches your build.',
+  'Spend smarter now shows only finished items, ranked by what they do in this fight per 1,000 gold, and compares them with the best expensive option (for example: about 89% of what Infinity Edge does here, for 500 g less).',
+  'New: Suggest my next items. It fills your empty slots one at a time with the item that helps most for your goal, counting the items before it, and can add them to your build.']},
  {version:'0.1.2',date:'2026-12-14',title:'Easier search and jungle pets',notes:[
   'Search finds items and champions the way players type them: nicknames (GA, BotRK, IE, LDR, TF, MF, J4), first letters of the words, any word in the name ("angel", "brute" for The Brutalizer), with or without "The", and small typos.',
   'New: a search box inside Your build and the enemy\'s items. Type a name or nickname and tap the result to fill the next empty slot.',

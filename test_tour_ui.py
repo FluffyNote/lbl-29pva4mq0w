@@ -71,6 +71,9 @@ with sync_playwright() as p:
         assert 'Miss Fortune' in pg.locator('#championRosterRows .roster-choice').first.inner_text()
         pg.locator('[data-action="close-modal"]').first.click()
         assert pg.locator('#ideasBox').is_hidden();pg.locator('#ideasToggle').click();assert pg.locator('#ideasBox').is_visible()
+        assert pg.locator('#suggestions .suggestion-rank').count()>=1 and pg.locator('#suggestions .suggestion-why i').count()>=1
+        pg.locator('[data-action="next-items"]').click();assert pg.locator('.next-row').count()>=1
+        pg.locator('[data-action="next-items-add"]').click();assert len([x for x in pg.evaluate('window.__LAB_TEST__.getState().build') if x!='none'])>=5
         assert not errs,errs
         ctx.close()
     b.close()

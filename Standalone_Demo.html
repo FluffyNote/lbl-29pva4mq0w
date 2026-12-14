@@ -244,6 +244,11 @@ body.focus .hero-section{display:none}body.focus .encounter-bar{min-height:70px}
 .quick-add-item img,.quick-add-item .item-visual{width:28px;height:28px}
 .jungle-box{background:#1a2230;border:1px solid #384355;border-radius:10px;padding:10px 12px;margin:0 0 12px;display:flex;flex-direction:column;gap:6px;font-size:12px;color:#d0d9e5}
 .jungle-row{display:flex;gap:8px;flex-wrap:wrap}.jungle-row select{flex:1;min-width:160px}.jungle-box small{color:#9aa6b7;line-height:1.4}
+.suggestion-rank{flex:none;width:22px;height:22px;border-radius:50%;background:#c9ac80;color:#0b0e17;font-weight:800;font-size:12px;display:inline-flex;align-items:center;justify-content:center;margin-right:6px}
+.suggestion-why{display:flex;flex-direction:column;gap:2px;margin-top:4px}.suggestion-why i{font-style:normal;font-size:10.5px;color:#aab8c9;line-height:1.35}.suggestion-why i::before{content:'› ';color:#c9ac80}
+.next-list{display:flex;flex-direction:column;gap:8px;margin:10px 0 14px}.next-row{display:flex;align-items:center;gap:10px;background:#1d2634;border:1px solid #384355;border-radius:10px;padding:8px 10px}
+.next-row div{display:flex;flex-direction:column;gap:2px}.next-row strong{color:#fff;font-size:13px}.next-row small{color:#aab8c9;font-size:11.5px}
+.next-items-btn{border-style:solid;margin-top:10px}
 
 </style>
 </head><body>
@@ -292,7 +297,7 @@ body.focus .hero-section{display:none}body.focus .encounter-bar{min-height:70px}
             <div class="metric-grid"><div class="metric"><span>STARTING HP · CURRENT</span><strong id="currentStart">—</strong></div><div class="metric"><span>SURVIVAL CHANGE</span><strong class="positive" id="survivalChange">—</strong></div><div class="metric"><span>4-SECOND AUTO SAMPLE*</span><strong id="damageChange">—</strong></div></div>
             <div class="result-footer"><span>* Attack sample is indicative. For a full fight, open Duel.</span><button data-action="view-offense" id="myDamageBtn">My damage ↗</button><button data-action="duel" id="duelBtn">Duel ↗</button><button data-action="nav" data-view="method">Read assumptions ↗</button></div>
           </section>
-          <aside class="discover-panel panel"><div class="discover-top"><div class="section-label">03 / EXPLORE THE POSSIBILITIES</div><h2>Find your<br><em>turning point.</em></h2><p id="discoverSubtitle">The best alternative depends on what you want to protect.</p></div><button type="button" class="ideas-toggle" id="ideasToggle" data-action="toggle-ideas" aria-expanded="false">Show item ideas</button><div id="ideasBox" class="ideas-box" hidden><div class="discover-menu"><span id="discoveryCount">Evaluating alternatives…</span><span class="discovery-icon">✧</span></div><div id="suggestions" class="suggestions"></div><div id="discoveries" class="discoveries"></div></div><button data-action="choose" data-target="test" class="browse-link">Explore all items <span>↗</span></button>
+          <aside class="discover-panel panel"><div class="discover-top"><div class="section-label">03 / EXPLORE THE POSSIBILITIES</div><h2>Find your<br><em>turning point.</em></h2><p id="discoverSubtitle">The best alternative depends on what you want to protect.</p></div><button type="button" class="ideas-toggle" id="ideasToggle" data-action="toggle-ideas" aria-expanded="false">Show item ideas</button><div id="ideasBox" class="ideas-box" hidden><div class="discover-menu"><span id="discoveryCount">Evaluating alternatives…</span><span class="discovery-icon">✧</span></div><div id="suggestions" class="suggestions"></div><div id="discoveries" class="discoveries"></div></div><button type="button" class="ideas-toggle next-items-btn" data-action="next-items">Suggest my next items</button><button data-action="choose" data-target="test" class="browse-link">Explore all items <span>↗</span></button>
             <div class="breakpoint-card"><div class="bp-eyebrow">YOUR SURVIVAL BREAKPOINT <span>◇</span></div><strong id="breakpointNumber">+37 MR</strong><p id="breakpointExplain">Extra MR your current setup needs to survive this sequence.</p><button data-action="openBreakpoint">Why this number? <span>→</span></button><div id="thresholdLine" class="threshold-line"></div></div>
           </aside>
         </section>
@@ -665,6 +670,10 @@ if(typeof module!=='undefined'&&module.exports)module.exports=api;
  * shown next to it. */
 (function(root){
 const NOTES=[
+ {version:'0.1.3',date:'2026-12-14',title:'Ideas you can understand',notes:[
+  'Every item idea is numbered 1 to 3 and says why: the enemy\'s damage type and how the item answers it, the extra damage you deal, revives and shields, and whether it matches your build.',
+  'Spend smarter now shows only finished items, ranked by what they do in this fight per 1,000 gold, and compares them with the best expensive option (for example: about 89% of what Infinity Edge does here, for 500 g less).',
+  'New: Suggest my next items. It fills your empty slots one at a time with the item that helps most for your goal, counting the items before it, and can add them to your build.']},
  {version:'0.1.2',date:'2026-12-14',title:'Easier search and jungle pets',notes:[
   'Search finds items and champions the way players type them: nicknames (GA, BotRK, IE, LDR, TF, MF, J4), first letters of the words, any word in the name ("angel", "brute" for The Brutalizer), with or without "The", and small typos.',
   'New: a search box inside Your build and the enemy\'s items. Type a name or nickname and tap the result to fill the next empty slot.',
@@ -4469,7 +4478,7 @@ function traits(item){
 function misfit(prof,item,level,buildItems){
  const t=traits(item);if(!t)return 'unknown item';
  if(t.kind==='starter')return 'starter item';
- if(t.kind==='component'&&level>=9)return 'component';
+ if((t.kind==='component'||(root.LabItemData&&root.LabItemData.REPEATABLE&&root.LabItemData.REPEATABLE.has(item.id)))&&level>=9)return 'component';
  if(t.kind==='support'&&!prof.support)return 'support item';
  if(t.mana&&!prof.mana)return 'no mana';
  if(!prof.melee&&MELEE_ONLY.test(item.name||''))return 'melee item';
@@ -4577,12 +4586,13 @@ function restoreState(){try{let hash=location.hash;let v=hash.startsWith('#exper
 // Your build never changes when you compare: the compared slot's item is "current", the
 // experiment replaces only that slot, and the other slots count for both results.
 function midReserved(slot){return I.midBoot(s)!=='none'&&slot===5;}
-function syncBuild(){
- if(!Array.isArray(s.build)||s.build.length!==6)s.build=Array.from({length:6},(_,i)=>(s.build||[])[i]||'none');
- if(midReserved(s.swapSlot)||I.isBoot(s.build[s.swapSlot])){const free=s.build.findIndex((x,i)=>!I.isBoot(x)&&!midReserved(i));s.swapSlot=free<0?0:free;}
- const cur=s.build[s.swapSlot];s.base=cur&&!I.isBoot(cur)&&E.ITEMS[cur]?cur:'none';
- const rest=s.build.filter((_,i)=>i!==s.swapSlot&&!midReserved(i));
- s.sharedItems=Array.from({length:5},(_,i)=>rest[i]||'none');
+function syncBuild(t=s){
+ if(!Array.isArray(t.build)||t.build.length!==6)t.build=Array.from({length:6},(_,i)=>(t.build||[])[i]||'none');
+ if(midReserved(t.swapSlot)||I.isBoot(t.build[t.swapSlot])){const free=t.build.findIndex((x,i)=>!I.isBoot(x)&&!midReserved(i));t.swapSlot=free<0?0:free;}
+ const cur=t.build[t.swapSlot];t.base=cur&&!I.isBoot(cur)&&E.ITEMS[cur]?cur:'none';
+ const rest=t.build.filter((_,i)=>i!==t.swapSlot&&!midReserved(i));
+ t.sharedItems=Array.from({length:5},(_,i)=>rest[i]||'none');
+ return t;
 }
 function buildProblem(slot,id){
  if(id==='none')return null;
@@ -4917,32 +4927,86 @@ function makeTimeline(){const a=result;const svg=$('timeline');
  const side=(label,e)=>e?`<div class="detail-side"><b>${label}:</b> ${safe(e.detail||'')} <b>${fmt(e.damage)}</b> HP damage.</div>`:`<div class="detail-side"><b>${label}:</b> this hit did not happen in this build.</div>`;
  $('eventDetail').innerHTML=`<span class="detail-icon">${safe(eventLabel(active.id))}</span><div><b>${safe(active.title)}</b>${active.approx?' <span class="approx-tag" title="This hit uses a documented simplification; see Method.">approximate</span>':''} · ${safe(active.damageType||'magic')} damage.${side('Current',cur)}${side('Alternative',alt)}${active.damageType==='true'?'<div class="detail-side">True damage bypasses MR, armor and type-specific (magic or physical) shields.</div>':''}${active.hypothetical?'<div class="detail-side">This is a user-specified physical hit, reduced by armor; magic-only shields do not block it. It is not a calculated enemy attack.</div>':''}</div>`;
 }
-function makeSuggestions(){const all=E.suggestions(s);const F=window.LabItemFit;
- // Only items this champion would really build; the enemy decides the order.
- const champ=E.player(s),foe=E.encounter(s).name,prof=F?F.profile(champ.portrait,(E.threatStats(champ.id)||{}).melee):null;
+// Plain-language reasons to build an item in this fight.
+const isFinished=id=>{const it=E.ITEMS[id];return !!it&&!['component','starter'].includes(it.kind)&&!I.canRepeat(id,E.ITEMS)&&it.cost>=1000;};
+function whyLines(p,ctx){
+ const it=E.ITEMS[p.id],out=[],foe=ctx.foe,pr=ctx.profile;
+ const phys=pr.total?Math.round(pr.physical/pr.total*100):0,mag=pr.total?Math.round(pr.magic/pr.total*100):0;
+ if(p.flips)out.push(`Turns a loss into a survival against ${foe}'s burst`);
+ for(const w of p.why||[])if(/revive|Spell shield|stasis|Shields absorb|delays/.test(w))out.push(w);
+ if(it.armor>0&&phys>=35)out.push(`${foe}'s burst is ${phys}% physical: +${fmt(it.armor)} armor cuts it`);
+ if(it.mr>0&&mag>=35)out.push(`${foe}'s burst is ${mag}% magic: +${fmt(it.mr)} MR cuts it`);
+ if(p.deltaDamage>0)out.push(`+${fmt(p.deltaDamage)} damage to ${foe} from your combo and attacks`);
+ if(p.deltaHp>0&&!out.length)out.push(`+${fmt(p.deltaHp)} HP left after ${foe}'s burst`);
+ if(p.lean>0)out.push('Matches what your build already goes for');
+ return out.slice(0,3);
+}
+function candidateList(){
+ const all=E.suggestions(s),F=window.LabItemFit,champ=E.player(s);
+ const prof=F?F.profile(champ.portrait,(E.threatStats(champ.id)||{}).melee):null;
  const buildItems=(s.build||[]).filter(x=>x!=='none'&&!I.isBoot(x)).map(x=>E.ITEMS[x]).filter(Boolean);
- let opts=F?all.filter(o=>!F.misfit(prof,E.ITEMS[o.id],s.level,buildItems)):all;const fitted=!!F&&opts.length>0;if(!opts.length)opts=all;
- for(const o of opts)o.lean=F?F.leaning(E.ITEMS[o.id],buildItems):0;
+ let opts=F?all.filter(o=>!F.misfit(prof,E.ITEMS[o.id],s.level,buildItems)&&!HIDDEN_ITEMS.has(o.id)):all;const fitted=!!F&&opts.length>0;if(!opts.length)opts=all;
+ const base=O&&O.combo?O.combo(s,s.base):null,autoOk=E.autoSample(s,s.base).available!==false;
+ for(const o of opts){o.lean=F?F.leaning(E.ITEMS[o.id],buildItems):0;
+  if(base&&base.ready){const c=O.combo(s,o.id);o.deltaDamage=(c.ready?c.total-base.total:0)+(autoOk?o.deltaDamage:0);}else if(!autoOk)o.deltaDamage=0;}
+ return {opts,fitted,champ,foe:E.encounter(s).name,profile:E.damageProfile(E.simulate(s,s.base))};
+}
+function makeSuggestions(){const ctx=candidateList();let {opts}=ctx;const {fitted,champ,foe}=ctx;
  const surv=opts.filter(o=>!o.sim.dead);let picks=[],intro;
- const who=fitted?`Items ${champ.name} builds`:'Items',lean=buildItems.length?', closest to your build first when results tie':'';
- const autoOk=E.autoSample(s,s.base).available!==false;
+ const who=fitted?`Items ${champ.name} builds`:'Items';
  if(s.tab==='survive'){
   picks=[...opts].sort((a,b)=>(a.sim.dead-b.sim.dead)||(b.sim.hp-a.sim.hp)||(b.lean-a.lean)).slice(0,3);
-  intro=`${who}, ranked by HP left after ${foe}’s burst${lean}.`;
+  intro=`${who}, ranked by HP left after ${foe}’s burst.`;
  }else if(s.tab==='damage'){
-  const base=O&&O.combo?O.combo(s,s.base):null;
-  if(base&&base.ready){for(const o of opts){const c=O.combo(s,o.id);o.deltaDamage=(c.ready?c.total-base.total:0)+(autoOk?o.deltaDamage:0);}}
-  picks=(base&&base.ready)||autoOk?[...opts].sort((a,b)=>(a.sim.dead-b.sim.dead)||(b.deltaDamage-a.deltaDamage)||(b.lean-a.lean)).slice(0,3):[];
-  intro=picks.length?`${who}, ranked by the extra damage your combo and attacks deal to ${foe} (after their armor and magic resist). Items that keep you alive come first.`:'Damage estimates are off: '+champ.name+'’s attack growth is not verified for this patch.';
+  picks=[...opts].sort((a,b)=>(a.sim.dead-b.sim.dead)||(b.deltaDamage-a.deltaDamage)||(b.lean-a.lean)).slice(0,3);
+  intro=`${who}, ranked by the extra damage you deal to ${foe} after their armor and magic resist. Items that keep you alive come first.`;
  }else{
-  picks=[...(surv.length?surv:opts)].sort((a,b)=>a.cost-b.cost||b.sim.hp-a.sim.hp||(b.lean-a.lean)).slice(0,3);
-  intro=surv.length?`${who} at the lowest cost that still survive ${foe}’s burst.`:`No single item ${champ.name} builds survives this burst. Showing the cheapest.`;
+  // Spend smarter: finished items only, ranked by what they do for this fight per 1,000 gold.
+  const full=opts.filter(o=>isFinished(o.id));
+  // HP you keep and damage you deal are both health points, so they add up fairly.
+  for(const o of full){o.benefit=Math.max(0,o.deltaHp)+Math.max(0,o.deltaDamage)+(o.flips?2000:0);o.value=o.benefit/(E.ITEMS[o.id].cost/1000);}
+  const best=[...full].sort((a,b)=>b.benefit-a.benefit)[0];
+  picks=full.filter(o=>o.benefit>0&&(!best||E.ITEMS[o.id].cost<E.ITEMS[best.id].cost||o===best)).sort((a,b)=>(a.sim.dead-b.sim.dead)||(b.value-a.value)).slice(0,3);
+  for(const p of picks)if(best&&p!==best&&best.benefit>0)p.versus=`About ${Math.round(p.benefit/best.benefit*100)}% of what ${E.ITEMS[best.id].name} does here, for ${fmt(E.ITEMS[best.id].cost-E.ITEMS[p.id].cost)} g less`;
+  intro=`Finished items ${champ.name} builds, ranked by what they do against ${foe} per 1,000 gold. Good when you are behind on gold.`;
  }
  $('discoverSubtitle').textContent=intro;$('discoveryCount').textContent=`${opts.length} items fit ${champ.name} · ${surv.length} survive`;
- $('suggestions').innerHTML=picks.map(p=>{
- const item=E.ITEMS[p.id];const primary=s.tab==='damage'?signed(p.deltaDamage)+' dmg':s.tab==='budget'?fmt(p.cost)+' g':signed(p.deltaHp)+' HP';
- const status=p.flips?'Flips survival':p.sim.dead?'Still falls':'Survives';
- return `<button class="suggestion ${s.test===p.id?'selected':''}" data-action="test-item" data-item="${safe(p.id)}">${itemVisual(p.id)}<span class="suggestion-body"><strong>${safe(item.name)}</strong><small>${status} · ${safe(p.why.join(' · '))}</small></span><span class="suggestion-side"><strong>${primary}</strong><small>${s.tab==='budget'?signed(p.deltaHp)+' HP':fmt(item.cost)+' g'}</small></span></button>`}).join('')||'<p class="disc-caveat" style="padding:12px">No estimate shown for this objective.</p>';
+ $('suggestions').innerHTML=picks.map((p,n)=>{
+  const item=E.ITEMS[p.id];const primary=s.tab==='damage'?signed(p.deltaDamage)+' dmg':s.tab==='budget'?fmt(item.cost)+' g':signed(p.deltaHp)+' HP';
+  const status=p.flips?'Flips survival':p.sim.dead?'Still falls':'Survives';
+  const why=[...(p.versus?[p.versus]:[]),...whyLines(p,ctx)].slice(0,3);
+  return `<button class="suggestion ${s.test===p.id?'selected':''}" data-action="test-item" data-item="${safe(p.id)}"><span class="suggestion-rank">${n+1}</span>${itemVisual(p.id)}<span class="suggestion-body"><strong>${safe(item.name)}</strong><small>${status}${s.tab==='budget'?'':' · '+fmt(item.cost)+' g'}</small>${why.length?`<span class="suggestion-why">${why.map(w=>`<i>${safe(w)}</i>`).join('')}</span>`:''}</span><span class="suggestion-side"><strong>${primary}</strong><small>${s.tab==='budget'?signed(p.deltaHp)+' HP':''}</small></span></button>`}).join('')||'<p class="disc-caveat" style="padding:12px">No item your champion builds helps here.</p>';
+}
+// Next items: fills your empty slots one at a time with the item that helps most for your goal,
+// given everything you already have. Not a full build guide: only the next few slots.
+function nextItems(){
+ const F=window.LabItemFit,champ=E.player(s),prof=F?F.profile(champ.portrait,(E.threatStats(champ.id)||{}).melee):null;
+ const build=[...s.build],steps=[];
+ const empty=()=>build.findIndex((x,i)=>x==='none'&&!midReserved(i));
+ const evalBuild=b=>{const t=syncBuild({...s,build:[...b],sharedItems:[...s.sharedItems]});const n=I.normalized(t,E.ITEMS);t.sharedItems=n.shared;
+  const sim=E.simulate(t,t.base),c=O&&O.combo?O.combo(t,t.base):null;let a=0;try{const x=E.autoSample(t,t.base);a=x.available!==false?x.damage:0}catch{}return {dead:sim.dead,hp:sim.hp,dmg:(c&&c.ready?c.total:0)+a};};
+ let cur=evalBuild(build);
+ for(let step=0;step<3;step++){const slot=empty();if(slot<0)break;
+  const items=(b=>b.map(x=>E.ITEMS[x]).filter(Boolean))(build.filter(x=>x!=='none'&&!I.isBoot(x)));
+  const cands=Object.values(E.ITEMS).filter(it=>it.id!=='none'&&!HIDDEN_ITEMS.has(it.id)&&isFinished(it.id)&&(!F||!F.misfit(prof,it,18,items))&&!build.some(x=>I.conflicts(it.id,x,E.ITEMS)));
+  let best=null;
+  for(const it of cands){const b=[...build];b[slot]=it.id;const r=evalBuild(b);const dHp=r.hp-cur.hp,dDmg=r.dmg-cur.dmg;
+   const score=(r.dead?0:5000)+(s.tab==='damage'?dDmg+.3*dHp:s.tab==='budget'?(dHp+dDmg)/(it.cost/1000):dHp+.3*dDmg);
+   if(!best||score>best.score)best={it,score,dHp,dDmg,r,slot};}
+  if(!best)break;build[best.slot]=best.it.id;
+  const why=[];if(cur.dead&&!best.r.dead)why.push('You survive the burst with it');
+  if(best.dHp>0)why.push(`+${fmt(best.dHp)} HP left after the burst`);if(best.dDmg>0)why.push(`+${fmt(best.dDmg)} damage to ${E.encounter(s).name}`);
+  steps.push({slot:best.slot,id:best.it.id,why});cur=best.r;}
+ return steps;
+}
+function viewNextItems(){
+ const steps=nextItems(),goal=s.tab==='damage'?'your damage':s.tab==='budget'?'value for your gold':'surviving the burst';
+ const body=steps.length?`<p class="disc-lead">Your next items, one slot at a time, for <strong>${goal}</strong> against ${safe(E.encounter(s).name)}. Each pick counts the items before it.</p>
+ <div class="next-list">${steps.map((st,n)=>`<div class="next-row"><span class="suggestion-rank">${n+1}</span>${itemVisual(st.id)}<div><strong>Slot ${st.slot+1}: ${safe(E.ITEMS[st.id].name)}</strong><small>${fmt(E.ITEMS[st.id].cost)} g${st.why.length?' · '+safe(st.why.join(' · ')):''}</small></div></div>`).join('')}</div>
+ <div class="disc-buttons"><button class="button-primary" data-action="next-items-add">Add these to my build</button></div>
+ <p class="disc-caveat">Only finished items your champion builds. Change the goal at the top (survive, damage or spend smarter) to get a different order. This is not a full build guide.</p>`
+ :'<p class="disc-lead">Your build has no empty slots. Empty a slot in Your build to get a suggestion for it.</p>';
+ popup('Your next items',body,'Next items · patch '+E.PATCH);window.__nextSteps=steps;
 }
 function makeDiscoveries(){const list=E.discoveries(s);
  $('discoveries').innerHTML=list.length?`<div class="disc-title">Discoveries</div>`+list.map(d=>`<button class="discovery-line" ${d.id?`data-action="test-item" data-item="${safe(d.id)}"`:'disabled'}><span>✧</span>${safe(d.text)}</button>`).join(''):'';
@@ -5261,6 +5325,8 @@ function handleAction(b){const action=b.dataset.action;
   if(side==='enemy'){const cur=E.enemyItems(s);const i=cur.indexOf('none');if(i<0){toast('All 6 slots are full. Empty one first.');return}cur[i]=id;s.enemyItems=cur;update();viewEnemyItems();}
   else{const slot=quickAddSlot();if(slot<0){toast('All 6 slots are full. Empty one first.');return}const why=buildProblem(slot,id);if(why){toast(why+'.');return}s.build[slot]=id;update();viewInventory();}
   toast(E.ITEMS[id].name+' added.');setTimeout(()=>$('quickAddInput')?.focus(),30);return}
+ if(action==='next-items'){viewNextItems();return}
+ if(action==='next-items-add'){for(const st of window.__nextSteps||[])if(s.build[st.slot]==='none'&&!buildProblem(st.slot,st.id))s.build[st.slot]=st.id;closeModal();update();toast('Added to your build.');return}
  if(action==='enemy-items-clear'){s.enemyItems=[];update();viewEnemyItems();return}
  if(action==='focus'){document.body.classList.toggle('focus');$('focusBtn').innerHTML=document.body.classList.contains('focus')?'Expand view <span>↗</span>':'Focus view <span>↗</span>';return}
  if(action==='tab'){s.tab=b.dataset.tab;return update()}
