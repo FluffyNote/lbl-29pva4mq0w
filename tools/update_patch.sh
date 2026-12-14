@@ -28,6 +28,7 @@ curl -fsS "https://wiki.leagueoflegends.com/en-us/Module:ChampionData/data?actio
 
 python3 -I tools/update_champions.py "$WORK/champion.json" "$WORK/ChampionData.lua" "$DD" "$PATCH" --write
 python3 -I tools/update_items.py "$WORK/item.json" "$DD"
+python3 -I tools/update_profiles.py "$WORK/champion.json" "$DD"
 python3 -I tools/update_assets.py "$DD"
 
 # Version labels (only when the patch actually changed).

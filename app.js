@@ -349,7 +349,7 @@ function update(){
  const tb=E.survivalThreshold(s,s.base),tt=E.survivalThreshold(s,s.test);const pct=x=>x.reachable?x.pct+'%':'never';
  $('thresholdLine').innerHTML=`<span>Lowest starting HP that survives</span><b class="current">${pct(tb)}</b><i>→</i><b class="test">${pct(tt)}</b>`;
  $('thresholdLine').title='Current item → alternative. Same spells, same conditions, whole-percent search.';
- makeTimeline();makeSuggestions();makeDiscoveries();
+ makeTimeline();if(!$('ideasBox')||!$('ideasBox').hidden){makeSuggestions();makeDiscoveries();}
 }
 function pathFor(sim,xOf,yOf,tmax){let path=`M ${xOf(0)} ${yOf(sim.startHp)}`;
  for(let i=1;i<sim.events.length;i++){const p=sim.events[i];path+=` L ${xOf(p.time)} ${yOf(p.before)} L ${xOf(p.time)} ${yOf(Math.max(0,p.after))}`}
@@ -380,19 +380,28 @@ function makeTimeline(){const a=result;const svg=$('timeline');
  const side=(label,e)=>e?`<div class="detail-side"><b>${label}:</b> ${safe(e.detail||'')} <b>${fmt(e.damage)}</b> HP damage.</div>`:`<div class="detail-side"><b>${label}:</b> this hit did not happen in this build.</div>`;
  $('eventDetail').innerHTML=`<span class="detail-icon">${safe(eventLabel(active.id))}</span><div><b>${safe(active.title)}</b>${active.approx?' <span class="approx-tag" title="This hit uses a documented simplification; see Method.">approximate</span>':''} · ${safe(active.damageType||'magic')} damage.${side('Current',cur)}${side('Alternative',alt)}${active.damageType==='true'?'<div class="detail-side">True damage bypasses MR, armor and type-specific (magic or physical) shields.</div>':''}${active.hypothetical?'<div class="detail-side">This is a user-specified physical hit, reduced by armor; magic-only shields do not block it. It is not a calculated enemy attack.</div>':''}</div>`;
 }
-function makeSuggestions(){const opts=E.suggestions(s);const surv=opts.filter(o=>!o.sim.dead);let picks=[],intro;
+function makeSuggestions(){const all=E.suggestions(s);const F=window.LabItemFit;
+ // Only items this champion would really build; the enemy decides the order.
+ const champ=E.player(s),foe=E.encounter(s).name,prof=F?F.profile(champ.portrait,(E.threatStats(champ.id)||{}).melee):null;
+ const buildItems=(s.build||[]).filter(x=>x!=='none'&&!I.isBoot(x)).map(x=>E.ITEMS[x]).filter(Boolean);
+ let opts=F?all.filter(o=>!F.misfit(prof,E.ITEMS[o.id],s.level,buildItems)):all;const fitted=!!F&&opts.length>0;if(!opts.length)opts=all;
+ for(const o of opts)o.lean=F?F.leaning(E.ITEMS[o.id],buildItems):0;
+ const surv=opts.filter(o=>!o.sim.dead);let picks=[],intro;
+ const who=fitted?`Items ${champ.name} builds`:'Items',lean=buildItems.length?', closest to your build first when results tie':'';
  const autoOk=E.autoSample(s,s.base).available!==false;
  if(s.tab==='survive'){
-  picks=[...opts].sort((a,b)=>b.sim.hp-a.sim.hp).slice(0,3);
-  intro='Ranked by remaining HP after '+E.encounter(s).name+'’s selected burst. Only items your build can legally hold.';
+  picks=[...opts].sort((a,b)=>(a.sim.dead-b.sim.dead)||(b.sim.hp-a.sim.hp)||(b.lean-a.lean)).slice(0,3);
+  intro=`${who}, ranked by HP left after ${foe}’s burst${lean}.`;
  }else if(s.tab==='damage'){
-  picks=autoOk?[...opts].sort((a,b)=>(a.sim.dead-b.sim.dead)||(b.deltaDamage-a.deltaDamage)).slice(0,3):[];
-  intro=autoOk?'Survivors first, then indicative 4-second auto damage. Not a full fight.':'Damage estimates are off: '+E.player(s).name+'’s attack growth is not verified for this patch.';
+  const base=O&&O.combo?O.combo(s,s.base):null;
+  if(base&&base.ready){for(const o of opts){const c=O.combo(s,o.id);o.deltaDamage=(c.ready?c.total-base.total:0)+(autoOk?o.deltaDamage:0);}}
+  picks=(base&&base.ready)||autoOk?[...opts].sort((a,b)=>(a.sim.dead-b.sim.dead)||(b.deltaDamage-a.deltaDamage)||(b.lean-a.lean)).slice(0,3):[];
+  intro=picks.length?`${who}, ranked by the extra damage your combo and attacks deal to ${foe} (after their armor and magic resist). Items that keep you alive come first.`:'Damage estimates are off: '+champ.name+'’s attack growth is not verified for this patch.';
  }else{
-  picks=(surv.length?surv:opts).sort((a,b)=>a.cost-b.cost||b.sim.hp-a.sim.hp).slice(0,3);
-  intro=surv.length?'Cheapest legal items that survive this spell sequence.':'No single item survives. Showing lowest-cost options.';
+  picks=[...(surv.length?surv:opts)].sort((a,b)=>a.cost-b.cost||b.sim.hp-a.sim.hp||(b.lean-a.lean)).slice(0,3);
+  intro=surv.length?`${who} at the lowest cost that still survive ${foe}’s burst.`:`No single item ${champ.name} builds survives this burst. Showing the cheapest.`;
  }
- $('discoverSubtitle').textContent=intro;$('discoveryCount').textContent=`${opts.length} legal alternatives · ${surv.length} survive`;
+ $('discoverSubtitle').textContent=intro;$('discoveryCount').textContent=`${opts.length} items fit ${champ.name} · ${surv.length} survive`;
  $('suggestions').innerHTML=picks.map(p=>{
  const item=E.ITEMS[p.id];const primary=s.tab==='damage'?signed(p.deltaDamage)+' dmg':s.tab==='budget'?fmt(p.cost)+' g':signed(p.deltaHp)+' HP';
  const status=p.flips?'Flips survival':p.sim.dead?'Still falls':'Survives';
@@ -723,7 +732,7 @@ function handleAction(b){const action=b.dataset.action;
  if(action==='view-decision'){viewDecision();return}
  if(action==='view-offense'){viewOffense();return}
  if(action==='duel'){viewDuel();return}
- if(action==='toggle-ideas'){const open=$('ideasBox').hidden;try{localStorage.setItem('lbl:ideas',open?'1':'0')}catch{}syncIdeas();return}
+ if(action==='toggle-ideas'){const open=$('ideasBox').hidden;try{localStorage.setItem('lbl:ideas',open?'1':'0')}catch{}syncIdeas();if(open)update();return}
  if(action==='view-tradeoffs'){viewTradeoffs();return}
  if(action==='view-reliability'){viewReliability();return}
  if(action==='view-response'){viewResponse();return}

@@ -3,6 +3,12 @@
  * shown next to it. */
 (function(root){
 const NOTES=[
+ {version:'1.0',date:'2026-12-14',title:'Item ideas that fit your champion',notes:[
+  'Item ideas now only suggest items your champion would really build: AD or AP, tank, fighter, assassin, mage, marksman or support, melee or ranged, mana or no mana, crit or not. For example, Yasuo no longer gets Warmog\'s Armor or Kaenic Rookern.',
+  'Ideas follow your current build: if your items go crit, lethality, on-hit or health, similar items come first when results are close.',
+  'Survive the burst: ranked by HP left after this enemy\'s burst, so items that counter the enemy\'s damage type come first.',
+  'Keep my damage: now ranked by your full combo and basic attacks against this enemy, after their armor and magic resist, instead of a general attack sample.',
+  'Spend smarter: the cheapest items your champion builds that still survive this enemy.']},
  {version:'0.9',date:'2026-12-14',title:'Repeat components',notes:[
   'Fixed: you can now put the same component in several slots, for example two Amplifying Tomes or two Sapphire Crystals, in your build and in the enemy\'s items. Only legendary items, boots and starters stay one of each.']},
  {version:'0.8',date:'2026-12-14',title:'Duel, tutorial and the last passives',notes:[
