@@ -3,7 +3,7 @@ import os,re,base64,json
 from pathlib import Path
 from playwright.sync_api import sync_playwright
 ROOT=Path(__file__).resolve().parent
-SCRIPTS=['data/champion_stats.js','data/items_catalog.js','data/items.js','roster.js','ability_models.js','passive_models.js','data/ability_review.js','sequence_conditions.js','role_quests.js','inventory.js','item_passives.js','engine.js','offense_models.js','tradeoff_models.js','reliability_models.js','response_models.js','app.js']
+SCRIPTS=['data/champion_stats.js','data/items_catalog.js','data/items.js','roster.js','ability_models.js','passive_models.js','data/ability_review.js','sequence_conditions.js','role_quests.js','inventory.js','item_passives.js','engine.js','data/ability_cooldowns.js','offense_models.js','tradeoff_models.js','reliability_models.js','response_models.js','app.js']
 def load(page,hash_=''):
     page.route('https://**/*',lambda r:r.abort())
     html=(ROOT/'index.html').read_text().replace('<link rel="stylesheet" href="style.css">','<style>'+(ROOT/'style.css').read_text()+'</style>')
@@ -28,12 +28,11 @@ with sync_playwright() as p:
     assert page.locator('#rank_r').count()==1
     page.locator('#apInput').fill('400')
     before=page.evaluate('window.__LAB_TEST__.getResult().current.total')
-    page.locator('input[data-adv="gear"][value="ldr"]').check()
+    assert page.locator('input[data-adv="gear"]').count()==0,'penetration ticks were replaced by the enemy items'
+    page.evaluate("()=>window.__LAB_TEST__.setState({enemyItems:['ldr']})")
     after=page.evaluate('window.__LAB_TEST__.getResult().current.total')
     assert after>before,'armor penetration must increase physical damage'
-    assert page.evaluate("window.__LAB_TEST__.getState().enemyGear")==['ldr']
-    page.locator('input[data-adv="gear"][value="serylda"]').click()
-    assert page.evaluate("window.__LAB_TEST__.getState().enemyGear").__len__()==1,'one Fatality item only'
+    page.evaluate("()=>window.__LAB_TEST__.setState({enemyItems:[]})")
     # Item picker: legality reasons shown, illegal pick refused
     page.evaluate("()=>window.__LAB_TEST__.setState({opponent:'veigar',qRank:5,wRank:3,rRank:2,enemyGear:[],sharedItems:['maw','none','none','none','none'],base:'wits',test:'kaenic'})")
     page.locator('#testButton').click()
@@ -49,16 +48,15 @@ with sync_playwright() as p:
     ids=page.evaluate("window.__LAB_TEST__.getResult().test.events.map(e=>e.id)")
     assert 'R_HELD' in ids,(ids,page.evaluate('JSON.stringify(window.__LAB_TEST__.getState())'))
     # Legacy v1 share code: Ahri without eSpell key must not gain the new E hit
-    legacy={'player':'yi','opponent':'ahri','level':11,'ap':450,'hpPct':100,'q':True,'w':True,'r':True,'base':'wits','test':'maw'}
+    legacy={'player':'yi','opponent':'ahri','level':11,'ap':450,'hpPct':100,'q':True,'w':True,'r':True,'base':'wits','test':'maw','enemyGear':['void']}
     code=base64.b64encode(json.dumps(legacy).encode()).decode().rstrip('=').replace('+','-').replace('/','_')
     page2=b.new_page(viewport={'width':390,'height':844});page2.on('pageerror',lambda e:errors.append(str(e)))
     load(page2)
-    page2.locator('[data-action="nav"][data-view="notebook"]').first.click()
-    page2.locator('[data-action="import-note"]').click()
-    page2.locator('#importInput').fill('LBL:'+code)
-    page2.locator('[data-action="import-submit"]').click()
+    assert page2.evaluate('c=>window.__LAB_TEST__.openShared(c)',code)
+    assert page2.locator('[data-action="import-note"]').count()==0
     st=page2.evaluate('window.__LAB_TEST__.getState()')
     assert st['opponent']=='ahri' and st['eSpell'] is False
+    assert 'void' in st['enemyItems'] and st['enemyGear']==[],'old penetration ticks move into the enemy items'
     assert page2.evaluate('document.documentElement.scrollWidth<=window.innerWidth+1'),'mobile overflow'
     page2.screenshot(path=str(ROOT/'_v2_mobile.png'),full_page=True)
     assert not errors,errors

@@ -23,7 +23,7 @@ Python is only needed for the local server. There's no build step and no depende
 3. **Compare.** Your current item on the left, the experiment on the right. The timeline shows each hit, and you can click any hit to see the maths.
 4. **Explore.** The right panel ranks legal alternatives with a one-line reason, lists discoveries, shows your breakpoint (MR, armor or HP, depending on the damage type), and the lowest starting HP that survives.
 5. **Go deeper (optional).** *Advanced assumptions* holds enemy level and ranks, enemy items (penetration and Abyssal Mask), threat options, and Zhonya's, Garen W, Force of Nature and Jak'Sho timing. *Build inventory* fills your other five slots. *Role quests* sets quest rewards. Click the gold insight banner for the deeper popups: what changed, trade-offs, shield reliability, counterattack, and survive-then-respond.
-6. **Keep it.** *Save to notebook* (stays in this browser) or *Share experiment*, which gives a code a friend can import. Codes from v1 still load.
+6. **Keep it.** *Save to notebook* (stays in this browser) or *Share experiment*, which copies a link that opens the site with your exact setup. Older links still load.
 
 ## Patch updates
 

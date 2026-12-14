@@ -63,7 +63,7 @@ with sync_playwright() as p:
     page.locator('[data-action="load-note"]').first.click()
     assert page.evaluate('window.__LAB_TEST__.getState().enemyHpPct')==25
     page.locator('[data-action="share"]').click()
-    assert 'enemyHpPct' in page.evaluate("() => decodeURIComponent(escape(atob(document.querySelector('#shareCode').textContent.slice(4).replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-document.querySelector('#shareCode').textContent.slice(4).length%4)%4))))")
+    assert 'enemyHpPct' in page.evaluate("() => decodeURIComponent(escape(atob((document.querySelector('#shareLink').textContent.split('#experiment=')[1]).replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-document.querySelector('#shareLink').textContent.split('#experiment=')[1].length%4)%4))))")
     page.locator('[data-action="close-modal"]').click()
     page.set_viewport_size({'width':390,'height':844})
     page.locator('.insight-line').click()

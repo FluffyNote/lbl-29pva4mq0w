@@ -57,8 +57,8 @@ with sync_playwright() as p:
     notes=page.evaluate('window.__LAB_TEST__.getNotes()')
     assert notes and notes[0]['state']['enemyQuest'] and notes[0]['state']['enemyBoot']=='sorcs'
     page.locator('[data-action="share"]').click()
-    code=page.locator('#shareCode').inner_text()
-    assert code.startswith('LBL:')
+    code=page.locator('#shareLink').inner_text()
+    assert '#experiment=' in code
     page.locator('[data-action="close-modal"]').click()
     # Mobile, no horizontal scrolling, quest modal stacks vertically.
     page.set_viewport_size({'width':390,'height':844})

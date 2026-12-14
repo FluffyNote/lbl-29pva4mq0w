@@ -95,7 +95,7 @@ with sync_playwright() as p:
     assert page.evaluate('window.__LAB_TEST__.getState().opponent')=='annie'
     assert page.evaluate('window.__LAB_TEST__.getState().ap')==2500
     page.locator('[data-action="share"]').click()
-    assert page.locator('#shareCode').inner_text().startswith('LBL:')
+    assert '#experiment=' in page.locator('#shareLink').inner_text()
     page.keyboard.press('Escape')
     # Threat Window still available.
     page.locator('[data-action="openBreakpoint"]').click()

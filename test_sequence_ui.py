@@ -64,7 +64,7 @@ with sync_playwright() as p:
     assert page.evaluate('window.__LAB_TEST__.getState().physicalFollowUp')==300
     assert page.locator('.event-tab[data-event="FOLLOW_UP"]').count()==1
     page.locator('[data-action="share"]').click()
-    assert page.evaluate("() => {const code=document.querySelector('#shareCode').textContent.slice(4);return JSON.parse(decodeURIComponent(escape(atob(code.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-code.length%4)%4))))).physicalFollowUp}")==300
+    assert page.evaluate("() => {const code=document.querySelector('#shareLink').textContent.split('#experiment=')[1];return JSON.parse(decodeURIComponent(escape(atob(code.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-code.length%4)%4))))).physicalFollowUp}")==300
     page.locator('[data-action="close-modal"]').click()
     page.locator('[data-action="reset"]').click()
     assert page.locator('#pickFirst').is_visible()  # reset clears everything, champions included
