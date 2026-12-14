@@ -22,3 +22,24 @@ for(const id of ['akshan','briar','tahmkench','xinzhao','rell','renataglasc','ka
  assert(ev.length&&ev.every(e=>e.raw(1500,2500,c)>0),id);
 }
 console.log('test_duel: ok',ran,'duels',JSON.stringify(results));
+// 0.1.4: cooldown recasts, ability haste and weaving autos.
+{
+ const s={...E.DEFAULT,player:'yasuo',opponent:'poppy',level:11,veigarLevel:11,ap:0,enemyBonusAd:0,base:'none',test:'none',hpPct:100,enemyHpPct:100};
+ Object.assign(s,A.autoRanks('poppy',11));
+ const d=O.duel(s,'none');assert(d.ready);
+ const q=d.timeline.filter(h=>h.side==='you'&&/Steel Tempest/.test(h.title)).map(h=>h.time);
+ assert(q.length>=3,'Yasuo recasts Q');for(let k=1;k<q.length;k++)assert(q[k]-q[k-1]>=1.3-1e-9,'Q respects its cooldown');
+ const e=d.timeline.filter(h=>h.side==='you'&&/Sweeping Blade/.test(h.title)).map(h=>h.time);
+ for(let k=1;k<e.length;k++)assert(e[k]-e[k-1]>=6-1e-9,'E waits for its per-target timer');
+ assert(d.timeline.some(h=>h.side==='you'&&h.title==='Basic attack')&&d.timeline.some(h=>h.side==='enemy'&&h.title==='Basic attack'),'both sides weave autos');
+ assert(d.recasts.you>0&&d.recasts.enemy>0);
+ // Ability haste: more recasts with a haste item.
+ const ah=Object.keys(E.ITEMS).find(k=>E.ITEMS[k].ah>=20&&E.ITEMS[k].kind!=='component'&&(E.ITEMS[k].ad||0)>0);
+ const s2={...s,player:'ahri',opponent:'garen'};Object.assign(s2,A.autoRanks('garen',11));
+ s2.enemyHpPct=100;const low=O.duel({...s2,hpPct:100},'none');
+ const sOff={...s2};const base=O.duel(sOff,'none');
+ assert(base.haste.you===0&&low.ready);
+ if(ah){const withAh=O.duel(sOff,ah);assert(withAh.haste.you>=20,'item haste counted: '+ah);}
+ const C=require('./data/ability_cooldowns.js');assert(Object.keys(C).length>=170&&C.Ahri.Q.length===5);
+}
+console.log('test_duel 0.1.4: ok');

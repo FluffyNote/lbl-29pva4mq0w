@@ -167,15 +167,81 @@ function comboCompare(s){
  if(!current.ready||!alternative.ready)return {ready:false,reason:current.reason||alternative.reason};
  return {ready:true,current,alternative,change:alternative.total-current.total};
 }
-/* Duel: both champions start their full combo at the same moment, on one clock.
- * It reuses the two verified simulations (the enemy's burst on you, with your defenses, and your
- * combo on the enemy, with their defenses). Whoever reaches 0 HP first loses, and every hit they
- * would have landed after that moment is cancelled. Nothing else is invented: no extra basic
- * attacks after the combos, and crowd control does not delay the other side's casts. */
+/* Duel: both champions fight on one clock for up to 30 seconds.
+ * Each side opens with its verified combo, then recasts every ability as soon as its real cooldown
+ * (Riot Data Dragon, at the rank the skill order gives at that level) is back, reduced by ability
+ * haste from items. Basic attacks fill the gaps between casts at each side's attack speed.
+ * The same verified simulations are used (the enemy's damage on you with your defenses, and your
+ * damage on them with their defenses). Whoever reaches 0 HP first loses, and every hit they would
+ * have landed after that moment is cancelled. Not yet included: crowd control and ability counters.
+ * Abilities with charges, toggles or cooldowns under 2 seconds are cast once (their timing depends
+ * on charges, stacks or energy that is not modeled). */
+const CD=root.LabCooldowns||(typeof require==='function'?require('./data/ability_cooldowns.js'):null);
+const DUEL_LIMIT=30;
+// League Wiki: Sweeping Blade cannot hit the same target again for 10/9/8/7/6 s; Dark Matter is 8 s
+// before Phenomenal Evil stacks (stacks are not modeled, so the 8 s base is used).
+const CD_OVERRIDE={Yasuo:{E:[10,9,8,7,6]},Veigar:{W:[8,8,8,8,8]}};
+// Steel Tempest / Mortal Steel: cooldown 4 s, 1% shorter per 1.67% bonus attack speed, 1.33 s at least (League Wiki).
+const AS_SCALED_Q={Yasuo:true,Yone:true};
+function cooldownOf(portrait,letter,rank,ah,bonusAsPct){
+ const table=(CD_OVERRIDE[portrait]&&CD_OVERRIDE[portrait][letter])||(CD&&CD[portrait]&&CD[portrait][letter]);
+ if(!table||!(rank>0))return null;
+ let cd=Number(table[Math.min(rank,table.length)-1]);
+ if(letter==='Q'&&AS_SCALED_Q[portrait])cd=Math.max(4/3,4*(1-Math.min(2/3,Math.max(0,bonusAsPct)/167)));
+ else cd=cd*100/(100+Math.max(0,ah||0));
+ return Number.isFinite(cd)&&cd>=(letter==='Q'&&AS_SCALED_Q[portrait]?1.3:2)?cd:null;
+}
+function extendFight(model,s,base,{ah,as,bonusAsPct,critAvg}){
+ const portrait=model.portrait,out=[...base];
+ if(!base.length||model.generic)return {events:base,recasts:0,autos:0};
+ const groups={};for(const ev of base)(groups[ev.stateKey]=groups[ev.stateKey]||[]).push(ev);
+ let recasts=0;
+ for(const [key,evs] of Object.entries(groups)){
+  if(key==='pSpell')continue;
+  const letter=model.spellKeys&&model.spellKeys[key];if(!letter||!'QWER'.includes(letter))continue;
+  const cd=cooldownOf(portrait,letter,Number(s[key+'Rank'])||0,ah,bonusAsPct);if(!cd)continue;
+  const first=evs[0].time,span=evs[evs.length-1].time-first;
+  if(letter==='Q'&&AS_SCALED_Q[portrait]){
+   // Each Steel Tempest / Mortal Steel hit is its own cast: space them by the real cooldown.
+   const n=evs.length;
+   for(let k=0;k<n;k++){const i=out.indexOf(evs[k]);out[i]={...evs[k],time:first+k*cd};}
+   for(let c=1;first+c*n*cd<DUEL_LIMIT;c++)for(let k=0;k<n;k++){const t=first+(c*n+k)*cd;if(t>=DUEL_LIMIT)break;out.push({...evs[k],id:evs[k].id+'#'+c,time:t,recast:true});recasts++;}
+   continue;
+  }
+  const period=span+cd;
+  for(let c=1;first+c*period<DUEL_LIMIT;c++){for(const ev of evs){const t=ev.time+c*period;if(t<DUEL_LIMIT)out.push({...ev,id:ev.id+'#'+c,time:t,recast:true});}recasts++;}
+ }
+ // Basic attacks between casts. An attack is skipped if it would land within 0.25 s of a cast.
+ let autos=0;
+ if(as>0){
+  const casts=out.filter(e=>e.ability!==false&&!e.basicAttack).map(e=>e.time);
+  const own=out.filter(e=>e.basicAttack).map(e=>e.time);
+  for(let t=base[0].time;t<DUEL_LIMIT;t+=1/as){
+   if(casts.some(c=>Math.abs(c-t)<.25)||own.some(c=>Math.abs(c-t)<.2))continue;
+   out.push({id:'AUTO'+(++autos),stateKey:'q',time:+t.toFixed(3),title:'Basic attack',damageType:'physical',raw:(hp,maxHp,c)=>(Number(c&&c.totalAd)||0)*critAvg,ability:false,basicAttack:true,weave:true});
+  }
+ }
+ return {events:out.sort((a,b)=>a.time-b.time),recasts,autos};
+}
+function withFight(make,fn){
+ const orig=AB.getEvents;
+ AB.getEvents=function(model,st,ap,ctx){const base=orig.call(AB,model,st,ap,ctx);return make(typeof model==='object'&&model?model:AB.get(model),st,base).events;};
+ try{return fn();}finally{AB.getEvents=orig;}
+}
 function duel(s,itemId){
- const mine=combo(s,itemId);
+ const st=E.effectiveStats(s,itemId),hero=E.player(s),EI=E.enemyItemStats(s);
+ const myAh=E.INVENTORY.installed(s,itemId,E.ITEMS).reduce((a,x)=>a+(Number(E.ITEMS[x]&&E.ITEMS[x].ah)||0),0);
+ const foeAh=E.enemyItems(s).reduce((a,x)=>a+(Number(E.ITEMS[x]&&E.ITEMS[x].ah)||0),0);
+ const myAs=Math.min(2.5,st.as||0),myBonusAs=hero.as?(myAs/hero.as-1)*100:0;
+ const t=E.threatStats(E.encounter(s).id),lvl=E.enemyLevel(s),n=Math.max(0,Math.min(18,lvl)-1);
+ const foeItemAs=E.enemyItems(s).reduce((a,x)=>a+(Number(E.ITEMS[x]&&E.ITEMS[x].as)||0),0);
+ const foeBonusAs=t&&t.as?((t.asGrowth||0)*n*(0.7025+0.0175*n)+foeItemAs):0;
+ const foeAs=t&&t.as?Math.min(2.5,t.as*(1+foeBonusAs/100)):0;
+ const info={you:null,enemy:null};
+ const mine=withFight((m,sp,base)=>info.you=extendFight(m,sp,base,{ah:myAh,as:myAs,bonusAsPct:myBonusAs,critAvg:1+(st.crit||0)/100*.75}),()=>combo(s,itemId));
  if(!mine.ready)return {ready:false,reason:mine.reason};
- const theirs=E.simulate(s,itemId);
+ let theirs;
+ try{theirs=withFight((m,sp,base)=>info.enemy=extendFight(m,sp,base,{ah:foeAh,as:foeAs,bonusAsPct:foeBonusAs,critAvg:1}),()=>E.simulate(s,itemId));}catch(e){theirs=null;}
  if(!theirs||!Array.isArray(theirs.events))return {ready:false,reason:'The enemy has no modeled combo for this matchup.'};
  const inc=theirs.events.filter(e=>!e.skipped&&(e.time>0||(e.damage||0)>0)&&Number.isFinite(e.after));
  let youDie=Infinity;
@@ -183,36 +249,19 @@ function duel(s,itemId){
  let hp=mine.startHp,foeDie=Infinity;
  const out=mine.hits.map(h=>{hp-=h.damage||0;return {...h,after:Math.max(0,hp)};});
  if(mine.coversTarget&&out.length)foeDie=out[out.length-1].time;
- // After both combos: basic attacks only, until someone falls (at most 30 seconds).
- const autoHits=[];
- if(!Number.isFinite(youDie)&&!Number.isFinite(foeDie)){
-  const st=E.effectiveStats(s,itemId),lvl=E.enemyLevel(s),t=E.threatStats(E.encounter(s).id),off=E.enemyOffense(s);
-  const sample=E.autoSample(s,itemId);
-  const myAs=Math.min(2.5,st.as||0),myHit=sample&&sample.available!==false?sample.perHit:0;
-  const n=Math.max(0,Math.min(18,lvl)-1),EI=E.enemyItemStats(s);
-  const foeItemAs=E.enemyItems(s).reduce((a,x)=>a+(Number(E.ITEMS[x]&&E.ITEMS[x].as)||0),0);
-  const foeAs=t&&t.as?Math.min(2.5,t.as*(1+((t.asGrowth||0)*n*(0.7025+0.0175*n)+foeItemAs)/100)):0;
-  const myArmor=E.armorAfterPen(st.armor,{penPct:off.armorPenPct,lethality:off.lethality});
-  const foeHit=Number.isFinite(off.totalAd)?E.physical(off.totalAd,myArmor):0;
-  let mine2=out.length?out[out.length-1].after:mine.startHp,yours2=theirs.remaining;
-  let tMe=(out.length?out[out.length-1].time:0)+(myAs?1/myAs:0),tFoe=(inc.length?inc[inc.length-1].time:0)+(foeAs?1/foeAs:0);
-  const LIMIT=30;
-  while((myHit>0||foeHit>0)&&Math.min(tMe,tFoe)<=LIMIT){
-   if(myHit>0&&myAs>0&&tMe<=tFoe||!(foeHit>0&&foeAs>0)){mine2=Math.max(0,mine2-myHit);autoHits.push({side:'you',time:tMe,title:'Basic attack',damage:myHit,hpLeft:mine2});if(mine2<=0){foeDie=tMe;break;}tMe+=1/myAs;}
-   else{yours2=Math.max(0,yours2-foeHit);autoHits.push({side:'enemy',time:tFoe,title:'Basic attack',damage:foeHit,hpLeft:yours2});if(yours2<=0){youDie=tFoe;break;}tFoe+=1/foeAs;}
-  }
- }
  const tie=youDie===foeDie&&Number.isFinite(youDie);
  const end=Math.min(youDie,foeDie);
- const youLanded=out.filter(h=>h.time<=end||(tie&&h.time<=end)),theyLanded=inc.filter(e=>e.time<=end);
- let yourHp=theyLanded.length?Math.max(0,theyLanded[theyLanded.length-1].after):theirs.startHp;
- let foeHp=youLanded.length?youLanded[youLanded.length-1].after:mine.startHp;
- for(const a of autoHits){if(a.side==='you')foeHp=a.hpLeft;else yourHp=a.hpLeft;}
+ const youLanded=out.filter(h=>h.time<=end),theyLanded=inc.filter(e=>e.time<=end);
+ const yourHp=theyLanded.length?Math.max(0,theyLanded[theyLanded.length-1].after):theirs.startHp;
+ const foeHp=youLanded.length?youLanded[youLanded.length-1].after:mine.startHp;
  const winner=tie?'both':youDie<foeDie?'enemy':foeDie<youDie?'you':'none';
- const timeline=[...youLanded.map(h=>({side:'you',time:h.time,title:h.title,damage:h.damage,hpLeft:h.after,item:!!h.item})),
-  ...theyLanded.filter(e=>(e.damage||0)>0).map(e=>({side:'enemy',time:e.time,title:e.title||e.id,damage:e.damage,hpLeft:Math.max(0,e.after)})),...autoHits].sort((a,b)=>a.time-b.time);
+ const label=h=>(h.id&&/^AUTO\d/.test(h.id))||h.title==='Basic attack'?'Basic attack':h.title;
+ const timeline=[...youLanded.map(h=>({side:'you',time:h.time,title:label(h),damage:h.damage,hpLeft:h.after,item:!!h.item,recast:/#\d/.test(h.id||'')})),
+  ...theyLanded.filter(e=>(e.damage||0)>0).map(e=>({side:'enemy',time:e.time,title:label(e)||e.id,damage:e.damage,hpLeft:Math.max(0,e.after),recast:/#\d/.test(e.id||'')}))].sort((a,b)=>a.time-b.time);
+ const autoCount=timeline.filter(x=>x.title==='Basic attack').length;
  return {ready:true,winner,time:Number.isFinite(end)?end:null,yourHp,yourMaxHp:theirs.maxHp,foeHp,foeMaxHp:mine.target.maxHp,timeline,
-  cancelledYou:out.length-youLanded.length,cancelledThem:inc.filter(e=>(e.damage||0)>0).length-theyLanded.filter(e=>(e.damage||0)>0).length,autoCount:autoHits.length,approx:!!mine.approx};
+  cancelledYou:out.length-youLanded.length,cancelledThem:inc.filter(e=>(e.damage||0)>0).length-theyLanded.filter(e=>(e.damage||0)>0).length,autoCount,approx:!!mine.approx,
+  haste:{you:myAh,enemy:foeAh},recasts:{you:info.you?info.you.recasts:0,enemy:info.enemy?info.enemy.recasts:0},limit:DUEL_LIMIT};
 }
 function duelCompare(s){const current=duel(s,s.base),alternative=duel(s,s.test);
  if(!current.ready)return {ready:false,reason:current.reason};return {ready:true,current,alternative:alternative.ready?alternative:null};}

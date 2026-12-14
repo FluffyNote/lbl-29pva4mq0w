@@ -698,6 +698,8 @@ function duelVerdict(d){
  if(d.winner==='both')return {cls:'',head:'You trade kills',line:`Both fall at ${t}.`};
  return {cls:'',head:'Nobody falls in 30 s',line:`You have ${fmt(d.yourHp)} HP left, ${foe} has ${fmt(d.foeHp)} HP left.`};
 }
+function hasteLine(d){const h=d&&d.haste;if(!h)return '';const foe=E.encounter(s).name;
+ return `<p class="duel-haste">Ability haste: you ${fmt(h.you)} · ${safe(foe)} ${fmt(h.enemy)}. Cast again: you ${d.recasts.you}× · ${safe(foe)} ${d.recasts.enemy}×.</p>`;}
 function viewDuel(){
  const r=O&&O.duelCompare?O.duelCompare(s):{ready:false,reason:'Duel is not available.'};
  if(!r.ready){popup('Duel',`<p class="disc-lead">${safe(r.reason||'This matchup cannot be simulated as a duel yet.')}</p>`,'Duel · patch '+E.PATCH);return}
@@ -706,11 +708,11 @@ function viewDuel(){
  const same=s.test==='none'||s.test===s.base||!r.alternative;
  const cur=s.base==='none'?'Your build':`Your build (${E.ITEMS[s.base].name})`;
  const cards=card(r.current,cur)+(same?'':card(r.alternative,`With ${E.ITEMS[s.test].name}`));
- const rows=r.current.timeline.map(h=>`<div class="duel-row ${h.side}"><span class="duel-t">${h.time.toFixed(1)} s</span><span class="duel-who">${h.side==='you'?safe(you):safe(foe)}</span><span class="duel-hit">${safe(h.title)}${h.item?' ◆':''}</span><span class="duel-dmg">${fmt(h.damage)}</span><span class="duel-hp">${h.side==='you'?safe(foe):'You'}: ${fmt(h.hpLeft)}</span></div>`).join('');
- const body=`<p class="disc-lead">Both champions start their full combo at the same moment. Then both keep using basic attacks until one falls (up to 30 seconds).</p>
+ const rows=r.current.timeline.map(h=>`<div class="duel-row ${h.side}"><span class="duel-t">${h.time.toFixed(1)} s</span><span class="duel-who">${h.side==='you'?safe(you):safe(foe)}</span><span class="duel-hit">${safe(h.title)}${h.item?' ◆':''}${h.recast?' <small class="duel-again">again</small>':''}</span><span class="duel-dmg">${fmt(h.damage)}</span><span class="duel-hp">${h.side==='you'?safe(foe):'You'}: ${fmt(h.hpLeft)}</span></div>`).join('');
+ const body=`<p class="disc-lead">Both champions start their combo at the same moment. Each ability is cast again as soon as its real cooldown is back (ability haste from items counts), with basic attacks in between, until one falls (up to 30 seconds).</p>${hasteLine(r.current)}
  <div class="duel-cards">${cards}</div>
  <h3 class="duel-h">Hit by hit${same?'':' · your build'}</h3><div class="duel-list">${rows||'<p>No hits.</p>'}</div>
- <p class="disc-caveat">Uses the same numbers as the rest of the site: your combo with your items and passives against the enemy's defenses, and the enemy's combo (the spells you set to land) against your defenses. When one champion falls, their later hits are cancelled. Not counted: dodging, movement and range, crowd control delaying the other side's casts, and ability cooldowns coming back. ◆ marks an item effect.</p>`;
+ <p class="disc-caveat">Uses the same numbers as the rest of the site: your combo with your items and passives against the enemy's defenses, and the enemy's combo (the spells you set to land) against your defenses. When one champion falls, their later hits are cancelled. Not counted yet: dodging, movement and range, crowd control (stuns, dash stops, projectile blocks) and runes. Abilities with charges or cooldowns under 2 seconds are cast once. ◆ marks an item effect.</p>`;
  popup('Duel: '+you+' vs '+foe,body,'Duel · patch '+E.PATCH+' · an estimate, not a full game');
 }
 function viewOffense(){
