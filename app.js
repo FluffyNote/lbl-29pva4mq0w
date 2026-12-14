@@ -558,6 +558,40 @@ function renderModalList(){const q=$('itemSearch').value.trim();const S=window.L
 function closeModal(){$('modalRoot').hidden=true;$('modalRoot').innerHTML='';modalTarget=null;}
 function saveExperiment(){let notes=[];try{notes=JSON.parse(localStorage.getItem('lbl:notes')||'[]')}catch{};const entry={id:Date.now().toString(36)+Math.random().toString(36).slice(2,5),state:modelState(),date:new Date().toLocaleDateString('en-GB'),name:`${E.player(s).name} vs ${E.encounter(s).name} · ${E.ITEMS[s.base].name} → ${E.ITEMS[s.test].name}`,desc:`${adThreat()?fmt(s.enemyBonusAd)+' bonus AD':fmt(s.ap)+' AP'} · ${s.hpPct}% HP · Level ${s.level}`};notes.unshift(entry);notes=notes.slice(0,30);try{localStorage.setItem('lbl:notes',JSON.stringify(notes))}catch{};toast('Experiment added to your notebook.');}
 function getNotes(){try{return JSON.parse(localStorage.getItem('lbl:notes')||'[]')}catch{return []}}
+// Draft helper: which champion fits this draft best (draft.js). Saved on this device.
+const DRAFT_KEY='lbl:draft';let draftResult=null;
+function loadDraft(){let d={};try{d=JSON.parse(localStorage.getItem(DRAFT_KEY)||'{}')||{};}catch{}const ids=new Set(E.ROSTER_LIST.map(c=>c.id));const fix=(a,n)=>Array.from({length:n},(_,i)=>ids.has(a&&a[i])?a[i]:'');
+ return {role:['top','jungle','mid','bot','support'].includes(d.role)?d.role:'mid',allies:fix(d.allies,4),enemies:fix(d.enemies,5),lane:ids.has(d.lane)?d.lane:''};}
+function saveDraft(d){try{localStorage.setItem(DRAFT_KEY,JSON.stringify(d));}catch{}}
+function draftView(){const d=loadDraft(),DR=window.LabDraft;const P=$('draftPanel');if(!DR){P.innerHTML='<p>The draft helper could not load.</p>';return;}
+ const champs=[...E.ROSTER_LIST].sort((a,b)=>a.name.localeCompare(b.name));
+ const sel=(attr,i,cur,label)=>`<select data-draft="${attr}" data-i="${i}" aria-label="${safe(label)}"><option value="">${safe(label)}</option>${champs.map(c=>`<option value="${safe(c.id)}" ${cur===c.id?'selected':''}>${safe(c.name)}</option>`).join('')}</select>`;
+ const roles=Object.entries({top:'Top',jungle:'Jungle',mid:'Mid',bot:'Bot',support:'Support'});
+ const chosen=d.enemies.filter(Boolean);
+ P.innerHTML=`<div class="section-label">DRAFT HELPER / BETA</div><h1>Which champion fits<br><em>this draft?</em></h1>
+ <p class="disc-lead">Enter your position, your team and the enemy team. Every champion that plays your position is scored on your lane duel, what your team is missing, and how it fights each enemy.</p>
+ <div class="draft-form">
+  <div class="draft-col"><b>Your position</b><div class="draft-roles">${roles.map(([k,v])=>`<button class="draft-role ${d.role===k?'active':''}" data-action="draft-role" data-role="${k}">${v}</button>`).join('')}</div>
+   <b>Your team (optional)</b>${d.allies.map((x,i)=>sel('ally',i,x,'Teammate '+(i+1))).join('')}</div>
+  <div class="draft-col"><b>Enemy team</b>${d.enemies.map((x,i)=>sel('enemy',i,x,'Enemy '+(i+1))).join('')}
+   <b>Your lane opponent</b><select data-draft="lane" aria-label="Your lane opponent"><option value="">Guess from positions</option>${chosen.map(id=>`<option value="${safe(id)}" ${d.lane===id?'selected':''}>${safe(E.ROSTER_LIST.find(c=>c.id===id).name)}</option>`).join('')}</select></div>
+ </div>
+ <div class="disc-buttons"><button class="button-primary" data-action="draft-run" ${chosen.length?'':'disabled'}>Find my best pick</button><button class="button-secondary" data-action="draft-clear">Clear</button></div>
+ <div id="draftResults">${draftResult?draftResultsHtml(draftResult):chosen.length?'':'<p class="disc-caveat">Add at least one enemy to start.</p>'}</div>
+ <p class="disc-caveat">How the score works: lane 50% (the 1v1 duel against your lane opponent at minutes 5, 10, 15 and 25, both with the typical build, level, runes and spells for that minute), your team 25% (AD and AP balance, a frontline and crowd control, from the League Wiki's champion ratings), the enemy team 25% (the 1v1 duel at minute 15 against each other enemy). It is not based on win rates or popularity, and a standing duel leaves out dodging, range and teamfights. Positions come from the League Wiki.</p>`;}
+function draftResultsHtml(r){const O2=window.LabOffense,C={};for(const c of E.ROSTER_LIST)C[c.id]=c;
+ if(!r.picks.length)return '<p class="disc-caveat">No champion for this position could be scored against this draft.</p>';
+ const bar=(label,v)=>`<div class="draft-bar"><span>${label}</span><i><em style="width:${Math.max(2,Math.min(100,v)).toFixed(0)}%"></em></i><b>${Math.round(v)}</b></div>`;
+ const itemsTxt=p=>[...p.setup.items.map(x=>E.ITEMS[x]?.name).filter(Boolean),...(p.setup.boots&&Q.BOOTS[p.setup.boots]?[Q.BOOTS[p.setup.boots].name]:[])].join(' → ');
+ return `<p class="draft-sum">Best ${safe({top:'top',jungle:'jungle',mid:'mid',bot:'bot',support:'support'}[r.role])} picks${r.lane?` against <b>${safe(C[r.lane].name)}</b>`:''} out of ${r.considered} champions.</p>`+r.picks.map((p,n)=>`<div class="draft-pick">
+  <div class="draft-head"><span class="suggestion-rank">${n+1}</span><img class="roster-face" src="${img('champion',p.portrait)}" alt=""><div><strong>${safe(p.name)}</strong><small>Score ${Math.round(p.score)} of 100</small></div></div>
+  ${bar('Lane',p.lane)}${bar('Your team',p.team)}${bar('Enemy team',p.vsTeam)}
+  <ul class="draft-why">${p.reasons.map(x=>`<li>${safe(x)}</li>`).join('')}</ul>
+  ${p.laneRows.length?`<div class="draft-lane">${p.laneRows.map(x=>`<span class="${x.margin>0?'win':'loss'}">Min ${x.minute} · L${x.level}: ${x.margin>0?'ahead':'behind'}</span>`).join('')}</div>`:''}
+  <p class="draft-setup"><b>Typical setup:</b> ${safe(p.setup.keystone==='none'?'Keystone not modeled':O2.KEYSTONES[p.setup.keystone])} · ${safe(p.setup.spells.map(x=>O2.SPELLS[x]).join(' + '))}<br><b>Item path:</b> ${safe(itemsTxt(p))}</p>
+  <div class="disc-buttons"><button class="button-secondary" data-action="draft-open" data-id="${safe(p.id)}">Open in the lab${r.lane?' vs '+safe(C[r.lane].name):''}</button></div></div>`).join('');}
+function runDraft(){const d=loadDraft(),DR=window.LabDraft;if(!DR)return;const box=$('draftResults');if(box)box.innerHTML='<p class="disc-lead">Running duels for every champion in this position…</p>';
+ setTimeout(()=>{try{draftResult=DR.rank({role:d.role,allies:d.allies,enemies:d.enemies,lane:d.lane,limit:5});}catch(e){draftResult={picks:[],considered:0,role:d.role,lane:''};}if($('draftResults'))$('draftResults').innerHTML=draftResultsHtml(draftResult);},30);}
 function noteView(){const notes=getNotes();$('notebookPanel').innerHTML=`<div class="section-label">YOUR EXPERIMENT JOURNAL / LOCAL</div><h1>Keep the discoveries<br><em>worth revisiting.</em></h1><p class="lead">Every experiment records its patch, champion levels, spell choices and build branch. Saves stay in this browser—no account needed.</p>${notes.length?`<div class="notebook-list">${notes.map((n,i)=>`<article class="note-card"><div class="note-index">EXPERIMENT ${String(i+1).padStart(2,'0')} <span style="float:right;color:#7d8ba0">${safe(n.date)}</span></div><h3>${safe(n.name)}</h3><p>${safe(n.desc)} · Patch ${safe(n.state&&n.state.patch||'26.21')}</p><div class="note-actions"><button data-action="load-note" data-id="${safe(n.id)}">Load experiment →</button><button data-action="delete-note" data-id="${safe(n.id)}">Remove</button></div></article>`).join('')}</div>`:`<div class="empty-note"><div style="font-size:42px;color:#cab37b">✧</div><h3>Your notebook is ready.</h3><p>When you find a build change that interests you, save it from the Lab.</p><button class="button-primary" data-action="nav" data-view="lab">Start experimenting →</button></div>`}`;}
 function methodView(){const enemy=E.encounter(s),hero=E.player(s);const support=E.getSupport(s);
  const links=E.SOURCES.map(src=>`<a href="${safe(src.url)}" target="_blank" rel="noopener noreferrer">${safe(src.label)} ↗</a>`).join('');
@@ -578,7 +612,7 @@ function methodView(){const enemy=E.encounter(s),hero=E.player(s);const support=
  <div class="method-card"><div class="section-label">03 / THREAT MODELS</div><h3>What each threat does here</h3><ul class="threat-list">${threats}</ul></div>
  <div class="method-card"><div class="section-label">04 / INTERPRET RESULTS</div><h3>What the outcome actually says</h3><p>“Survives” means ${safe(hero.name)} finishes the selected, deterministic sequence above 0 HP under the entered assumptions. It does <strong>not</strong> mean you win the fight. If a matchup is not modeled, no verdict is shown at all.</p></div>
  <div class="method-card"><div class="section-label">05 / SOURCES & VERSION</div><h3>Model ledger — patch ${safe(E.PATCH)}</h3><p>Data is versioned: champion stats ${safe(E.STATS.PATCH)} (Data Dragon ${safe(E.STATS.DD_VERSION)}), abilities verified for ${safe(A.VERIFIED)}. When Riot publishes a newer patch, the app tells you instead of silently mixing versions.</p><div class="source-list">${links}</div></div></div>`;}
-function navigate(v){view=v;document.querySelectorAll('.rail-link').forEach(b=>b.classList.toggle('active',b.dataset.view===v));$('labPanel').hidden=v!=='lab';$('notebookPanel').hidden=v!=='notebook';$('methodPanel').hidden=v!=='method';$('breadcrumb').textContent=v==='lab'?'/ THE EXPERIMENT':v==='notebook'?'/ NOTEBOOK':'/ MODEL LEDGER';if(v==='notebook')noteView();if(v==='method')methodView();window.scrollTo({top:0,behavior:'smooth'});}
+function navigate(v){view=v;document.querySelectorAll('.rail-link').forEach(b=>b.classList.toggle('active',b.dataset.view===v));$('labPanel').hidden=v!=='lab';$('notebookPanel').hidden=v!=='notebook';if($('draftPanel'))$('draftPanel').hidden=v!=='draft';$('methodPanel').hidden=v!=='method';$('breadcrumb').textContent=v==='lab'?'/ THE EXPERIMENT':v==='notebook'?'/ NOTEBOOK':v==='draft'?'/ DRAFT':'/ MODEL LEDGER';if(v==='notebook')noteView();if(v==='draft')draftView();if(v==='method')methodView();window.scrollTo({top:0,behavior:'smooth'});}
 
 // The original lab is intentionally unchanged. Deep explanations live in popups.
 function chooseChampion(side){
@@ -942,6 +976,10 @@ function handleAction(b){const action=b.dataset.action;
  if(action==='enemy-items-clear'){s.enemyItems=[];update();viewEnemyItems();return}
  if(action==='share-image'){shareImage();return}
  if(action==='favs'){viewFavs();return}
+ if(action==='draft-role'){const d=loadDraft();d.role=b.dataset.role;saveDraft(d);draftResult=null;draftView();return}
+ if(action==='draft-run'){runDraft();return}
+ if(action==='draft-clear'){saveDraft({});draftResult=null;draftView();return}
+ if(action==='draft-open'){const d=loadDraft(),r=draftResult;const lane=r&&r.lane;s.playerRole=d.role;if(lane){s.enemyRole=d.role;handleAction({dataset:{action:'pick-opponent',opponent:lane}});}handleAction({dataset:{action:'pick-player',player:b.dataset.id}});navigate('lab');if(lane)toast('Opened '+E.player(s).name+' vs '+E.encounter(s).name+'. Use Duel or Fill in a typical build to go deeper.');return}
  if(action==='fav-save'){saveFav();if($('modalRoot')&&!$('modalRoot').hidden&&document.querySelector('.fav-list'))viewFavs();return}
  if(action==='fav-open'){const f=loadFavs()[Number(b.dataset.fav)];if(f&&openShared(f.code)){closeModal();toast('Opened '+f.name+'.');}return}
  if(action==='fav-remove'){const list=loadFavs();list.splice(Number(b.dataset.fav),1);storeFavs(list);renderFavCount();viewFavs();return}
@@ -1055,6 +1093,7 @@ function wire(){
   if(el?.dataset?.jungle){if(el.dataset.jungle==='pet')setPet(el.value,s.jungle.pet==='none'?0:s.jungle.stage);else setPet(s.jungle.pet,Number(el.value));update();viewInventory();return;}
   if(el?.hasAttribute?.('data-skill-order')){s.skillOrder=/^[QWE]{2}$/.test(el.value)?el.value:'auto';update();if(document.querySelector('.duel-runes'))viewDuel();return;}
   if(el?.dataset?.duelRune){s.runes={...(s.runes||{}),[el.dataset.duelRune]:el.value};update();viewDuel();return;}
+  if(el?.dataset?.draft){const d=loadDraft(),i=Number(el.dataset.i);if(el.dataset.draft==='ally')d.allies[i]=el.value;else if(el.dataset.draft==='enemy'){d.enemies[i]=el.value;if(d.lane&&!d.enemies.includes(d.lane))d.lane='';}else d.lane=el.value;saveDraft(d);draftResult=null;draftView();return;}
   if(el?.hasAttribute?.('data-typical-minute')){typicalMinute=Number(el.value)||15;return;}
   if(el?.hasAttribute?.('data-enemy-slot')){
    const cur=E.enemyItems(s);cur[Number(el.dataset.enemySlot)]=el.value;s.enemyItems=cur;s.enemyItems=E.enemyItems(s);update();viewEnemyItems();return;

@@ -3,6 +3,11 @@
  * shown next to it. */
 (function(root){
 const NOTES=[
+ {version:'0.2.6',date:'2026-12-15',title:'Draft helper (beta)',notes:[
+  'New: the Draft tab. Pick your position, add your teammates and the enemy team, and it ranks the champions that play your position for this draft.',
+  'Each champion gets a score from three parts: the lane duel against your lane opponent at minutes 5, 10, 15 and 25 (half the score), what your team is missing such as a frontline, crowd control or the other damage type (a quarter), and how it fights each other enemy at minute 15 (a quarter).',
+  'Every pick shows why it was chosen, its typical keystone, summoner spells and item path, and a button to open that matchup in the lab.',
+  'It uses this site\'s own duels with typical builds and champion data from the League Wiki. It does not use win rates, and it cannot judge things a standing duel misses, like ganks, poke or team fights.']},
  {version:'0.2.5',date:'2026-12-15',title:'Ability and item healing in duels',notes:[
   'Duels now count self-healing from champion abilities, for you and the enemy: Vladimir, Aatrox, Darius, Warwick, Fiora, Illaoi, Briar, Sylas, Irelia, Renekton, Naafiri, Volibear, Xin Zhao, Ekko, Yorick, Tahm Kench, Trundle, Senna, Smolder, Cassiopeia, Zaahen, Ambessa, Hecarim, Gragas, Camille, Morgana, Gwen, Viego, Bel\'Veth, Nasus and Olaf. Numbers come from the League Wiki.',
   'Item healing too: Dusk and Dawn, Sundered Sky, Unending Despair, and Spirit Visage now adds 25% to every heal. Abilities that apply life steal (Warwick Q and R, Volibear W, Senna Q and others) now count your life steal items.',

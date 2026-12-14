@@ -306,3 +306,22 @@ body.simple .lab-grid{grid-template-columns:minmax(237px,320px) minmax(0,1fr)}
 .simple-panel .duel-h{margin-top:20px}
 .duel-share{display:flex;justify-content:flex-end;margin:10px 0 0}
 .typical-box select,.jungle-box select{color:#e6e4e3;background:#232c3c;border:1px solid #414d61;border-radius:8px;padding:8px}
+.draft-form{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:14px 0}
+.draft-col{display:flex;flex-direction:column;gap:8px;background:#141b27;border:1px solid #2b3546;border-radius:12px;padding:12px}
+.draft-col b{font-size:12px;color:#d5b98d;margin-top:4px}
+.draft-col select{color:#e6e4e3;background:#232c3c;border:1px solid #414d61;border-radius:8px;padding:8px}
+.draft-roles{display:flex;flex-wrap:wrap;gap:6px}
+.draft-role{background:#1a2230;border:1px solid #384355;border-radius:50px;color:#cfd6e0;padding:6px 12px;cursor:pointer}
+.draft-role.active{background:#d5b98d;color:#14161c;border-color:#d5b98d;font-weight:600}
+.draft-sum{color:#cfd6e0;margin:16px 0 8px}
+.draft-pick{background:#141b27;border:1px solid #2b3546;border-radius:12px;padding:12px 14px;margin:10px 0}
+.draft-head{display:flex;align-items:center;gap:10px;margin-bottom:8px}.draft-head img{width:40px;height:40px;border-radius:8px}
+.draft-head strong{display:block;color:#f0ede6}.draft-head small{color:#9aa6b7}
+.draft-bar{display:grid;grid-template-columns:90px 1fr 32px;align-items:center;gap:8px;font-size:12px;color:#cfd6e0;margin:3px 0}
+.draft-bar i{display:block;height:6px;background:#232c3c;border-radius:4px;overflow:hidden}.draft-bar em{display:block;height:100%;background:#d5b98d;border-radius:4px}
+.draft-bar b{text-align:right;font-weight:600}
+.draft-why{margin:8px 0;padding-left:18px;color:#cfd6e0;font-size:12.5px;line-height:1.5}
+.draft-lane{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.draft-lane span{font-size:11px;padding:3px 8px;border-radius:50px;border:1px solid #384355}
+.draft-lane .win{color:#7fd1ae;border-color:#2f5b4b}.draft-lane .loss{color:#e58b8b;border-color:#5b2f36}
+.draft-setup{font-size:12px;color:#aab4c3;line-height:1.5;margin:6px 0}
+@media (max-width:700px){.draft-form{grid-template-columns:1fr}}
