@@ -283,7 +283,7 @@ function simulate(s,itemId,options={}){
  // Shields: {id,label,types:'all'|Set,initial,used,start,duration,decay}
  const shields=[];
  const addShield=(id,label,amount,types,time,duration=Infinity,decay=false)=>{if(amount>0)shields.push({id,label,types,initial:amount*shieldMult,used:0,start:time,duration,decay});};
- const available=(sh,t)=>{if(t>sh.start+sh.duration+1e-9)return 0;const cap=sh.decay?sh.initial*Math.max(0,1-(t-sh.start)/sh.duration):sh.initial;return Math.max(0,cap-sh.used);};
+ const available=(sh,t)=>{if(t>sh.start+sh.duration+1e-9||t<sh.start-1e-9)return 0;const cap=sh.decay?sh.initial*Math.max(0,1-(t-sh.start)/sh.duration):sh.initial;return Math.max(0,cap-sh.used);};
  const shieldTotal=t=>shields.reduce((a,sh)=>a+available(sh,t),0);
  if(itemShieldsEnabled&&has('kaenic'))addShield('kaenic','Kaenic Rookern',.15*maxHp,new Set(['magic']),0);
  if(teleportShieldEnabled&&stats.quest.teleportShield)addShield('teleport','Empowered Teleport',.35*maxHp,'all',0,10);
@@ -331,7 +331,7 @@ function simulate(s,itemId,options={}){
  const dval=(f,c)=>ABILITIES.defenseValue(f,c);
  if(RU.keystone==='aftershock'&&RU.aftershockAt!=='none'){const t0=RU.aftershockAt==='start'?0:firstTime(RU.aftershockAt);if(t0!==null){const cap=byLevel(80,150,stats.level);resWins.push({start:t0,end:t0+2.5,armor:Math.min(cap,45+.75*stats.bonusArmor),mr:Math.min(cap,45+.75*stats.bonusMr),label:'Aftershock'});defLog.push({time:t0,label:'Aftershock'});}}
  // Summoner spells (League Wiki spell data, patch 26.24): Barrier, Heal, Exhaust on the enemy.
- const SU=s.summoners&&typeof s.summoners==='object'?s.summoners:{};const sumAt=k=>typeof SU[k]==='string'&&SU[k]!=='none'?(SU[k]==='start'?0:firstTime(SU[k])):null;const sLv=clamp(stats.level||s.level,1,18);
+ const SU=s.summoners&&typeof s.summoners==='object'?s.summoners:{};const sumAt=k=>typeof SU[k]==='string'&&SU[k]!=='none'?(SU[k]==='start'?0:/^t:[0-9.]+$/.test(SU[k])?Number(SU[k].slice(2)):firstTime(SU[k])):null;const sLv=clamp(stats.level||s.level,1,18);
  // Jungle pet, fully evolved Mosstomper (League Wiki, Smite): a 75-330 shield that lasts until broken.
  {const J=s.jungle;if(J&&J.pet==='moss'&&J.stage===2)addShield('mosstomper',"Mosstomper's Courage",75+255*(sLv-1)/17,'all',0);}
  {const b=sumAt('barrierAt');if(b!==null)addShield('barrier','Barrier',100+360*(sLv-1)/17,'all',b,2.5);
@@ -434,6 +434,7 @@ function simulate(s,itemId,options={}){
   for(const f of flats){if(event.kind==='hit'&&[].concat(f.types).includes(damageType)){const cut=Math.min(f.amount,f.cap*rawIn);rawIn-=cut;if(cut>0)notes.push(f.label+' −'+Math.round(cut)+' before resists');}}
   let mitigated=damageType==='true'?rawIn:damageType==='physical'?physical(rawIn,effArmor):magic(rawIn,effMr)*(1+off.magicAmp);
   if(foeT&&event.kind==='hit'){const m=foeT.amp(event,time,hp,maxHp,stats.bonusHp,allEvents.length?allEvents[0].time:0);if(m!==1){mitigated*=m;notes.push('Enemy items +'+Math.round((m-1)*100)+'%');}}
+  if(event.dmgMult&&event.kind==='hit'){mitigated*=event.dmgMult;notes.push('Exhaust −'+Math.round((1-event.dmgMult)*100)+'%');}
   if(event.runeAmp&&event.kind==='hit'){const m=event.runeAmp(hp,maxHp);if(m!==1){mitigated*=m;notes.push('Enemy runes +'+Math.round((m-1)*100)+'%');}}
   if(plating&&event.basicAttack){mitigated*=1-plating;notes.push('Plating −10%');}
   if(has('i3082')&&event.basicAttack&&event.kind==='hit'){const cut=Math.min(15,.2*mitigated);mitigated-=cut;reduceAmount+=cut;notes.push("Warden's Mail −"+Math.round(cut));}

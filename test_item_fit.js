@@ -13,6 +13,11 @@ assert(!fits('ahri','Infinity Edge')&&fits('ahri',"Zhonya's Hourglass"),'Ahri: A
 assert(!fits('yi','Edge of Night')&&fits('yi','Edge of Night',['Edge of Night'].slice(0,0))===false,'Yi: no lethality by default');
 assert(!fits('garen',"Rod of Ages"),'Garen: no mana items');
 assert(fits('garen',"Sterak's Gage")&&fits('garen',"Dead Man's Plate"),'Garen: bruiser and tank items');
+// Crit limit: Yasuo and Yone stop at 2 crit items (their passive doubles crit); everyone else at 3.
+assert(!fits('yasuo','Infinity Edge',['Mortal Reminder','Stormrazor']),'Yasuo: no third crit item');
+assert(fits('yasuo','Infinity Edge',['Stormrazor']),'Yasuo: second crit item is fine');
+assert(fits('jinx','Infinity Edge',['Stormrazor','Mortal Reminder']),'Jinx: third crit item is fine');
+assert(!fits('jinx','Infinity Edge',['Stormrazor','Mortal Reminder','The Collector']),'Jinx: no fourth crit item');
 // Every champion has a real choice.
 for(const c of E.ROSTER_LIST){const p=F.profile(c.portrait,(E.threatStats(c.id)||{}).melee);
  assert(Object.values(E.ITEMS).filter(i=>i.id!=='none'&&!F.misfit(p,i,11,[])).length>=15,c.id);}

@@ -58,7 +58,9 @@ function fixState(raw){
  if(!Array.isArray(s.build))s.build=[s.base||'none',...s.sharedItems];
  s.build=Array.from({length:6},(_,i)=>{const x=s.build[i];return typeof x==='string'&&(I.isBoot(x)||Object.hasOwn(E.ITEMS,x))?x:'none';});
  s.swapSlot=Number.isInteger(s.swapSlot)&&s.swapSlot>=0&&s.swapSlot<6?s.swapSlot:0;
- {const J=s.jungle&&typeof s.jungle==='object'?s.jungle:{};s.jungle={pet:['scorch','moss','gust'].includes(J.pet)?J.pet:'none',stage:[0,1,2].includes(J.stage)?J.stage:0,smite:J.smite!==false};}
+ {const J=s.jungle&&typeof s.jungle==='object'?s.jungle:{};s.jungle={pet:['scorch','moss','gust'].includes(J.pet)?J.pet:'none',stage:[0,1,2].includes(J.stage)?J.stage:0,smite:J.smite!==false};
+  // Jungle pets belong to junglers only: an older link with a pet and no position becomes Jungle; any other position drops the pet.
+  if(s.jungle.pet!=='none'){const r=Q.normalizeRole(s.playerRole);if(r==='none')s.playerRole='jungle';else if(r!=='jungle'){s.build=s.build.map(x=>['i1101','i1102','i1103','i1105','i1106','i1107'].includes(x)?'none':x);s.jungle={pet:'none',stage:0,smite:true};}}}
  s.forceStacks=E.clamp(s.forceStacks,0,8);s.inCombat=!!s.inCombat;s.enemyLevelLinked=s.enemyLevelLinked!==false;
  for(const k of ['zhonyaAt','locketAt','garenW'])if(typeof s[k]!=='string')s[k]='none';
  if(!s.consumables||typeof s.consumables!=='object'||Array.isArray(s.consumables))s.consumables={};else for(const [k,v] of Object.entries(s.consumables))if(typeof v!=='string')delete s.consumables[k];
@@ -283,10 +285,10 @@ function setPet(pet,stage){
   if(slot<0){toast('Your 6 slots are full. The pet item needs a slot until it is fully evolved.');s.jungle={...s.jungle,pet:'none',stage:0};return;}
   s.build[slot]=PETS[pet].item;}
 }
-function jungleBox(){const J=s.jungle;const stages=['Not evolved','Evolved once (Smite hits champions)','Fully evolved (item consumed, buff kept)'];
+function jungleBox(){if(Q.normalizeRole(s.playerRole)!=='jungle')return '';const J=s.jungle;const stages=['Not evolved','Evolved once (Smite hits champions)','Fully evolved (item consumed, buff kept)'];
  return `<div class="jungle-box"><b>Jungle pet</b><div class="jungle-row"><select id="petSelect" data-jungle="pet" aria-label="Jungle pet"><option value="none">No jungle pet</option>${Object.entries(PETS).map(([k,p])=>`<option value="${k}" ${J.pet===k?'selected':''}>${safe(p.name)}</option>`).join('')}</select>
  ${J.pet==='none'?'':`<select id="petStage" data-jungle="stage" aria-label="Pet evolution">${stages.map((t,i)=>`<option value="${i}" ${J.stage===i?'selected':''}>${safe(t)}</option>`).join('')}</select>`}</div>
- ${J.pet==='none'?'<small>Jungling? Pick your pet. Once it evolves, Smite can hit the enemy, and the full evolution adds its buff.</small>':`<small>${J.stage>=1?'Smite on the enemy: 80 to 160 true damage (by level), used at the start of your combo. ':''}${J.stage===2?safe(PETS[J.pet].buff):'The pet item takes one of your slots until it is fully evolved.'}</small>`}</div>`;}
+ ${J.pet==='none'?'<small>Jungling? Pick your pet. Once it evolves, Smite can hit the enemy, and the full evolution adds its buff.</small>':`<small>${J.stage>=1?'Unleashed Smite on the enemy: 40 true damage and a short slow, used at the start of your combo. ':''}${J.stage===2?safe(PETS[J.pet].buff):'The pet item takes one of your slots until it is fully evolved.'}</small>`}</div>`;}
 function viewInventory(){
  const snap=I.summary(s,s.base,E.ITEMS),comparison=I.summary(s,s.test,E.ITEMS);
  const bootOptions=Object.entries(Q.BOOTS).filter(([id])=>id!=='none').map(([id,b])=>({id:'boot:'+id,name:b.name}));
@@ -508,6 +510,8 @@ function nextItems(){
  return steps;
 }
 function viewNextItems(){
+ // The first item depends on your plan for the game, so it comes from you; the next ones build on it.
+ if(!s.build.some(x=>x!=='none'&&!I.isBoot(x)&&isFinished(x))){popup('Your next items','<p class="disc-lead">Pick your first item first. Your next items depend on what you start with (for example, a second crit item only makes sense after the first one).</p><div class="disc-buttons"><button class="button-primary" data-action="inventory">Pick my first item</button></div>','Next items · patch '+E.PATCH);window.__nextSteps=[];return;}
  const steps=nextItems(),goal=s.tab==='damage'?'your damage':s.tab==='budget'?'value for your gold':'surviving the burst';
  const body=steps.length?`<p class="disc-lead">Your next items, one slot at a time, for <strong>${goal}</strong> against ${safe(E.encounter(s).name)}. Each pick counts the items before it.</p>
  <div class="next-list">${steps.map((st,n)=>`<div class="next-row"><span class="suggestion-rank">${n+1}</span>${itemVisual(st.id)}<div><strong>Slot ${st.slot+1}: ${safe(E.ITEMS[st.id].name)}</strong><small>${fmt(E.ITEMS[st.id].cost)} g${st.why.length?' · '+safe(st.why.join(' · ')):''}</small></div></div>`).join('')}</div>
@@ -724,14 +728,19 @@ function skillOrderSelect(attr){const hero=E.player(s);if(!A.canChooseOrder||!A.
  const opts=[['auto',`Usual (${usual.split('').join(' > ')})`],...['QW','QE','WQ','WE','EQ','EW'].map(o=>[o,`Max ${o[0]}, then ${o[1]}`])];
  return `<select ${attr}>${opts.map(([v,t])=>`<option value="${v}" ${cur===v?'selected':''}>${safe(t)}</option>`).join('')}</select>`;}
 function duelRunesHtml(you,foe){const r=s.runes||{},O2=window.LabOffense;if(!O2||!O2.KEYSTONES)return '';
- const opt=(map,cur,none)=>[['none',none],...Object.entries(map)].map(([v,t])=>`<option value="${safe(v)}" ${cur===v?'selected':''}>${safe(t)}</option>`).join('');
- const ks=v=>typeof v==='string'?v:'none';
- const side=(pre,name)=>{const k=x=>pre?pre+x[0].toUpperCase()+x.slice(1):x;const cur=ks(r[k('keystone')]);
-  return `<div class="duel-rune-side"><b>${safe(name)}</b><label><span>Keystone</span><select data-duel-rune="${k('keystone')}">${opt(O2.KEYSTONES,cur,'None / other')}</select></label>
-  <label><span>Damage rune</span><select data-duel-rune="${k('damageRune')}">${opt(O2.DAMAGE_RUNES,ks(r[k('damageRune')]),'None')}</select></label>
-  ${!pre&&skillOrderSelect('data-skill-order')?`<label><span>Skill order</span>${skillOrderSelect('data-skill-order')}</label>`:''}
-  ${cur==='darkharvest'?`<label><span>Souls</span><select data-duel-rune="${k('harvestSouls')}">${[0,5,10,15,20,30,40,50].map(n=>`<option value="${n}" ${Number(r[k('harvestSouls')]||0)===n?'selected':''}>${n}</option>`).join('')}</select></label>`:''}</div>`;};
- return `<div class="duel-runes">${side('',you)}${side('enemy',foe)}</div>`;}
+ // Every choice starts on "Typical": the usual keystone for the champion's class and the usual spells for its position.
+ const opt=(map,cur,typ,none)=>[['auto',`Typical: ${typ==='none'?none:map[typ]}`],['none',none],...Object.entries(map)].map(([v,t])=>`<option value="${safe(v)}" ${cur===v?'selected':''}>${safe(t)}</option>`).join('');
+ const val=v=>typeof v==='string'&&v?v:'auto';
+ const side=(pre,name)=>{const k=x=>pre?pre+x[0].toUpperCase()+x.slice(1):x;const typ=O2.sideTypical(s,pre?'enemy':'you');
+  const cur=val(r[k('keystone')]),eff=cur==='auto'?typ.keystone:cur,dr=val(r[k('damageRune')]);
+  const sp=i=>{const key=pre?'enemySpell'+i:'spell'+i;return `<select data-duel-rune="${key}" aria-label="${safe(name)} summoner spell ${i}">${opt(O2.SPELLS,val(r[key]),typ.spells[i-1]||'none','None')}</select>`;};
+  return `<div class="duel-rune-side"><b>${safe(name)}</b><small class="rune-typical">Typical for a ${safe(typ.why)}${typ.position!=='none'?' in '+safe(typ.position):''}. Change anything you know.</small>
+  <label><span>Keystone</span><select data-duel-rune="${k('keystone')}">${opt(O2.KEYSTONES,cur,typ.keystone,'None / other')}</select></label>
+  <label><span>Summoner spells</span><span class="spell-pair">${sp(1)}${sp(2)}</span></label>
+  ${eff==='darkharvest'?`<label><span>Souls</span><select data-duel-rune="${k('harvestSouls')}">${[0,5,10,15,20,30,40,50].map(n=>`<option value="${n}" ${Number(r[k('harvestSouls')]||0)===n?'selected':''}>${n}</option>`).join('')}</select></label>`:''}
+  <details class="rune-more" ${dr!=='auto'?'open':''}><summary>Optional: damage rune</summary><label><span>Damage rune</span><select data-duel-rune="${k('damageRune')}">${opt(O2.DAMAGE_RUNES,dr,typ.damageRune,'None')}</select></label></details>
+  ${!pre&&skillOrderSelect('data-skill-order')?`<label><span>Skill order</span>${skillOrderSelect('data-skill-order')}</label>`:''}</div>`;};
+ return `<div class="duel-runes">${side('',you)}${side('enemy',foe)}</div><p class="disc-caveat rune-note">Typical picks follow the champion's class and assigned position (set in Role quests), not live popularity data. Flash, Ghost and Teleport do nothing in a standing duel.</p>`;}
 // Duel at every level, both champions at the same level, with your current items and runes.
 function duelByLevel(){const out=[],enemyId=E.encounter(s).id;
  for(let L=1;L<=18;L++){const t={...s,level:L,veigarLevel:L,enemyLevelLinked:true,...E.ABILITIES.autoRanks(enemyId,L)};
@@ -1044,7 +1053,7 @@ function wire(){
    const nextRole=Q.normalizeRole(el.value);
    if(nextRole!==s[prefix+'Role']){
     s[prefix+'Role']=nextRole;s[prefix+'Quest']=false;s[prefix+'Boot']='none';
-    if(side==='player')s.playerTeleportShield=false;
+    if(side==='player'){s.playerTeleportShield=false;if(nextRole!=='jungle'&&s.jungle&&s.jungle.pet!=='none')setPet('none',0);}
    }
   }
   else if(field==='quest'){

@@ -109,10 +109,10 @@ function combo(s,itemId){
  const ap=st.ap||0;
  const ctx0={level,ap,baseAd:st.baseAd,bonusAd:st.bonusAd,totalAd:st.ad,lethality:st.lethality||0,armorPenPct:st.armorPenPct||0,magicPenFlat:st.magicPenFlat||0,magicPenPct:st.magicPenPct||0,magicAmp:0,targetBonusHp:0,casterBonusHp:st.bonusHp||0,casterArmor:st.armor||0,casterMr:st.mr||0};
  const base=AB.getEvents(model,sp,ap,ctx0);
- // Jungle Smite (League Wiki): once your pet has evolved, Smite can hit champions for 80-160 true damage.
+ // Jungle Smite (League Wiki): once your pet has evolved (Unleashed Smite), Smite can hit champions for 40 true damage.
  // A fully evolved Scorchclaw also burns the target for 4% of their maximum health as true damage.
  {const J=s.jungle||{};const first=base.length?base[0].time:0;
-  if(J.pet&&J.pet!=='none'&&J.stage>=1&&J.smite!==false)base.unshift({id:'SMITE',stateKey:'q',time:Math.max(0,first-.05),title:'Smite',damageType:'true',raw:()=>80+80*(level-1)/17,ability:false});
+  if(J.pet&&J.pet!=='none'&&J.stage>=1&&J.smite!==false)base.unshift({id:'SMITE',stateKey:'q',time:Math.max(0,first-.05),title:'Smite',damageType:'true',raw:()=>40,ability:false});
   if(J.pet==='scorch'&&J.stage===2&&base.length){const t=base[0].time+.02;base.push({id:'SCORCH',stateKey:'q',time:t+2,title:"Scorchclaw's Slash burn (4 s)",damageType:'true',raw:(hp,maxHp)=>.04*maxHp,ability:false});base.sort((a,b)=>a.time-b.time);}}
  // Your items' damage passives and actives (same rules as the enemy's items against you).
  const IP=root.LabItemPassives||(typeof require==='function'?require('./item_passives.js'):null);
@@ -126,9 +126,12 @@ function combo(s,itemId){
  const ownAbyssal=E.INVENTORY.installed(s,itemId,E.ITEMS).includes('abyssal');
  const startPct=healthPct(s),maxHp=target.maxHp;let hp=maxHp*startPct/100;const startHp=hp;
  const t0=queue.length?queue[0].time:0;
+ const foeShields=[];
  let priorRaw=0,priorAbilityHits=0,lastDealt=0,priorDealt=0,approx=false,executed=false,revivedHp=0;const hits=[];
  for(let qi=0;qi<queue.length;qi++){
   const ev=queue[qi];if(hp<=0)break;
+  if(ev.targetHeal){const before=hp;hp=Math.min(maxHp,hp+ev.targetHeal);hits.push({id:ev.id,title:ev.title+' (+'+Math.round(hp-before)+' HP)',time:ev.time,type:'true',raw:0,damage:0,heal:hp-before,extras:[],approx:false,item:false,foeAction:true});continue;}
+  if(ev.targetShield){foeShields.push({left:ev.targetShield,until:ev.time+(ev.shieldFor||2.5)});hits.push({id:ev.id,title:ev.title,time:ev.time,type:'true',raw:0,damage:0,extras:[],approx:false,item:false,foeAction:true});continue;}
   const ctx={...ctx0,priorRaw,priorAbilityHits,lastDealt,priorDealt,s:sp};
   let raw=Number(ev.raw(Math.max(0,hp),maxHp,ctx))||0;if(!(raw>0))raw=0;
   const rm=D?D.resistMult(ev.time,t0):1;
@@ -148,6 +151,8 @@ function combo(s,itemId){
   if(ownAbyssal&&type==='magic'){dealt*=1.12;extras.push('Abyssal Mask +12%');}
   if(D){const after=D.absorb(ev,dealt,ev.time,hp,t0);if(after<dealt)extras.push('−'+Math.round(dealt-after)+' by their items');dealt=after;}
   if(type!=='true')priorRaw+=raw;if(ev.ability!==false)priorAbilityHits++;
+  if(ev.dmgMult){dealt*=ev.dmgMult;extras.push('Exhaust −'+Math.round((1-ev.dmgMult)*100)+'%');}
+  for(const sh of foeShields){if(dealt<=0)break;if(ev.time>sh.until||sh.left<=0)continue;const take=Math.min(sh.left,dealt);sh.left-=take;dealt-=take;extras.push('−'+Math.round(take)+' by their Barrier');}
   lastDealt=dealt;priorDealt+=dealt;hp-=dealt;if(ev.approx)approx=true;
   if(D&&hp<=0){const back=D.revive(hp,target.maxHp-EI.hp);if(back!==null){hits.push({id:ev.id,title:ev.title,time:ev.time,type,raw,damage:dealt,extras,approx:!!ev.approx,item:!!ev.itemProc});hits.push({id:'GA',title:'Guardian Angel revives them ('+Math.round(back)+' HP)',time:ev.time,type:'true',raw:0,damage:0,extras:[],approx:false,item:true});revivedHp+=back;hp=back;continue;}}
   hits.push({id:ev.id,title:ev.title,time:ev.time,type,raw,damage:dealt,extras,approx:!!ev.approx,item:!!ev.itemProc});
@@ -319,6 +324,9 @@ function resolveFight(sides){
    const rank=Math.max(1,rankOf(side,L)),words=[];
    for(const c of data){let d=Number(c.dur[Math.min(rank,c.dur.length)-1])||0;if(!(d>0))continue;
     if(Y.tenacity&&!NO_TENACITY.has(c.type))d*=1-Y.tenacity;
+    if(!NO_TENACITY.has(c.type)&&t<(Y.cleanseUntil||-1))d*=.25; // Cleanse: 75% tenacity for 3 s
+    if(Y.cleanse&&!Y.cleanseUsed&&!NO_TENACITY.has(c.type)&&(HARD.has(c.type)||NOCAST.has(c.type)||c.type==='root')&&d>=.5){Y.cleanseUsed=true;Y.cleanseUntil=t+3;
+     notes.push({side:o,time:t,title:`${names[o]} uses Cleanse: removes the ${c.type} and gets 75% tenacity for 3 s`});continue;}
     if(c.type==='airborne')Y.air=Math.max(Y.air||0,t+d);
     if(HARD.has(c.type))Y.hard=Math.max(Y.hard,t+d);else if(NOCAST.has(c.type))Y.nocast=Math.max(Y.nocast,t+d);
     else if(c.type==='root'||c.type==='ground')Y.ground=Math.max(Y.ground,t+d);else if(c.type==='blind')Y.blind=Math.max(Y.blind,t+d);else continue;
@@ -337,9 +345,39 @@ function resolveFight(sides){
 const KEYSTONES={conqueror:'Conqueror',electrocute:'Electrocute',lethaltempo:'Lethal Tempo',presstheattack:'Press the Attack',hailofblades:'Hail of Blades',darkharvest:'Dark Harvest',firststrike:'First Strike',arcanecomet:'Arcane Comet',grasp:'Grasp of the Undying'};
 const DAMAGE_RUNES={cutdown:'Cut Down',coupdegrace:'Coup de Grace',suddenimpact:'Sudden Impact',scorch:'Scorch'};
 const byLvl=(a,b,l)=>a+(b-a)*(Math.max(1,Math.min(18,l))-1)/17;
+/* Typical setup for a champion (used until you pick something else): the usual keystone for its class,
+ * the damage rune that page usually carries, and the usual summoner spells for its assigned position.
+ * This is a rule of thumb by class and position, not live popularity data. */
+const POSITION_SPELLS={top:['flash','teleport'],jungle:['flash','smite'],mid:['flash','ignite'],bot:['flash','heal'],support:['flash','ignite']};
+// Champions whose usual keystone differs from their class's.
+const KEYSTONE_OVERRIDE={Garen:'conqueror',Vex:'electrocute',Fizz:'electrocute',Diana:'electrocute',Seraphine:'arcanecomet',Rumble:'arcanecomet',Gragas:'arcanecomet',Shaco:'hailofblades',Rengar:'electrocute',Kennen:'electrocute',Kindred:'presstheattack',Teemo:'presstheattack',Jayce:'firststrike'};
+const AERY=new Set(['Janna','Lulu','Soraka','Nami','Sona','Yuumi','Milio','Karma','Renata','Ivern','Bard','Rakan']);
+function typicalSetup(portrait,melee,role){
+ if(AERY.has(portrait)){const r0=typeof role==='string'?role:'none';return {keystone:'none',damageRune:'none',spells:(POSITION_SPELLS[r0]||['flash','exhaust']).slice(),why:'enchanter (Summon Aery is not modeled)',position:POSITION_SPELLS[r0]?r0:'none'};}
+ const F=root.LabItemFit||(typeof require==='function'?require('./item_fit.js'):null);
+ const p=F?F.profile(portrait,melee):{tags:new Set(),dmg:'ad'};const tg=p.tags||new Set();
+ let keystone,damageRune='none',why;
+ if(tg.has('Marksman')){keystone='lethaltempo';damageRune='coupdegrace';why='marksman';}
+ else if(p.crit){keystone='lethaltempo';damageRune='coupdegrace';why='crit fighter';}
+ else if(tg.has('Support')&&!tg.has('Tank')&&p.dmg==='ap'&&!tg.has('Mage')){keystone='none';why='enchanter (Summon Aery is not modeled)';}
+ else if(tg.has('Tank')&&p.def>=7||tg.has('Tank')&&!tg.has('Fighter')){keystone='grasp';why='tank';}
+ else if(tg.has('Fighter')||p.tanky){keystone='conqueror';damageRune='coupdegrace';why='fighter';}
+ else if(tg.has('Assassin')){keystone='electrocute';why='assassin';}
+ else if(p.dmg==='ap'&&tg.has('Support')){keystone='arcanecomet';damageRune='scorch';why='support mage';}
+ else if(p.dmg==='ap'){keystone=tg.has('Assassin')?'electrocute':'arcanecomet';damageRune=keystone==='arcanecomet'?'scorch':'none';why='mage';}
+ else{keystone='conqueror';damageRune='coupdegrace';why='fighter';}
+ if(KEYSTONE_OVERRIDE[portrait]){keystone=KEYSTONE_OVERRIDE[portrait];damageRune={conqueror:'coupdegrace',arcanecomet:'scorch',presstheattack:'coupdegrace',lethaltempo:'coupdegrace',firststrike:'none'}[keystone]||'none';why='usual for '+portrait;}
+ const r=typeof role==='string'?role:'none';
+ const spells=(POSITION_SPELLS[r]||(tg.has('Marksman')?['flash','heal']:['flash','ignite'])).slice();
+ if(r==='support'&&keystone==='none')spells[1]='exhaust';
+ return {keystone,damageRune,spells,why,position:POSITION_SPELLS[r]?r:'none'};}
+function sideTypical(s,side){try{if(side==='you'){const c=E.player(s);return typicalSetup(c.portrait,(E.threatStats(c.id)||{}).melee,s.playerRole);}
+ const id=E.encounter(s).id,c=(E.ROSTER_LIST||[]).find(x=>x.id===id)||{};return typicalSetup(c.portrait||id,(E.threatStats(id)||{}).melee,s.enemyRole);}catch(e){return {keystone:'none',damageRune:'none',spells:[],why:'',position:'none'};}}
+const isAuto=v=>v===undefined||v===null||v==='auto';
 function runeSetup(s,side){const r=s&&s.runes&&typeof s.runes==='object'?s.runes:{};const pre=side==='you'?'':'enemy';
  const key=k=>pre?pre+k[0].toUpperCase()+k.slice(1):k;
- const ks=r[key('keystone')],dr=r[key('damageRune')];
+ const typ=(isAuto(r[key('keystone')])||isAuto(r[key('damageRune')]))?sideTypical(s,side):null;
+ const ks=isAuto(r[key('keystone')])?typ.keystone:r[key('keystone')],dr=isAuto(r[key('damageRune')])?typ.damageRune:r[key('damageRune')];
  return {keystone:KEYSTONES[ks]?ks:'none',damageRune:DAMAGE_RUNES[dr]?dr:'none',souls:Math.max(0,Math.min(100,Number(r[key('harvestSouls')])||0))};}
 function applyRunes(events,cfg,me,firstFoe){
  if(cfg.keystone==='none'&&cfg.damageRune==='none')return {events,procs:0};
@@ -381,7 +419,41 @@ function withFight(make,fn){
  AB.getEvents=function(model,st,ap,ctx){const base=orig.call(AB,model,st,ap,ctx);return make(typeof model==='object'&&model?model:AB.get(model),st,base).events;};
  try{return fn();}finally{AB.getEvents=orig;}
 }
-function duel(s,itemId){
+/* Summoner spells in the duel (League Wiki summoner spell data, Summoner's Rift). Two per side.
+ * When each side uses them: Ignite and Smite with their first hit, Exhaust when the other side starts
+ * their first spell, Barrier and Heal when their health first drops below 40%, Cleanse on the first
+ * stun, root, silence, charm, fear, taunt or sleep that would last 0.5 s or more. Flash, Ghost and
+ * Teleport change position or movement, which a standing duel does not model, so they do nothing here. */
+const SPELLS={flash:'Flash',ignite:'Ignite',exhaust:'Exhaust',barrier:'Barrier',heal:'Heal',cleanse:'Cleanse',ghost:'Ghost',smite:'Smite',teleport:'Teleport'};
+const igniteTotal=L=>{L=Math.max(1,Math.min(18,L));return L<=5?70+20*(L-1):150+25*(L-5);}; // 70, +20 per level to 5, then +25 per level
+function spellSetup(s,side){const r=s&&s.runes&&typeof s.runes==='object'?s.runes:{};const k=side==='you'?['spell1','spell2']:['enemySpell1','enemySpell2'];
+ const typ=k.some(x=>isAuto(r[x]))?sideTypical(s,side).spells:[];
+ const out=[];k.forEach((key,i)=>{const v=isAuto(r[key])?typ[i]:r[key];if(SPELLS[v]&&!out.includes(v))out.push(v);});return out;}
+function addSpells(fight,sp,me,mode,lowAt){
+ // me/foe: {level,name,first,firstSpell}; lowAt[k]: time a side first drops below 40% (from the first pass).
+ const add={you:[],enemy:[]},notes=[];let n=0;
+ for(const k of ['you','enemy']){const o=k==='you'?'enemy':'you',S=sp[k],M=me[k],F=me[o];
+  if(mode==='offense'&&S.includes('ignite')&&Number.isFinite(M.first)){const per=igniteTotal(M.level)/5;for(let i=0;i<5;i++)add[k].push({id:'IGNITE'+i,stateKey:'q',time:+(M.first+.05+i*1.056).toFixed(3),title:'Ignite (burn '+(i+1)+' of 5)',damageType:'true',raw:()=>per,ability:false,spellProc:true});}
+  if(mode==='offense'&&S.includes('smite')&&Number.isFinite(M.first))add[k].push({id:'SMITE_S',stateKey:'q',time:+(M.first+.02).toFixed(3),title:'Unleashed Smite',damageType:'true',raw:()=>40,ability:false,spellProc:true});
+  if(mode==='offense'&&S.includes('exhaust')&&Number.isFinite(F.firstSpell)){const t0=F.firstSpell;for(const e of fight.events[o]||[])if(e.time>=t0-1e-9&&e.time<=t0+3)e.dmgMult=(e.dmgMult||1)*.65;
+   notes.push({side:k,time:t0,title:`Exhaust on ${F.name}: 35% less damage for 3 s`});}
+  const low=mode==='defense'?lowAt[k]:Infinity;
+  for(const sp2 of ['barrier','heal'])if(S.includes(sp2)&&Number.isFinite(low)){const L=M.level,amt=sp2==='barrier'?100+360*(L-1)/17:80+238*(L-1)/17;
+   M.defensive=M.defensive||{};M.defensive[sp2]={time:Math.max(0,low-.01),amount:amt};}
+ }
+ for(const k of ['you','enemy'])if(add[k].length&&fight.events[k])fight.events[k]=[...fight.events[k],...add[k]].sort((a,b)=>a.time-b.time);
+ // The enemy's Barrier and Heal act on the target side of your combo.
+ const D=me.enemy.defensive||{};
+ if(D.barrier)fight.events.you=[...fight.events.you,{id:'FOE_BARRIER',stateKey:'q',time:D.barrier.time,title:`${me.enemy.name} uses Barrier (${Math.round(D.barrier.amount)} shield, 2.5 s)`,targetShield:D.barrier.amount,shieldFor:2.5,ability:false,damageType:'true',raw:()=>0}].sort((a,b)=>a.time-b.time);
+ if(D.heal)fight.events.you=[...fight.events.you,{id:'FOE_HEAL',stateKey:'q',time:D.heal.time,title:`${me.enemy.name} uses Heal`,targetHeal:D.heal.amount,ability:false,damageType:'true',raw:()=>0}].sort((a,b)=>a.time-b.time);
+ // Yours go to the burst simulation as timed summoner spells.
+ const Y=me.you.defensive||{},summ={};
+ if(Y.barrier)notes.push({side:'you',time:Y.barrier.time,title:`${me.you.name} uses Barrier (${Math.round(Y.barrier.amount)} shield, 2.5 s)`});
+ if(Y.heal)notes.push({side:'you',time:Y.heal.time,title:`${me.you.name} uses Heal (up to ${Math.round(Y.heal.amount)} HP)`});if(Y.barrier)summ.barrierAt='t:'+Y.barrier.time.toFixed(3);if(Y.heal)summ.healAt='t:'+Y.heal.time.toFixed(3);
+ return {notes,summoners:summ};
+}
+function duel(s0,itemId){
+ const s={...s0,summoners:{}};
  const st=E.effectiveStats(s,itemId),hero=E.player(s),EI=E.enemyItemStats(s);
  const myAh=E.INVENTORY.installed(s,itemId,E.ITEMS).reduce((a,x)=>a+(Number(E.ITEMS[x]&&E.ITEMS[x].ah)||0),0);
  const foeAh=E.enemyItems(s).reduce((a,x)=>a+(Number(E.ITEMS[x]&&E.ITEMS[x].ah)||0),0);
@@ -392,20 +464,21 @@ function duel(s,itemId){
  const foeAs=t&&t.as?Math.min(2.5,t.as*(1+foeBonusAs/100)):0;
  const info={you:null,enemy:null},cap={you:null,enemy:null};
  const foeItems=E.enemyItems(s),mine0=E.INVENTORY.installed(s,itemId,E.ITEMS);
+ const spells={you:spellSetup(s,'you'),enemy:spellSetup(s,'enemy')};
  const myRunes=runeSetup(s,'you'),foeRunes=runeSetup(s,'enemy'),off=E.enemyOffense(s),foeMelee=(E.threatStats(E.encounter(s).id)||{}).melee!==false;
  const myOpts={ah:myAh,as:myAs,bonusAsPct:myBonusAs,critAvg:1+(st.crit||0)/100*.75,keystone:myRunes.keystone,melee:hero.melee!==false},foeOpts={ah:foeAh,as:foeAs,bonusAsPct:foeBonusAs,critAvg:1,keystone:foeRunes.keystone,melee:foeMelee};
  // Pass 1: each side's full fight plan (recasts and basic attacks).
  const plan=(k,opts)=>(m,sp,base)=>{info[k]=extendFight(m,sp,base,opts);cap[k]={model:m,ranks:sp,events:info[k].events};return info[k];};
  const first=withFight(plan('you',myOpts),()=>combo(s,itemId));
  if(!first.ready)return {ready:false,reason:first.reason};
- try{withFight(plan('enemy',foeOpts),()=>E.simulate(s,itemId));}catch(e){}
+ let theirs1=null;try{theirs1=withFight(plan('enemy',foeOpts),()=>E.simulate(s,itemId));}catch(e){}
  // Pass 2: crowd control and counters move or cancel casts; both sims run again on the new timing.
  let fight={events:{you:cap.you&&cap.you.events,enemy:cap.enemy&&cap.enemy.events},notes:[]};
  if(cap.you&&cap.enemy&&CCD){
   const foeStats=E.threatStats(E.encounter(s).id)||{};
   fight=resolveFight({
-   you:{...cap.you,order:AB.skillOrderFor?AB.skillOrderFor(hero.id,s.skillOrder):undefined,level:st.level||s.level,name:hero.name,ah:myAh,ranged:hero.melee===false,tenacity:mine0.includes('boot:mercs')?.3:0},
-   enemy:{...cap.enemy,level:E.enemyLevel(s),name:E.encounter(s).name,ah:foeAh,ranged:foeStats.melee===false,tenacity:foeItems.includes('boot:mercs')?.3:0}});
+   you:{...cap.you,order:AB.skillOrderFor?AB.skillOrderFor(hero.id,s.skillOrder):undefined,level:st.level||s.level,name:hero.name,ah:myAh,ranged:hero.melee===false,tenacity:mine0.includes('boot:mercs')?.3:0,cleanse:spells.you.includes('cleanse')},
+   enemy:{...cap.enemy,level:E.enemyLevel(s),name:E.encounter(s).name,ah:foeAh,ranged:foeStats.melee===false,tenacity:foeItems.includes('boot:mercs')?.3:0,cleanse:spells.enemy.includes('cleanse')}});
  }
  // Runes add their hits and multipliers on the final timing.
  const castKeys=(k)=>{if(!fight.events[k])return;for(const e of fight.events[k])if(!e.castKey){e.castKey=e.stateKey+'#'+(String(e.id).split('#')[1]||'0');}};castKeys('you');castKeys('enemy');
@@ -414,17 +487,31 @@ function duel(s,itemId){
  const runeCount={you:0,enemy:0};
  if(cap.you&&fight.events.you){const r=applyRunes(fight.events.you,myRunes,{level:st.level||s.level,bonusAd:st.bonusAd||0,ap:st.ap||0,melee:hero.melee!==false,maxHp:st.maxHp,bonusAsPct:myBonusAs,...sideInfo('you',cap.you.model)},firstOf('enemy'));fight.events.you=r.events;runeCount.you=r.procs;}
  if(cap.enemy&&fight.events.enemy){const r=applyRunes(fight.events.enemy,foeRunes,{level:E.enemyLevel(s),bonusAd:off.bonusAd||0,ap:off.ap||0,melee:foeMelee,maxHp:first.target.maxHp,bonusAsPct:foeBonusAs,...sideInfo('enemy',cap.enemy.model)},firstOf('you'));fight.events.enemy=r.events;runeCount.enemy=r.procs;}
+ // Summoner spells, on the final timing: damage and Exhaust first, then Barrier and Heal
+ // when each side's health first drops below 40% in that fight.
+ let spellNotes=[],sState=s;const hasSpells=cap.you&&cap.enemy&&fight.events.you&&fight.events.enemy&&(spells.you.length||spells.enemy.length);
+ const firstSpell=k=>{const ev=(fight.events[k]||[]).filter(e=>e.ability!==false&&!e.basicAttack);return ev.length?ev[0].time:Infinity;};
+ const meInfo=()=>({you:{level:st.level||s.level,name:hero.name,first:firstOf('you'),firstSpell:firstSpell('you')},enemy:{level:E.enemyLevel(s),name:E.encounter(s).name,first:firstOf('enemy'),firstSpell:firstSpell('enemy')}});
+ if(hasSpells)spellNotes=addSpells(fight,spells,meInfo(),'offense',{}).notes;
  const use=k=>()=>({events:fight.events[k]||[]});
- const mine=cap.you?withFight(use('you'),()=>combo(s,itemId)):first;
+ const runSims=()=>{const m=cap.you?withFight(use('you'),()=>combo(s,itemId)):first;let th=null;
+  try{th=withFight(cap.enemy?use('enemy'):plan('enemy',foeOpts),()=>E.simulate(sState,itemId));}catch(e){th=null;}return [m,th];};
+ let [mine,theirs]=runSims();
  if(!mine.ready)return {ready:false,reason:mine.reason};
- let theirs;
- try{theirs=withFight(cap.enemy?use('enemy'):plan('enemy',foeOpts),()=>E.simulate(s,itemId));}catch(e){theirs=null;}
+ if(hasSpells&&theirs&&Array.isArray(theirs.events)&&['barrier','heal'].some(x=>spells.you.includes(x)||spells.enemy.includes(x))){
+  let h=mine.startHp,foeLow=Infinity,foeEnd=Infinity;for(const x of mine.hits){h=Math.min(mine.target.maxHp,h-(x.damage||0)+(x.heal||0));if(h<.4*mine.target.maxHp&&!Number.isFinite(foeLow))foeLow=x.time;if(h<=0){foeEnd=x.time;break;}}
+  const dead=theirs.events.find(e=>Number.isFinite(e.after)&&e.after<=0),endT=Math.min(foeEnd,dead?dead.time:Infinity);
+  const e=theirs.events.find(e=>Number.isFinite(e.after)&&e.after<.4*theirs.maxHp);let youLow=e&&e.time<=endT?e.time:Infinity;if(foeLow>endT)foeLow=Infinity;
+  const res=addSpells(fight,spells,meInfo(),'defense',{you:youLow,enemy:foeLow});spellNotes=[...spellNotes,...res.notes];
+  if(Object.keys(res.summoners).length)sState={...s,summoners:res.summoners};
+  [mine,theirs]=runSims();if(!mine.ready)return {ready:false,reason:mine.reason};
+ }
  if(!theirs||!Array.isArray(theirs.events))return {ready:false,reason:'The enemy has no modeled combo for this matchup.'};
  const inc=theirs.events.filter(e=>!e.skipped&&(e.time>0||(e.damage||0)>0)&&Number.isFinite(e.after));
  let youDie=Infinity;
  if(theirs.dead){const dead=inc.filter(e=>e.after<=0);if(dead.length)youDie=(theirs.revived?dead[dead.length-1]:dead[0]).time;}
  let hp=mine.startHp,foeDie=Infinity;
- const out=mine.hits.map(h=>{hp-=h.damage||0;return {...h,after:Math.max(0,hp)};});
+ const out=mine.hits.map(h=>{hp=Math.min(mine.target.maxHp,hp-(h.damage||0)+(h.heal||0));return {...h,after:Math.max(0,hp)};});
  if(mine.coversTarget&&out.length)foeDie=out[out.length-1].time;
  const tie=youDie===foeDie&&Number.isFinite(youDie);
  const end=Math.min(youDie,foeDie);
@@ -433,17 +520,18 @@ function duel(s,itemId){
  const foeHp=youLanded.length?youLanded[youLanded.length-1].after:mine.startHp;
  const winner=tie?'both':youDie<foeDie?'enemy':foeDie<youDie?'you':'none';
  const label=h=>(h.id&&/^AUTO\d/.test(h.id))||h.title==='Basic attack'?'Basic attack':h.title;
- const timeline=[...youLanded.filter(h=>!(/^RUNE\d/.test(h.id||'')&&!(h.damage>0))).map(h=>({side:'you',time:h.time,title:label(h),damage:h.damage,hpLeft:h.after,item:!!h.item,recast:/#\d/.test(h.id||'')})),
+ const timeline=[...youLanded.filter(h=>h.foeAction).map(h=>({side:'enemy',time:h.time,title:h.title,damage:0,hpLeft:null,note:true})),
+  ...youLanded.filter(h=>!h.foeAction&&!(/^RUNE\d/.test(h.id||'')&&!(h.damage>0))).map(h=>({side:'you',time:h.time,title:label(h),damage:h.damage,hpLeft:h.after,item:!!h.item,recast:/#\d/.test(h.id||'')})),
   ...theyLanded.filter(e=>(e.damage||0)>0).map(e=>({side:'enemy',time:e.time,title:label(e)||e.id,damage:e.damage,hpLeft:Math.max(0,e.after),recast:/#\d/.test(e.id||'')}))].sort((a,b)=>a.time-b.time);
- for(const n of fight.notes)if(n.time<=end+1e-9)timeline.push({side:n.side,time:n.time,title:n.title,damage:0,hpLeft:null,note:true});
+ for(const n of [...fight.notes,...spellNotes])if(n.time<=end+1e-9)timeline.push({side:n.side,time:n.time,title:n.title,damage:0,hpLeft:null,note:true});
  timeline.sort((a,b)=>a.time-b.time);
  const autoCount=timeline.filter(x=>x.title==='Basic attack').length;
  return {ready:true,winner,time:Number.isFinite(end)?end:null,yourHp,yourMaxHp:theirs.maxHp,foeHp,foeMaxHp:mine.target.maxHp,timeline,
   cancelledYou:out.length-youLanded.length,cancelledThem:inc.filter(e=>(e.damage||0)>0).length-theyLanded.filter(e=>(e.damage||0)>0).length,autoCount,approx:!!mine.approx,
-  haste:{you:myAh,enemy:foeAh},runes:{you:myRunes,enemy:foeRunes,procs:runeCount},ccNotes:fight.notes.length,ccHits:timeline.filter(x=>/ · (stuns|knocks up|suppresses|charms|fears|puts to sleep|polymorphs|silences|taunts|berserks|roots|grounds|blinds) /.test(x.title)).length,recasts:{you:info.you?info.you.recasts:0,enemy:info.enemy?info.enemy.recasts:0},limit:DUEL_LIMIT};
+  haste:{you:myAh,enemy:foeAh},runes:{you:myRunes,enemy:foeRunes,procs:runeCount},spells,ccNotes:fight.notes.length,ccHits:timeline.filter(x=>/ · (stuns|knocks up|suppresses|charms|fears|puts to sleep|polymorphs|silences|taunts|berserks|roots|grounds|blinds) /.test(x.title)).length,recasts:{you:info.you?info.you.recasts:0,enemy:info.enemy?info.enemy.recasts:0},limit:DUEL_LIMIT};
 }
 function duelCompare(s){const current=duel(s,s.base),alternative=duel(s,s.test);
  if(!current.ready)return {ready:false,reason:current.reason};return {ready:true,current,alternative:alternative.ready?alternative:null};}
-const API={KEYSTONES,DAMAGE_RUNES,TARGETS,enemyStats,rankQ,rankR,inspect,compare,combo,comboCompare,duel,duelCompare};
+const API={SPELLS,igniteTotal,typicalSetup,sideTypical,runeSetup,spellSetup,KEYSTONES,DAMAGE_RUNES,TARGETS,enemyStats,rankQ,rankR,inspect,compare,combo,comboCompare,duel,duelCompare};
 root.LabOffense=API;if(typeof module!=='undefined')module.exports=API;
 })(typeof window!=='undefined'?window:globalThis);

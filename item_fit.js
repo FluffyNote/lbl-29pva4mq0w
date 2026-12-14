@@ -16,6 +16,10 @@ const ONHIT=new Set(['Kaisa','KogMaw','Varus','Kayle','Gwen','Shyvana','Azir','J
 const MELEE_ONLY=/Hydra|Stridebreaker|Sundered Sky/;
 // Items whose damage stat is not in the flat stat list (they scale with base AD instead).
 const AD_EXTRA=new Set(['steraks']);
+// How many crit items are worth building. Yasuo and Yone double their crit chance, so 2 crit items
+// already max it; everyone else stops at 3 (75%), the usual full crit core.
+const CRIT_ITEMS_MAX={Yasuo:2,Yone:2};
+const critItemsMax=p=>CRIT_ITEMS_MAX[p&&p.portrait]||3;
 function profile(portrait,melee){
  const p=PROFILES[portrait]||{tags:[],res:'Mana',atk:5,mag:5,def:5};
  const dmg=DAMAGE_OVERRIDE[portrait]||(p.mag>p.atk?'ap':'ad');
@@ -33,6 +37,9 @@ function traits(item){
 function misfit(prof,item,level,buildItems){
  const t=traits(item);if(!t)return 'unknown item';
  if(t.kind==='starter')return 'starter item';
+ // Enough crit: see critItemsMax.
+ if(t.crit&&Array.isArray(buildItems)){const have=buildItems.filter(x=>x&&Number(x.crit)>0).length,max=critItemsMax(prof);
+  if(have>=max)return max===2&&CRIT_ITEMS_MAX[prof.portrait]?'crit already maxed (passive doubles it)':`already ${max} crit items`;}
  if((t.kind==='component'||(root.LabItemData&&root.LabItemData.REPEATABLE&&root.LabItemData.REPEATABLE.has(item.id)))&&level>=9)return 'component';
  if(t.kind==='support'&&!prof.support)return 'support item';
  if(t.mana&&!prof.mana)return 'no mana';

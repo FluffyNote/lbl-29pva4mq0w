@@ -38,6 +38,15 @@ with sync_playwright() as p:
         pg.locator('[data-action="close-modal"]').first.click()
         # Duel popup shows a verdict and the hits; item ideas start folded away.
         pg.locator('#duelBtn').click();assert pg.locator('.duel-card').count()>=1 and pg.locator('.duel-row').count()>0
+        # Runes and summoner spells start on "Typical" for both sides; the damage rune is folded away.
+        assert pg.locator('select[data-duel-rune="keystone"]').input_value()=='auto'
+        assert 'Typical:' in pg.locator('select[data-duel-rune="enemyKeystone"] option[value="auto"]').inner_text()
+        for k in ['spell1','spell2','enemySpell1','enemySpell2']:assert pg.locator(f'select[data-duel-rune="{k}"]').count()==1,k
+        assert pg.locator('select[data-duel-rune="spell1"] option').count()==11,'Typical, None and all 9 spells'
+        assert not pg.locator('select[data-duel-rune="damageRune"]').is_visible()
+        pg.locator('select[data-duel-rune="enemySpell2"]').select_option('exhaust')
+        assert 'Exhaust on' in pg.locator('#modalRoot').inner_text()
+        pg.locator('select[data-duel-rune="enemySpell2"]').select_option('auto')
         # Runes for both sides, picked inside the duel.
         pg.locator('select[data-duel-rune="keystone"]').select_option('electrocute')
         assert pg.locator('select[data-duel-rune="keystone"]').input_value()=='electrocute'
@@ -70,7 +79,12 @@ with sync_playwright() as p:
         assert 'Guardian Angel' in pg.locator('#quickAddResults .quick-add-item').first.inner_text()
         pg.locator('#quickAddInput').fill('brute');pg.wait_for_timeout(50)
         assert 'The Brutalizer' in pg.locator('#quickAddResults').inner_text()
-        # Jungle pet: takes a slot until fully evolved, then the slot frees up.
+        # Jungle pet: only shown to junglers.
+        assert pg.locator('#petSelect').count()==0,'no pet picker unless you play jungle'
+        pg.locator('[data-action="close-modal"]').first.click()
+        pg.evaluate("window.__LAB_TEST__.setState({playerRole:'jungle'})")
+        pg.locator('#inventoryStatus').click()
+        # It takes a slot until fully evolved, then the slot frees up.
         pg.locator('[data-inventory-slot="4"]').select_option('none')
         pg.locator('#petSelect').select_option('scorch')
         assert 'i1101' in pg.evaluate('window.__LAB_TEST__.getState().build')
@@ -80,13 +94,23 @@ with sync_playwright() as p:
         pg.locator('[data-action="close-modal"]').first.click()
         pg.locator('#myDamageBtn').click();assert 'Smite' in pg.locator('#modalRoot').inner_text() and 'Scorchclaw' in pg.locator('#modalRoot').inner_text()
         pg.locator('[data-action="close-modal"]').first.click()
+        # Switching your position away from Jungle removes the pet.
+        pg.evaluate("window.__LAB_TEST__.setState({})");pg.locator('#roleQuestStatus').click();pg.locator('#playerRole').select_option('mid')
+        st=pg.evaluate('window.__LAB_TEST__.getState()');assert st['jungle']['pet']=='none',st['jungle']
+        pg.locator('[data-action="close-modal"]').first.click();pg.locator('#inventoryStatus').click();assert pg.locator('#petSelect').count()==0
+        pg.locator('[data-action="close-modal"]').first.click()
         pg.locator('.person:not(.opponent)').click();pg.locator('#championRosterSearch').fill('mf');pg.wait_for_timeout(50)
         assert 'Miss Fortune' in pg.locator('#championRosterRows .roster-choice').first.inner_text()
         pg.locator('[data-action="close-modal"]').first.click()
         assert pg.locator('#ideasBox').is_hidden();pg.locator('#ideasToggle').click();assert pg.locator('#ideasBox').is_visible()
         assert pg.locator('#suggestions .suggestion-rank').count()>=1 and pg.locator('#suggestions .suggestion-why i').count()>=1
+        # Next items asks for your first item first.
+        pg.evaluate("window.__LAB_TEST__.setState({build:['none','none','none','none','none','none']})")
+        pg.locator('[data-action="next-items"]').click();assert 'Pick your first item first' in pg.locator('#modalRoot').inner_text() and pg.locator('.next-row').count()==0
+        pg.locator('[data-action="close-modal"]').first.click()
+        pg.evaluate("window.__LAB_TEST__.setState({build:['i3031','none','none','none','none','none']})")
         pg.locator('[data-action="next-items"]').click();assert pg.locator('.next-row').count()>=1
-        pg.locator('[data-action="next-items-add"]').click();assert len([x for x in pg.evaluate('window.__LAB_TEST__.getState().build') if x!='none'])>=5
+        pg.locator('[data-action="next-items-add"]').click();assert len([x for x in pg.evaluate('window.__LAB_TEST__.getState().build') if x!='none'])>=4
         assert not errs,errs
         ctx.close()
     b.close()

@@ -3,6 +3,13 @@
  * shown next to it. */
 (function(root){
 const NOTES=[
+ {version:'0.2.2',date:'2026-12-15',title:'Summoner spells, typical runes and smarter next items',notes:[
+  'New: summoner spells in Duel, two per side, for both you and the enemy. Ignite burns over 5 seconds, Exhaust cuts the other side\'s damage by 35% for 3 seconds, Barrier and Heal are used when health drops below 40%, Cleanse removes the first long stun, root, silence, charm, fear, taunt or sleep, and Smite hits for 40 true damage. Flash, Ghost and Teleport can be picked but do nothing in a standing duel.',
+  'Runes and summoner spells now start on "Typical" for every champion on both sides: the usual keystone for its class and the usual spells for its assigned position. You can still change any of them. These are rules of thumb, not live popularity data.',
+  'The damage rune (Cut Down, Coup de Grace, Sudden Impact, Scorch) is now optional and folded away; the typical one is already counted.',
+  'Next items: pick your first item before asking for the next ones, since they depend on it. No more stacking crit: Yasuo and Yone stop at 2 crit items (their passive doubles crit), everyone else at 3.',
+  'Fix: the jungle pet now only shows in Your build when your assigned position is Jungle, and switching to another position removes it.',
+  'Fix: Smite on champions is 40 true damage (it said 80 to 160 before), and a Barrier now only protects from the moment it is cast.']},
  {version:'0.2.1',date:'2026-12-15',title:'Share as image',notes:[
   'New: "Share as image" in Duel and in the simple view. It makes a picture with both champions and their levels, the duel result, who wins at every level, and both builds.',
   'On phones it opens the share menu, so you can send it straight to a chat. On computers it saves the picture.']},

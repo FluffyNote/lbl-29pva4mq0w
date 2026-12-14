@@ -2,6 +2,10 @@
 global.window=global;require('./data/champion_stats.js');
 const E=require('./engine.js'),O=require('./offense_models.js'),A=require('./ability_models.js');require('./passive_models.js');
 const assert=require('assert');
+// The mechanics checks below run without runes or summoner spells unless a test picks them
+// (a real visit fills in typical ones; those are tested at the end).
+const NO_RUNES={keystone:'none',damageRune:'none',enemyKeystone:'none',enemyDamageRune:'none',spell1:'none',spell2:'none',enemySpell1:'none',enemySpell2:'none'};
+const realDuel=O.duel;O.duel=(s,i)=>realDuel({...s,runes:{...NO_RUNES,...(s.runes||{})}},i);
 const ids=E.ROSTER_LIST.map(c=>c.id).filter(id=>A.MODELS[id]);
 let ran=0,results={you:0,enemy:0,both:0,none:0};
 for(let i=0;i<ids.length;i++){
@@ -101,3 +105,30 @@ console.log('test_duel 0.1.7: ok');
 }
 console.log('test_duel 0.1.9: ok');
 console.log('test_duel: all ok');
+// 0.2.2: summoner spells (two per side) and typical runes and spells by default.
+{
+ const mk=(a,b,runes,lvl=11)=>{const s={...E.DEFAULT,player:a,opponent:b,level:lvl,veigarLevel:lvl,ap:0,enemyBonusAd:0,base:'none',test:'none',hpPct:100,enemyHpPct:100,runes};Object.assign(s,A.autoRanks(b,lvl));return s;};
+ const rows=(d,re)=>d.timeline.filter(x=>re.test(x.title));
+ assert.equal(O.igniteTotal(1),70);assert.equal(O.igniteTotal(5),150);assert.equal(O.igniteTotal(18),475);
+ assert.equal(Object.keys(O.SPELLS).length,9,'all Summoner\'s Rift summoner spells');
+ const ig=O.duel(mk('annie','garen',{spell1:'ignite'}),'none');
+ assert(rows(ig,/^Ignite \(burn/).length>=1&&ig.spells.you.includes('ignite'),'Ignite burns');
+ const sm=O.duel(mk('annie','garen',{spell1:'smite'}),'none');
+ const smRow=rows(sm,/Unleashed Smite/)[0];assert(smRow&&Math.abs(smRow.damage-40)<1,'Smite: 40 true damage');
+ const ex=O.duel(mk('annie','garen',{spell1:'exhaust'}),'none');assert(rows(ex,/^Exhaust on/).length===1,'Exhaust note');
+ const plain=O.duel(mk('yasuo','poppy',{}),'none');
+ for(const sp of ['barrier','heal']){const d=O.duel(mk('yasuo','poppy',{spell1:sp}),'none');
+  assert(d.yourHp>plain.yourHp||d.winner!==plain.winner||d.time>plain.time,sp+' helps you');
+  const f=O.duel(mk('poppy','yasuo',{enemySpell1:sp}),'none');assert(f.spells.enemy.includes(sp));}
+ for(const sp of ['flash','ghost','teleport']){const d=O.duel(mk('annie','garen',{spell1:sp}),'none');assert.equal(d.foeHp,O.duel(mk('annie','garen',{}),'none').foeHp,sp+' changes nothing in a standing duel');}
+ // Typical setups: picked until you change them, and by position for summoner spells.
+ const realT=O.typicalSetup;
+ assert.equal(realT('Jinx',false,'bot').keystone,'lethaltempo');assert.deepEqual(realT('Jinx',false,'bot').spells,['flash','heal']);
+ assert.equal(realT('Garen',true,'top').keystone,'conqueror');assert.deepEqual(realT('Garen',true,'top').spells,['flash','teleport']);
+ assert.equal(realT('Leona',true,'support').keystone,'grasp');assert.equal(realT('Ahri',false,'mid').keystone,'electrocute');
+ assert.equal(realT('Lux',false,'mid').keystone,'arcanecomet');assert.deepEqual(realT('LeeSin',true,'jungle').spells,['flash','smite']);
+ const auto=realDuel(mk('jinx','garen',{}),'none');assert.equal(auto.runes.you.keystone,'lethaltempo');assert.equal(auto.runes.enemy.keystone,'conqueror');
+ assert(auto.spells.you.includes('heal')&&auto.spells.enemy.includes('ignite'),'typical spells both sides');
+ const picked=realDuel(mk('jinx','garen',{keystone:'none',enemySpell2:'exhaust'}),'none');assert.equal(picked.runes.you.keystone,'none');assert(picked.spells.enemy.includes('exhaust'));
+ console.log('test_duel 0.2.2: ok');
+}
