@@ -14,7 +14,7 @@ const signed=n=>(n>0?'+':'')+fmt(n);
 const safe=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 // A fresh visit starts blank: level 1 for both champions, base stats only, no items, no quests,
 // no enemy AP/AD. Saved experiments, share links and your last session still open as they were.
-const FRESH=(()=>{const f={...E.DEFAULT,playerPicked:false,opponentPicked:false,enemyItems:[],level:1,veigarLevel:1,ap:0,enemyBonusAd:0,hpPct:100,base:'none',test:'none',gold:0,sharedItems:E.INVENTORY.EMPTY(),build:Array(6).fill('none'),swapSlot:0,enemyGear:[],modelOptions:{},runes:{},summoners:{},consumables:{},defUse:{}};
+const FRESH=(()=>{const f={...E.DEFAULT,playerPicked:false,opponentPicked:false,enemyItems:[],level:1,veigarLevel:1,ap:0,enemyBonusAd:0,hpPct:100,base:'none',test:'none',gold:0,sharedItems:E.INVENTORY.EMPTY(),build:Array(6).fill('none'),swapSlot:0,jungle:{pet:'none',stage:0,smite:true},enemyGear:[],modelOptions:{},runes:{},summoners:{},consumables:{},defUse:{}};
  const m=E.ABILITIES.get(f.opponent);Object.assign(f,E.ABILITIES.autoRanks(f.opponent,1));if(m)for(const sl of m.slots||[])f[sl]=sl!=='pSpell'||!!m.pDefault;return f;})();
 let s={...FRESH};let view='lab';
 const A=E.ABILITIES;
@@ -40,7 +40,7 @@ const MODEL_BADGE={full:['Modeled','Every combat effect of this item that matter
 function badge(id){const mk=E.itemModel(id),m=MODEL_BADGE[mk];return `<span class="model-badge ${safe(mk)}" title="${safe(m[1])}">${safe(m[0])}</span>`;}
 function itemVisual(id){const item=E.ITEMS[id]||E.ITEMS.none;return `<div class="item-symbol ${item.kind}"><span>${icons[id]||KIND_GLYPH[item.kind]||'✦'}</span>${item.dd?`<img src="${img('item',item.dd)}" loading="lazy" alt="" onerror="window.__labImgFallback(this,'item','${item.dd}')">`:''}</div>`;}
 function toast(msg){let el=$('toast');el.textContent=msg;el.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),3000)}
-const STATE_KEYS=['playerPicked','opponentPicked','enemyItems','build','swapSlot','player','opponent','level','veigarLevel','enemyLevelLinked','ap','enemyBonusAd','hpPct','q','w','r','eSpell','pSpell','meditate','base','test','qRank','wRank','rRank','eSpellRank','gold','window','ult','e','enemyHpPct','tab','enemyGear','modelOptions','garenW','defUse','zhonyaAt','locketAt','runes','summoners','consumables','inCombat','forceStacks'];
+const STATE_KEYS=['playerPicked','opponentPicked','enemyItems','build','swapSlot','jungle','player','opponent','level','veigarLevel','enemyLevelLinked','ap','enemyBonusAd','hpPct','q','w','r','eSpell','pSpell','meditate','base','test','qRank','wRank','rRank','eSpellRank','gold','window','ult','e','enemyHpPct','tab','enemyGear','modelOptions','garenW','defUse','zhonyaAt','locketAt','runes','summoners','consumables','inCombat','forceStacks'];
 function modelState(){const out={patch:E.PATCH};for(const k of STATE_KEYS)out[k]=s[k];
  return {...out,shieldState:S.shieldState(s.shieldState),physicalFollowUp:S.followUpValue(s.physicalFollowUp),playerRole:Q.normalizeRole(s.playerRole),enemyRole:Q.normalizeRole(s.enemyRole),playerQuest:!!s.playerQuest,enemyQuest:!!s.enemyQuest,playerBoot:Q.normalizeBoot(s.playerBoot),enemyBoot:Q.normalizeBoot(s.enemyBoot),playerTeleportShield:!!s.playerTeleportShield,sharedItems:[...I.normalized(s,E.ITEMS).shared],botBoot:I.normalized(s,E.ITEMS).botBoot};}
 // Normalises any saved/shared/imported state, including v1 (patch 26.21) codes.
@@ -57,6 +57,7 @@ function fixState(raw){
  if(!Array.isArray(s.build))s.build=[s.base||'none',...s.sharedItems];
  s.build=Array.from({length:6},(_,i)=>{const x=s.build[i];return typeof x==='string'&&(I.isBoot(x)||Object.hasOwn(E.ITEMS,x))?x:'none';});
  s.swapSlot=Number.isInteger(s.swapSlot)&&s.swapSlot>=0&&s.swapSlot<6?s.swapSlot:0;
+ {const J=s.jungle&&typeof s.jungle==='object'?s.jungle:{};s.jungle={pet:['scorch','moss','gust'].includes(J.pet)?J.pet:'none',stage:[0,1,2].includes(J.stage)?J.stage:0,smite:J.smite!==false};}
  s.forceStacks=E.clamp(s.forceStacks,0,8);s.inCombat=!!s.inCombat;s.enemyLevelLinked=s.enemyLevelLinked!==false;
  for(const k of ['zhonyaAt','locketAt','garenW'])if(typeof s[k]!=='string')s[k]='none';
  if(!s.consumables||typeof s.consumables!=='object'||Array.isArray(s.consumables))s.consumables={};else for(const [k,v] of Object.entries(s.consumables))if(typeof v!=='string')delete s.consumables[k];
@@ -65,7 +66,7 @@ function fixState(raw){
  if(!s.defUse||typeof s.defUse!=='object'||Array.isArray(s.defUse))s.defUse={};else for(const [k,v] of Object.entries(s.defUse))if(typeof v!=='string')delete s.defUse[k];
  if(!validRanks(s))Object.assign(s,autoRanks());
 }
-function adopt(data){s={...E.DEFAULT,sharedItems:I.EMPTY()};for(const k of Object.keys(E.DEFAULT))if(Object.hasOwn(data,k))s[k]=data[k];for(const k of ['playerPicked','opponentPicked'])if(Object.hasOwn(data,k))s[k]=data[k]!==false;for(const k of ['build','swapSlot'])if(Object.hasOwn(data,k))s[k]=data[k];fixState(data);}
+function adopt(data){s={...E.DEFAULT,sharedItems:I.EMPTY()};for(const k of Object.keys(E.DEFAULT))if(Object.hasOwn(data,k))s[k]=data[k];for(const k of ['playerPicked','opponentPicked'])if(Object.hasOwn(data,k))s[k]=data[k]!==false;for(const k of ['build','swapSlot','jungle'])if(Object.hasOwn(data,k))s[k]=data[k];fixState(data);}
 function encodeState(a){return btoa(unescape(encodeURIComponent(JSON.stringify(a)))).replace(/=/g,'').replace(/\+/g,'-').replace(/\//g,'_');}
 function decodeState(st){try{return JSON.parse(decodeURIComponent(escape(atob(st.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-st.length%4)%4)))))}catch{return null}}
 function restoreState(){try{let hash=location.hash;let v=hash.startsWith('#experiment=')?decodeState(hash.slice(12)):null;if(!v){v=JSON.parse(localStorage.getItem('lbl:last')||'null');if(v&&typeof v==='object'&&!Object.hasOwn(v,'playerPicked'))v=null;}if(v&&typeof v==='object')adopt(v);}catch{}}
@@ -255,10 +256,39 @@ function inventoryItemLabel(id){
  if(I.isBoot(id))return Q.BOOTS[I.bootId(id)].name;
  return E.ITEMS[id]?.name||'Empty slot';
 }
+// Search box inside Your build and the enemy's items: type a name or nickname, tap a result to put it
+// in the first empty slot.
+function quickAddBox(side){return `<div class="quick-add"><input id="quickAddInput" data-side="${side}" class="modal-search" placeholder="Find an item: name or nickname, like GA, BotRK or brute" autocomplete="off" aria-label="Find an item to add"><div id="quickAddResults" class="quick-add-results"></div></div>`;}
+function renderQuickAdd(){const input=$('quickAddInput'),out=$('quickAddResults');if(!input||!out)return;const q=input.value.trim();
+ if(!q||!window.LabSearch){out.innerHTML='';return}
+ const side=input.dataset.side,cur=side==='enemy'?E.enemyItems(s):s.build;
+ const list=window.LabSearch.rankItems(q,Object.values(E.ITEMS).filter(i=>i.id!=='none'&&!HIDDEN_ITEMS.has(i.id))).slice(0,8);
+ out.innerHTML=list.map(it=>{const why=side==='enemy'?(cur.some(x=>I.conflicts(it.id,x,E.ITEMS))?'Already has one':null):quickAddProblem(it.id);
+  return `<button type="button" class="quick-add-item" data-action="quick-add" data-item="${safe(it.id)}" ${why?`disabled title="${safe(why)}"`:''}>${itemVisual(it.id)}<span>${safe(it.name)}${why?` <small>· ${safe(why)}</small>`:''}</span></button>`;}).join('')||'<p class="disc-caveat">No item matches.</p>';}
+function quickAddSlot(){for(let i=0;i<6;i++)if(s.build[i]==='none'&&!midReserved(i)&&i!==s.swapSlot)return i;return s.build[s.swapSlot]==='none'?s.swapSlot:-1;}
+function quickAddProblem(id){const slot=quickAddSlot();if(slot<0)return 'All slots are full';return buildProblem(slot,id);}
+// Jungle pets (League Wiki, Smite). The pet item takes a slot until it is fully evolved; then it is
+// consumed and its buff stays.
+const PETS={scorch:{item:'i1101',name:'Scorchclaw Pup (red)',buff:"Scorchclaw's Slash: your first hit burns the enemy for 4% of their max health as true damage."},
+ moss:{item:'i1103',name:'Mosstomper Seedling (green)',buff:"Mosstomper's Courage: a shield of 75 to 330 (by level) that lasts until broken, plus 20% tenacity."},
+ gust:{item:'i1102',name:'Gustwalker Hatchling (blue)',buff:"Gustwalker's Gait: up to 60% movement speed in brush. Movement is not part of the fight numbers."}};
+const PET_ITEMS=new Set(['i1101','i1102','i1103','i1105','i1106','i1107']);
+const HIDDEN_ITEMS=new Set(['i1105','i1106','i1107']); // duplicate pet entries in the catalog
+function setPet(pet,stage){
+ s.build=s.build.map(x=>PET_ITEMS.has(x)?'none':x);
+ s.jungle={...s.jungle,pet,stage};
+ if(pet!=='none'&&stage<2){const free=s.build.findIndex((x,i)=>x==='none'&&!midReserved(i)&&i!==s.swapSlot);const slot=free>=0?free:(s.build[s.swapSlot]==='none'?s.swapSlot:-1);
+  if(slot<0){toast('Your 6 slots are full. The pet item needs a slot until it is fully evolved.');s.jungle={...s.jungle,pet:'none',stage:0};return;}
+  s.build[slot]=PETS[pet].item;}
+}
+function jungleBox(){const J=s.jungle;const stages=['Not evolved','Evolved once (Smite hits champions)','Fully evolved (item consumed, buff kept)'];
+ return `<div class="jungle-box"><b>Jungle pet</b><div class="jungle-row"><select id="petSelect" data-jungle="pet" aria-label="Jungle pet"><option value="none">No jungle pet</option>${Object.entries(PETS).map(([k,p])=>`<option value="${k}" ${J.pet===k?'selected':''}>${safe(p.name)}</option>`).join('')}</select>
+ ${J.pet==='none'?'':`<select id="petStage" data-jungle="stage" aria-label="Pet evolution">${stages.map((t,i)=>`<option value="${i}" ${J.stage===i?'selected':''}>${safe(t)}</option>`).join('')}</select>`}</div>
+ ${J.pet==='none'?'<small>Jungling? Pick your pet. Once it evolves, Smite can hit the enemy, and the full evolution adds its buff.</small>':`<small>${J.stage>=1?'Smite on the enemy: 80 to 160 true damage (by level), used at the start of your combo. ':''}${J.stage===2?safe(PETS[J.pet].buff):'The pet item takes one of your slots until it is fully evolved.'}</small>`}</div>`;}
 function viewInventory(){
  const snap=I.summary(s,s.base,E.ITEMS),comparison=I.summary(s,s.test,E.ITEMS);
  const bootOptions=Object.entries(Q.BOOTS).filter(([id])=>id!=='none').map(([id,b])=>({id:'boot:'+id,name:b.name}));
- const options=[{id:'none',name:'Empty slot'},...Object.values(E.ITEMS).filter(x=>x.id!=='none').map(x=>({id:x.id,name:x.name})),...bootOptions];
+ const options=[{id:'none',name:'Empty slot'},...Object.values(E.ITEMS).filter(x=>x.id!=='none'&&!HIDDEN_ITEMS.has(x.id)).map(x=>({id:x.id,name:x.name})),...bootOptions];
  const row=(slot)=>{
   if(midReserved(slot))return `<div class="inventory-slot inventory-reserved"><strong>Slot ${slot+1}</strong><span>Mid quest boots (set in Role quests)</span></div>`;
   const selected=s.build[slot],isSwap=slot===s.swapSlot;
@@ -270,6 +300,8 @@ function viewInventory(){
  const stats=(sum)=>`+${fmt(sum.stats.hp)} HP · +${fmt(sum.stats.mr)} MR · +${fmt(sum.stats.armor)} Armor · +${fmt(sum.stats.ad)} AD · +${fmt(sum.stats.ap||0)} AP · +${fmt(sum.stats.as)}% AS`;
  const cur=s.build[s.swapSlot],curName=cur==='none'?'an empty slot':E.ITEMS[cur].name;
  const body=`<p class="disc-lead">These are <strong>your items</strong>. Comparing never changes them. ${s.test==='none'?`The experiment will swap <strong>${safe(curName)}</strong> in slot ${s.swapSlot+1} once you pick an experiment item.`:`The experiment swaps <strong>${safe(curName)}</strong> in slot ${s.swapSlot+1} for <strong>${safe(E.ITEMS[s.test].name)}</strong>.`} Pick “Compare this slot” on any other slot to swap that one instead. An empty compared slot tests the experiment as an extra item.</p>
+ ${quickAddBox('build')}
+ ${jungleBox()}
  <div class="inventory-list">${Array.from({length:6},(_,i)=>row(i)).join('')}${bot}</div>
  <div class="inventory-totals"><div><b>Your build</b><span>${stats(snap)}</span><small>Modeled item gold: ${fmt(snap.stats.cost)}</small></div><div><b>With the experiment</b><span>${stats(comparison)}</span><small>Modeled item gold: ${fmt(comparison.stats.cost)}</small></div></div>
  <p class="disc-caveat">Stats come from the patch ${E.PATCH} item catalog (${Object.keys(E.ITEMS).length-1} items). Items marked “Stats only” in the item picker contribute their statistics but not their passive. Illegal combinations (two Lifeline items, two starters, a repeated legendary, two pairs of boots) are greyed out with the reason. An ordinary build has six slots <strong>including boots</strong>. Mid quest boots occupy a normal slot, and are configured under Role quests; Bot gets a seventh boots-only slot only after quest completion.</p>`;
@@ -283,13 +315,14 @@ function viewPatchNotes(){
 function viewEnemyItems(){
  const cur=E.enemyItems(s),sum=E.enemyItemStats(s),name=E.encounter(s).name;
  const bootOptions=Object.entries(Q.BOOTS).filter(([id])=>id!=='none').map(([id,b])=>({id:'boot:'+id,name:b.name}));
- const options=[{id:'none',name:'Empty slot'},...Object.values(E.ITEMS).filter(x=>x.id!=='none').map(x=>({id:x.id,name:x.name})).sort((a,b)=>a.name.localeCompare(b.name)),...bootOptions];
+ const options=[{id:'none',name:'Empty slot'},...Object.values(E.ITEMS).filter(x=>x.id!=='none'&&!HIDDEN_ITEMS.has(x.id)).map(x=>({id:x.id,name:x.name})).sort((a,b)=>a.name.localeCompare(b.name)),...bootOptions];
  const row=i=>`<label class="inventory-slot"><strong>Slot ${i+1}</strong><select data-enemy-slot="${i}" aria-label="${safe(name)} item slot ${i+1}">${options.map(o=>{const taken=o.id!=='none'&&o.id!==cur[i]&&cur.some((x,j)=>j!==i&&I.conflicts(o.id,x,E.ITEMS));return `<option value="${safe(o.id)}" ${o.id===cur[i]?'selected':''} ${taken?'disabled':''}>${safe(o.name)}</option>`;}).join('')}</select></label>`;
  const pct=v=>Math.round(v*100);
  const body=`<p class="disc-lead">Give <strong>${safe(name)}</strong> their build. Their items count in <strong>both directions</strong>: their health, armor and magic resist make them harder for you to damage (My damage), and their AP, AD and penetration make their combo hit you harder.</p>
+ ${quickAddBox('enemy')}
  <div class="inventory-list">${Array.from({length:E.ENEMY_SLOTS},(_,i)=>row(i)).join('')}</div>
  <div class="inventory-totals"><div><b>${safe(name)}'s items add</b><span>+${fmt(sum.hp)} HP · +${fmt(sum.armor)} Armor · +${fmt(sum.mr)} MR · +${fmt(sum.ap)} AP · +${fmt(sum.ad)} AD</span><small>Penetration: ${fmt(sum.lethality)} lethality · ${pct(sum.armorPenPct)}% armor pen · ${fmt(sum.magicPenFlat)} flat / ${pct(sum.magicPenPct)}% magic pen · item gold ${fmt(sum.cost)}</small></div></div>
- <p class="disc-caveat">Item AP and AD are added on top of the AP or AD you entered for ${safe(name)}. Item stats are from the patch ${E.PATCH} catalog; the enemy's item passives and actives are not simulated. Penetration ticks under Advanced assumptions are separate, so don't tick an item there that you also put here.</p>
+ <p class="disc-caveat">Item AP and AD are added on top of the AP or AD you entered for ${safe(name)}. Item stats are from the patch ${E.PATCH} catalog. Their damage passives and defensive effects (shields, Guardian Angel, spell shields) are simulated where the item picker marks them. Penetration ticks under Advanced assumptions are separate, so don't tick an item there that you also put here.</p>
  <div class="disc-buttons"><button class="button-secondary" data-action="enemy-items-clear">Empty all slots</button></div>`;
  popup(`${name}'s items`,body,'Enemy build · patch '+E.PATCH);
 }
@@ -416,10 +449,16 @@ const KIND_GROUPS=[['defense','Defense'],['hybrid','Fighter & lifelines'],['dama
 function itemProblem(id){if(id==='none')return null;const other=modalTarget==='base'?s.test:s.base;const shared=I.normalized(s,E.ITEMS).shared;
  for(const k of shared){if(k&&k!=='none'&&I.conflicts(id,k,E.ITEMS))return `Conflicts with ${inventoryItemLabel(k)} in your build`;}
  return null;}
-function renderModalList(){const q=$('itemSearch').value.toLowerCase().trim();
- const arr=Object.values(E.ITEMS).filter(item=>item.name.toLowerCase().includes(q)||item.kind.includes(q)||(item.desc||'').toLowerCase().includes(q));
- const html=KIND_GROUPS.map(([kind,label])=>{const items=arr.filter(i=>i.kind===kind).sort((a,b)=>a.cost-b.cost);if(!items.length)return '';
-  return `<div class="modal-group">${safe(label)}</div>`+items.map(item=>{const why=itemProblem(item.id);return `<button class="modal-item ${why?'blocked':''} ${s[modalTarget]===item.id?'current':''}" data-action="pick-item" data-item="${item.id}" ${why?`aria-disabled="true" title="${safe(why)}"`:''}>${itemVisual(item.id)}<span class="mi-text"><strong>${safe(item.name)} ${badge(item.id)}</strong><small>${safe(why||item.desc||'')}</small></span><span class="mi-price">${fmt(item.cost)} g</span></button>`;}).join('');}).join('');
+function renderModalList(){const q=$('itemSearch').value.trim();const S=window.LabSearch;
+ const row=item=>{const why=itemProblem(item.id);return `<button class="modal-item ${why?'blocked':''} ${s[modalTarget]===item.id?'current':''}" data-action="pick-item" data-item="${item.id}" ${why?`aria-disabled="true" title="${safe(why)}"`:''}>${itemVisual(item.id)}<span class="mi-text"><strong>${safe(item.name)} ${badge(item.id)}</strong><small>${safe(why||item.desc||'')}</small></span><span class="mi-price">${fmt(item.cost)} g</span></button>`;};
+ const all=Object.values(E.ITEMS).filter(i=>!HIDDEN_ITEMS.has(i.id));let html;
+ if(q&&S){
+  // Best matches first: nicknames (GA, BotRK), word starts (brute, angel), initials, then the item type.
+  let ranked=S.rankItems(q,all.filter(i=>i.id!=='none'));
+  if(!ranked.length){const ql=q.toLowerCase();ranked=all.filter(i=>i.id!=='none'&&(i.kind.includes(ql)||(i.desc||'').toLowerCase().includes(ql)));}
+  html=ranked.length?`<div class="modal-group">Best matches</div>`+ranked.map(row).join(''):'';
+ }else{const ql=q.toLowerCase();const arr=all.filter(item=>!ql||item.name.toLowerCase().includes(ql));
+  html=KIND_GROUPS.map(([kind,label])=>{const items=arr.filter(i=>i.kind===kind).sort((a,b)=>a.cost-b.cost);if(!items.length)return '';return `<div class="modal-group">${safe(label)}</div>`+items.map(row).join('');}).join('');}
  $('modalList').innerHTML=html||'<div style="padding:25px;color:#aab8c9">No item matches this search.</div>';}
 function closeModal(){$('modalRoot').hidden=true;$('modalRoot').innerHTML='';modalTarget=null;}
 function saveExperiment(){let notes=[];try{notes=JSON.parse(localStorage.getItem('lbl:notes')||'[]')}catch{};const entry={id:Date.now().toString(36)+Math.random().toString(36).slice(2,5),state:modelState(),date:new Date().toLocaleDateString('en-GB'),name:`${E.player(s).name} vs ${E.encounter(s).name} · ${E.ITEMS[s.base].name} → ${E.ITEMS[s.test].name}`,desc:`${adThreat()?fmt(s.enemyBonusAd)+' bonus AD':fmt(s.ap)+' AP'} · ${s.hpPct}% HP · Level ${s.level}`};notes.unshift(entry);notes=notes.slice(0,30);try{localStorage.setItem('lbl:notes',JSON.stringify(notes))}catch{};toast('Experiment added to your notebook.');}
@@ -474,7 +513,8 @@ function renderChampionRoster(side){
  const q=($('championRosterSearch')?.value||'').toLowerCase().replace(/[^a-z0-9]/g,'');
  const nm=ch=>ch.name.toLowerCase().replace(/[^a-z0-9]/g,'');
  // Names that start with the search come first ("kali" → Kalista before Akali).
- const rows=E.ROSTER_LIST.filter(ch=>nm(ch).includes(q)).sort((a,b)=>(q&&nm(b).startsWith(q))-(q&&nm(a).startsWith(q)));
+ const raw=($('championRosterSearch')?.value||'').trim();
+ const rows=raw&&window.LabSearch?window.LabSearch.rankChampions(raw,E.ROSTER_LIST):E.ROSTER_LIST.filter(ch=>nm(ch).includes(q)).sort((a,b)=>(q&&nm(b).startsWith(q))-(q&&nm(a).startsWith(q)));
  const action=side==='player'?'pick-player':'pick-opponent';
  const key=side==='player'?'player':'opponent';
  const root=$('championRosterRows');if(!root)return;
@@ -713,6 +753,10 @@ function handleAction(b){const action=b.dataset.action;
  if(action==='swap-slot'){const n=Number(b.dataset.slot);if(n>=0&&n<6&&!I.isBoot(s.build[n])&&!midReserved(n)){s.swapSlot=n;update();viewInventory();}return}
  if(action==='enemy-items'){viewEnemyItems();return}
  if(action==='patch-notes'){viewPatchNotes();return}
+ if(action==='quick-add'){const id=b.dataset.item,side=$('quickAddInput')?.dataset.side;
+  if(side==='enemy'){const cur=E.enemyItems(s);const i=cur.indexOf('none');if(i<0){toast('All 6 slots are full. Empty one first.');return}cur[i]=id;s.enemyItems=cur;update();viewEnemyItems();}
+  else{const slot=quickAddSlot();if(slot<0){toast('All 6 slots are full. Empty one first.');return}const why=buildProblem(slot,id);if(why){toast(why+'.');return}s.build[slot]=id;update();viewInventory();}
+  toast(E.ITEMS[id].name+' added.');setTimeout(()=>$('quickAddInput')?.focus(),30);return}
  if(action==='enemy-items-clear'){s.enemyItems=[];update();viewEnemyItems();return}
  if(action==='focus'){document.body.classList.toggle('focus');$('focusBtn').innerHTML=document.body.classList.contains('focus')?'Expand view <span>↗</span>':'Focus view <span>↗</span>';return}
  if(action==='tab'){s.tab=b.dataset.tab;return update()}
@@ -801,8 +845,10 @@ function shareExperiment(){
 }
 function fallbackCopy(text){let t=document.createElement('textarea');t.value=text;t.style.position='fixed';t.style.top='-10000px';document.body.append(t);t.select();let ok=false;try{ok=document.execCommand('copy')}catch{}t.remove();toast(ok?'Copied.':'Copy is blocked here: select the code in the box and copy it yourself.');}
 function wire(){
+ document.addEventListener('input',e=>{if(e.target&&e.target.id==='quickAddInput')renderQuickAdd();});
  document.addEventListener('change',e=>{
   const el=e.target;
+  if(el?.dataset?.jungle){if(el.dataset.jungle==='pet')setPet(el.value,s.jungle.pet==='none'?0:s.jungle.stage);else setPet(s.jungle.pet,Number(el.value));update();viewInventory();return;}
   if(el?.hasAttribute?.('data-enemy-slot')){
    const cur=E.enemyItems(s);cur[Number(el.dataset.enemySlot)]=el.value;s.enemyItems=cur;s.enemyItems=E.enemyItems(s);update();viewEnemyItems();return;
   }
@@ -819,6 +865,7 @@ function wire(){
  });
  document.addEventListener('change',e=>{
   const el=e.target;
+  if(el?.dataset?.jungle){if(el.dataset.jungle==='pet')setPet(el.value,s.jungle.pet==='none'?0:s.jungle.stage);else setPet(s.jungle.pet,Number(el.value));update();viewInventory();return;}
   if(el?.dataset?.rank){const key=el.dataset.rank+'Rank',prev=s[key];s[key]=E.clamp(el.value,0,5);if(!validRanks(s)){s[key]=prev;el.value=prev;toast('That spell rank is not possible at this level.');return;}update();return;}
   const adv=el?.dataset?.adv;if(!adv)return;
   if(adv==='enemyLevel'){if(el.value==='linked'){s.enemyLevelLinked=true;s.veigarLevel=s.level;}else{s.enemyLevelLinked=false;s.veigarLevel=E.clamp(el.value,1,20);}Object.assign(s,autoRanks());}
@@ -835,7 +882,8 @@ function wire(){
   update();
  });
  document.addEventListener('change',e=>{
-  const el=e.target;if(!el?.dataset?.questField)return;
+  const el=e.target;
+  if(el?.dataset?.jungle){if(el.dataset.jungle==='pet')setPet(el.value,s.jungle.pet==='none'?0:s.jungle.stage);else setPet(s.jungle.pet,Number(el.value));update();viewInventory();return;}if(!el?.dataset?.questField)return;
   const side=el.dataset.questSide,field=el.dataset.questField;
   const prefix=side==='player'?'player':'enemy';
   if(field==='role'){

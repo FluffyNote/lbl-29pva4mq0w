@@ -332,6 +332,8 @@ function simulate(s,itemId,options={}){
  if(RU.keystone==='aftershock'&&RU.aftershockAt!=='none'){const t0=RU.aftershockAt==='start'?0:firstTime(RU.aftershockAt);if(t0!==null){const cap=byLevel(80,150,stats.level);resWins.push({start:t0,end:t0+2.5,armor:Math.min(cap,45+.75*stats.bonusArmor),mr:Math.min(cap,45+.75*stats.bonusMr),label:'Aftershock'});defLog.push({time:t0,label:'Aftershock'});}}
  // Summoner spells (League Wiki spell data, patch 26.24): Barrier, Heal, Exhaust on the enemy.
  const SU=s.summoners&&typeof s.summoners==='object'?s.summoners:{};const sumAt=k=>typeof SU[k]==='string'&&SU[k]!=='none'?(SU[k]==='start'?0:firstTime(SU[k])):null;const sLv=clamp(stats.level||s.level,1,18);
+ // Jungle pet, fully evolved Mosstomper (League Wiki, Smite): a 75-330 shield that lasts until broken.
+ {const J=s.jungle;if(J&&J.pet==='moss'&&J.stage===2)addShield('mosstomper',"Mosstomper's Courage",75+255*(sLv-1)/17,'all',0);}
  {const b=sumAt('barrierAt');if(b!==null)addShield('barrier','Barrier',100+360*(sLv-1)/17,'all',b,2.5);
   const h=sumAt('healAt');if(h!==null)hots.push({start:h,end:h+.01,rate:(80+238*(sLv-1)/17)/.01,summ:true});
   const x=sumAt('exhaustAt');if(x!==null)drWins.push({start:x,end:x+3,pct:.35,types:'all',label:'Exhaust'});

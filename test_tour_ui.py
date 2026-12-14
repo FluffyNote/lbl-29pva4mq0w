@@ -51,6 +51,25 @@ with sync_playwright() as p:
         pg.locator('[data-enemy-slot="3"]').select_option('kaenic')
         assert pg.locator('[data-enemy-slot="4"] option[value="kaenic"]').get_attribute('disabled') is not None,'legendaries stay unique'
         pg.locator('[data-action="close-modal"]').first.click()
+        # Forgiving search: nicknames and word starts find items and champions.
+        pg.locator('#inventoryStatus').click()
+        pg.locator('#quickAddInput').fill('ga');pg.wait_for_timeout(50)
+        assert 'Guardian Angel' in pg.locator('#quickAddResults .quick-add-item').first.inner_text()
+        pg.locator('#quickAddInput').fill('brute');pg.wait_for_timeout(50)
+        assert 'The Brutalizer' in pg.locator('#quickAddResults').inner_text()
+        # Jungle pet: takes a slot until fully evolved, then the slot frees up.
+        pg.locator('[data-inventory-slot="4"]').select_option('none')
+        pg.locator('#petSelect').select_option('scorch')
+        assert 'i1101' in pg.evaluate('window.__LAB_TEST__.getState().build')
+        pg.locator('#petStage').select_option('2')
+        st=pg.evaluate('window.__LAB_TEST__.getState()')
+        assert 'i1101' not in st['build'] and st['jungle']['pet']=='scorch' and st['jungle']['stage']==2,st['jungle']
+        pg.locator('[data-action="close-modal"]').first.click()
+        pg.locator('#myDamageBtn').click();assert 'Smite' in pg.locator('#modalRoot').inner_text() and 'Scorchclaw' in pg.locator('#modalRoot').inner_text()
+        pg.locator('[data-action="close-modal"]').first.click()
+        pg.locator('.person:not(.opponent)').click();pg.locator('#championRosterSearch').fill('mf');pg.wait_for_timeout(50)
+        assert 'Miss Fortune' in pg.locator('#championRosterRows .roster-choice').first.inner_text()
+        pg.locator('[data-action="close-modal"]').first.click()
         assert pg.locator('#ideasBox').is_hidden();pg.locator('#ideasToggle').click();assert pg.locator('#ideasBox').is_visible()
         assert not errs,errs
         ctx.close()

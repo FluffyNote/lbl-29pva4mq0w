@@ -231,3 +231,10 @@ body.focus .hero-section{display:none}body.focus .encounter-bar{min-height:70px}
 .ap-hint{display:block;margin-top:6px;font-size:11px;color:#9aa6b7;line-height:1.4}
 /* Phones: a short intro, so the lab shows up sooner. The tutorial explains the rest. */
 @media(max-width:700px){.hero-section{padding-top:10px;padding-bottom:12px;min-height:0}.hero-section .eyebrow,.hero-section .hero-copy>p,.hero-section .quick-steps,.hero-illustration{display:none}.hero-section h1{font-size:30px;line-height:1.08;margin:0}}
+.quick-add{margin:4px 0 12px}.quick-add .modal-search{width:100%;margin:0}
+.quick-add-results{display:flex;flex-direction:column;gap:4px;margin-top:6px}
+.quick-add-item{display:flex;align-items:center;gap:10px;background:#1d2634;border:1px solid #384355;border-radius:10px;padding:6px 10px;color:#e8e6df;font:inherit;font-size:13px;text-align:left;cursor:pointer}
+.quick-add-item:hover:not([disabled]){border-color:#c9ac80}.quick-add-item[disabled]{opacity:.5;cursor:not-allowed}.quick-add-item small{color:#9aa6b7}
+.quick-add-item img,.quick-add-item .item-visual{width:28px;height:28px}
+.jungle-box{background:#1a2230;border:1px solid #384355;border-radius:10px;padding:10px 12px;margin:0 0 12px;display:flex;flex-direction:column;gap:6px;font-size:12px;color:#d0d9e5}
+.jungle-row{display:flex;gap:8px;flex-wrap:wrap}.jungle-row select{flex:1;min-width:160px}.jungle-box small{color:#9aa6b7;line-height:1.4}

@@ -108,6 +108,11 @@ function combo(s,itemId){
  const ap=st.ap||0;
  const ctx0={level,ap,baseAd:st.baseAd,bonusAd:st.bonusAd,totalAd:st.ad,lethality:st.lethality||0,armorPenPct:st.armorPenPct||0,magicPenFlat:st.magicPenFlat||0,magicPenPct:st.magicPenPct||0,magicAmp:0,targetBonusHp:0,casterBonusHp:st.bonusHp||0,casterArmor:st.armor||0,casterMr:st.mr||0};
  const base=AB.getEvents(model,sp,ap,ctx0);
+ // Jungle Smite (League Wiki): once your pet has evolved, Smite can hit champions for 80-160 true damage.
+ // A fully evolved Scorchclaw also burns the target for 4% of their maximum health as true damage.
+ {const J=s.jungle||{};const first=base.length?base[0].time:0;
+  if(J.pet&&J.pet!=='none'&&J.stage>=1&&J.smite!==false)base.unshift({id:'SMITE',stateKey:'q',time:Math.max(0,first-.05),title:'Smite',damageType:'true',raw:()=>80+80*(level-1)/17,ability:false});
+  if(J.pet==='scorch'&&J.stage===2&&base.length){const t=base[0].time+.02;base.push({id:'SCORCH',stateKey:'q',time:t+2,title:"Scorchclaw's Slash burn (4 s)",damageType:'true',raw:(hp,maxHp)=>.04*maxHp,ability:false});base.sort((a,b)=>a.time-b.time);}}
  // Your items' damage passives and actives (same rules as the enemy's items against you).
  const IP=root.LabItemPassives||(typeof require==='function'?require('./item_passives.js'):null);
  const ownIds=IP?IP.idsFor(E.INVENTORY.installed(s,itemId,E.ITEMS),E.ITEMS):new Set();
