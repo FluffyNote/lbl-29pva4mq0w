@@ -736,6 +736,10 @@ if(typeof module!=='undefined'&&module.exports)module.exports=api;
  * shown next to it. */
 (function(root){
 const NOTES=[
+ {version:'0.2.5',date:'2026-12-15',title:'Ability and item healing in duels',notes:[
+  'Duels now count self-healing from champion abilities, for you and the enemy: Vladimir, Aatrox, Darius, Warwick, Fiora, Illaoi, Briar, Sylas, Irelia, Renekton, Naafiri, Volibear, Xin Zhao, Ekko, Yorick, Tahm Kench, Trundle, Senna, Smolder, Cassiopeia, Zaahen, Ambessa, Hecarim, Gragas, Camille, Morgana, Gwen, Viego, Bel\'Veth, Nasus and Olaf. Numbers come from the League Wiki.',
+  'Item healing too: Dusk and Dawn, Sundered Sky, Unending Despair, and Spirit Visage now adds 25% to every heal. Abilities that apply life steal (Warwick Q and R, Volibear W, Senna Q and others) now count your life steal items.',
+  'Heals that need things a standing duel doesn\'t have (kills, walls, allies, Kayn\'s Rhaast form, Swain\'s ult drain and a few more) are listed under the duel instead of guessed.']},
  {version:'0.2.4',date:'2026-12-15',title:'Fixes from a full check',notes:[
   'Fix: picking a summoner spell no longer leaves the same spell in the other slot (for example two Ignites). A slot left on "Typical" now takes the other usual spell.',
   'Fix: Yun Tal Wildarrows now counts as a crit item for the crit limit in "Suggest my next items" (it builds up to 25% crit while you attack).',
@@ -4100,6 +4104,85 @@ root.LabCC=CC;if(typeof module!=='undefined')module.exports=CC;
 })(typeof window!=='undefined'?window:globalThis);
 
 </script><script>
+/* League Build Lab — self-healing from champion abilities and items in the duel.
+ * Every number is from the League Wiki ability and item data (patch 26.24), hand-checked.
+ * Each entry matches hits in the duel by their title and says how much the caster heals:
+ *   per:'cast'  once per cast (first landed hit of each cast)
+ *   per:'hit'   on every landed hit that matches
+ *   per:'window' after a matching cast, for `dur` seconds: extra life steal (autos) or a share of all damage
+ *   per:'periodic' on a matching cast, at most once per `cd(c)` seconds
+ * c holds: rank (of `letter`), level, ap, ad, bonusAd, maxHp, bonusHp, hp, missing, missingPct,
+ * dealt (post-mitigation damage of the hit), raw (before resistances), foeMaxHp, lost4 (share of max
+ * health lost in the last 4 s), title, melee.
+ * Heals that depend on things a standing duel does not have (kills, terrain, allies, charges, forms,
+ * channels the duel does not cast) are listed in NOT_COUNTED instead. */
+(function(root){
+'use strict';
+const rk=(c,a,b,n=5)=>a+(b-a)*(Math.max(1,Math.min(n,c.rank||1))-1)/(n-1);
+const lv=(c,a,b)=>a+(b-a)*(Math.max(1,Math.min(18,c.level))-1)/17;
+const at=(L,levels,values)=>{let v=values[0];levels.forEach((l,i)=>{if(L>=l)v=values[i];});return v;};
+const growth=L=>(L-1)*(0.7025+0.0175*(L-1));
+const ALL=/./;
+const HEALS={
+ Aatrox:[
+  {match:/Deathbringer Stance bonus/,per:'hit',amt:c=>c.dealt,why:'Deathbringer Stance'},
+  {letter:'E',match:ALL,per:'hit',amt:c=>c.dealt*(0.16+0.013*c.bonusHp/100),why:'Umbral Dash (passive)'}],
+ Darius:[{letter:'Q',match:/Decimate — blade/,per:'cast',amt:c=>0.17*c.missing,why:'Decimate'}],
+ Vladimir:[
+  {letter:'Q',match:/Transfusion/,per:'cast',amt:c=>rk(c,20,40)+0.35*c.ap+(/empowered/i.test(c.title)?lv(c,30,200)+(0.05+0.04*c.ap/100)*c.missing:0),why:'Transfusion'},
+  {letter:'W',match:/Sanguine Pool/,per:'hit',amt:c=>0.30*(c.raw||c.dealt),why:'Sanguine Pool'},
+  {letter:'R',match:/Hemoplague/,per:'cast',delay:0.4,amt:c=>rk(c,150,350,3)+0.7*c.ap,why:'Hemoplague'}],
+ Fiora:[{match:/Vital proc|Grand Challenge vital/,per:'hit',amt:c=>lv(c,35,100),why:'Duelist\'s Dance'}],
+ Warwick:[
+  {match:/Eternal Hunger on-hit/,per:'hit',amt:c=>c.hpPct<0.25?2.5*c.dealt:c.hpPct<0.5?c.dealt:0,why:'Eternal Hunger'},
+  {letter:'Q',match:/Jaws of the Beast/,per:'hit',amt:c=>rk(c,0.25,0.75)*c.dealt,why:'Jaws of the Beast'},
+  {letter:'R',match:/Infinite Duress/,per:'hit',amt:c=>c.dealt,why:'Infinite Duress'}],
+ Illaoi:[{match:/Tentacle (slam|Smash)/,per:'hit',amt:c=>0.05*c.missing,why:'Prophet of an Elder God'}],
+ Briar:[
+  {letter:'W',match:/Snack Attack/,per:'cast',amt:c=>0.05*c.maxHp+rk(c,0.24,0.40)*c.dealt,why:'Snack Attack'},
+  {letter:'E',match:/Chilling Scream/,per:'cast',amt:c=>rk(c,0.10,0.16)*c.maxHp,why:'Chilling Scream'},
+  {match:/Crimson Curse bleed/,per:'hit',amt:c=>0.25*c.dealt,why:'Crimson Curse'},
+  {letter:'R',match:/Certain Death/,per:'window',dur:Infinity,ls:c=>rk(c,0.10,0.20,3),why:'Certain Death (life steal)'}],
+ Sylas:[{letter:'W',match:/Kingslayer/,per:'cast',amt:c=>(rk(c,20,100)+0.3*c.ap+0.05*c.bonusHp)*(1+Math.min(1,c.missingPct/0.6)),why:'Kingslayer'}],
+ Irelia:[{letter:'Q',match:/Bladesurge/,per:'cast',amt:c=>rk(c,0.09,0.13)*c.ad,why:'Bladesurge'}],
+ Renekton:[{letter:'Q',match:/Cull the Meek/,per:'cast',amt:c=>{const e=/empowered|fury/i.test(c.title);return Math.min((rk(c,12,44)+0.17*c.bonusAd)*(e?3:1),rk(c,50,150)*(e?4:1));},why:'Cull the Meek'}],
+ Naafiri:[{letter:'Q',match:/Darkin Daggers — second/,per:'cast',amt:c=>rk(c,55,115)+0.45*c.bonusAd,why:'Darkin Daggers'}],
+ Volibear:[{letter:'W',match:/Frenzied Maul \(second\)/,per:'cast',amt:c=>rk(c,20,80)+rk(c,0.08,0.20)*c.missing,why:'Frenzied Maul'}],
+ XinZhao:[{match:/Determination \(3rd hit\)/,per:'hit',amt:c=>at(c.level,[1,6,11],[0.02,0.035,0.05])*c.maxHp+at(c.level,[1,6,11],[0.4,0.5,0.7])*c.ap,why:'Determination'}],
+ Ekko:[{letter:'R',match:/Chronobreak/,per:'cast',amt:c=>(rk(c,100,200,3)+0.6*c.ap)*(1+Math.min(3,3*c.lost4)),why:'Chronobreak'}],
+ Yorick:[{letter:'Q',match:/Last Rites/,per:'cast',amt:c=>{const L=Math.max(1,Math.min(18,c.level));const base=L<=6?8+2*L:L<=12?20+3*(L-6):38+5*(L-12);return base+rk(c,0.06,0.10)*c.missing;},why:'Last Rites'}],
+ TahmKench:[{letter:'Q',match:/Tongue Lash/,per:'cast',amt:c=>rk(c,10,50)+rk(c,0.05,0.07)*c.missing,why:'Tongue Lash'}],
+ Trundle:[{letter:'R',match:/Subjugate/,per:'cast',spread:[[0,0.5],[1,0.125],[2,0.125],[3,0.125],[4,0.125]],amt:c=>(rk(c,0.20,0.30,3)+0.02*c.ap/100)*c.foeMaxHp,why:'Subjugate'}],
+ Senna:[{letter:'Q',match:/Piercing Darkness/,per:'cast',amt:c=>rk(c,40,120)+0.4*c.bonusAd+0.35*c.ap,why:'Piercing Darkness'}],
+ Smolder:[{letter:'R',match:/MMOOOMMMM/,per:'cast',amt:c=>rk(c,100,250,3)+0.75*c.bonusAd+0.75*c.ap,why:'MMOOOMMMM!'}],
+ Cassiopeia:[{letter:'E',match:/Twin Fang \(poisoned\)/,per:'hit',amt:c=>rk(c,0.10,0.16)*c.ap,why:'Twin Fang'}],
+ Zaahen:[
+  {letter:'Q',match:/The Darkin Glaive/,per:'cast',amt:c=>rk(c,0.05,0.09)*c.maxHp,why:'The Darkin Glaive'},
+  {letter:'R',match:/Grim Deliverance/,per:'cast',amt:c=>rk(c,82.5,181.5,3)+0.66*c.bonusAd,why:'Grim Deliverance'}],
+ Ambessa:[{letter:'R',match:/Lacerate|Cunning Sweep|Sundering Slam|Repudiation|Public Execution/,per:'hit',amt:c=>(rk(c,0.15,0.20,3)+0.5*c.ls)*c.dealt,why:'Public Execution (passive)'}],
+ Hecarim:[{letter:'W',match:/Spirit of Dread/,per:'window',dur:4,share:()=>0.25,why:'Spirit of Dread'}],
+ Gragas:[{match:/Body Slam|Barrel Roll|Explosive Cask|Drunken Rage/,per:'periodic',cd:c=>at(c.level,[1,6,11,16],[12,10,8,6]),amt:c=>0.055*c.maxHp,why:'Happy Hour'}],
+ Camille:[{letter:'W',match:/Tactical Sweep \(outer cone\)/,per:'hit',amt:c=>{const bonus=(rk(c,0.07,0.09)+0.025*c.bonusAd/100)*c.foeMaxHp;return c.raw>0?bonus*Math.min(1,c.dealt/c.raw):0;},why:'Tactical Sweep'}],
+ Morgana:[{match:/Dark Binding|Tormented Shadow|Soul Shackles/,per:'hit',amt:c=>0.18*c.dealt,why:'Soul Siphon'}],
+ Gwen:[{match:/A Thousand Cuts|Snip Snip|Needlework/,per:'hit',approx:true,amt:c=>{const n=/6 snips/.test(c.title)?6:1,pd=(0.01+0.006*c.ap/100)*c.foeMaxHp*(c.raw>0?Math.min(1,c.dealt/c.raw):1);return n*Math.min(0.67*pd,lv(c,12,40)+0.07*c.ap);},why:'A Thousand Cuts'}],
+ Viego:[{match:/Mark second strike/,per:'hit',amt:c=>1.5*c.dealt,why:'Blade of the Ruined King'}],
+ Belveth:[{letter:'E',match:/Royal Maelstrom slash/,per:'hit',amt:c=>rk(c,0.20,0.40)*c.dealt,why:'Royal Maelstrom (life steal)'}],
+ Nasus:[{match:/Siphoning Strike/,auto:true,per:'hit',amt:c=>at(c.level,[1,7,13],[0.10,0.15,0.20])*c.dealt,why:'Soul Eater (life steal)'}],
+ Olaf:[{match:/(?!)/,auto:true,per:'hit',amt:c=>(8+growth(c.level))/100*Math.min(1,c.missingPct/0.7)*c.dealt,why:'Berserker Rage (life steal)'}]};
+// Abilities whose damage also counts for life steal from items (League Wiki: "applies life steal").
+const LIFESTEAL_ABILITIES={Warwick:/Jaws of the Beast|Infinite Duress/,Volibear:/Frenzied Maul/,Senna:/Piercing Darkness/,Belveth:/Royal Maelstrom/,Aatrox:/Deathbringer Stance bonus/};
+// Item heals (League Wiki item data).
+const ITEM_HEALS=[
+ {name:'Dusk and Dawn',id:'i2510',kind:'spellblade',cd:1.5,amt:c=>0.10*c.ap+0.03*c.bonusHp},
+ {name:'Sundered Sky',id:'i6610',kind:'firstAuto',cd:10,amt:c=>(c.melee?0.9:0.45)*c.baseAd+0.04*c.missing},
+ {name:'Unending Despair',id:'despair',kind:'every',cd:4,approx:true,amt:c=>2.5*0.03*c.bonusHp*c.mrFactor}];
+const HEAL_AMP={visage:0.25}; // Spirit Visage: +25% healing received
+const NOT_COUNTED=['Swain (Demonic Ascension drain)','Kha\'Zix (Void Spike, only inside the explosion)','Kayn (Rhaast form)','Udyr (Iron Mantle)','Tryndamere (Bloodlust needs Fury)','Dr. Mundo (Maximum Dosage)','Maokai and Nocturne (passives)','Lee Sin (Iron Will)','Aatrox World Ender and Briar\'s increased healing','support heals on allies'];
+const API={HEALS,LIFESTEAL_ABILITIES,ITEM_HEALS,HEAL_AMP,NOT_COUNTED,rk,lv};
+root.LabHeals=API;if(typeof module!=='undefined')module.exports=API;
+})(typeof window!=='undefined'?window:globalThis);
+
+</script><script>
 /* League Build Lab — outgoing-hit inspector, patch 26.24.
    Independent of incoming survival simulation and not a combo / DPS predictor.
    Master Yi (basic attack, Alpha Strike primary hit) and Garen (basic attack, Q, R) have ability
@@ -4619,13 +4702,50 @@ function duel(s0,itemId){
  const ls=ids=>ids.reduce((a,x)=>a+(Number(E.ITEMS[x]&&E.ITEMS[x].lifesteal)||0),0)/100,ov=ids=>ids.reduce((a,x)=>a+(Number(E.ITEMS[x]&&E.ITEMS[x].omnivamp)||0),0)/100;
  const heal={you:{ls:ls(mine0),ov:ov(mine0),melee:hero.melee!==false,maxHp:null,total:0,parts:{}},enemy:{ls:ls(foeItems),ov:ov(foeItems),melee:foeMelee,maxHp:null,total:0,parts:{}}};
  const isAuto=h=>(h.id&&/^AUTO\d/.test(h.id))||h.title==='Basic attack';
- const healsFrom=(k,list,maxHp)=>{const H=heal[k],conq=new Set((fight.events[k]||[]).filter(e=>e.conqFull).map(e=>e.id)),out=[];H.parts={};
-  const add=(time,amt,why)=>{if(amt>0){out.push({time,amount:amt});H.parts[why]=(H.parts[why]||0)+amt;}};
-  for(const h of list){const d=h.damage||0;if(h.foeAction)continue;
-   if(d>0){if(H.ls&&isAuto(h)&&h.type!=='magic')add(h.time,d*H.ls,'Life steal');if(H.ov)add(h.time,d*H.ov,'Omnivamp');if(conq.has(h.id))add(h.time,d*(H.melee?.08:.05),'Conqueror');}
-   if(h.title==='Grasp of the Undying')add(h.time,(H.melee?.013:.0052)*maxHp,'Grasp of the Undying');}
+ const HL=root.LabHeals||(typeof require==='function'?require('./data/ability_heals.js'):null);
+ const foeT=E.threatStats(E.encounter(s).id)||{},foeRoster=(E.ROSTER_LIST||[]).find(x=>x.id===E.encounter(s).id)||{};
+ const sideCtx={you:{portrait:hero.portrait,ranks:(cap.you&&cap.you.ranks)||s,level:st.level||s.level,ap:st.ap||0,ad:st.ad||0,baseAd:st.baseAd||0,bonusAd:st.bonusAd||0,bonusHp:st.bonusHp||0,items:mine0},
+  enemy:{portrait:foeRoster.portrait||foeT.portrait||'',ranks:s,level:E.enemyLevel(s),ap:off.ap||0,ad:off.totalAd||0,baseAd:off.baseAd||0,bonusAd:off.bonusAd||0,bonusHp:(mine.target&&mine.target.itemHp)||0,items:foeItems}};
+ sideCtx.you.id=hero.id;sideCtx.enemy.id=E.encounter(s).id;
+ // Rank of an ability; one the duel does not cast (Aatrox's E passive) follows the usual skill order for the level.
+ const rankOf=(C,L)=>{const r=Number(C.ranks&&C.ranks[{Q:'qRank',W:'wRank',E:'eSpellRank',R:'rRank'}[L]])||0;if(r)return r;
+  const m=AB.get&&AB.get(C.id);if(m&&Object.values(m.spellKeys||{}).includes(L))return 0;
+  const order=AB.skillOrderFor?String(AB.skillOrderFor(C.id,'auto')).slice(0,Math.max(1,Math.min(18,C.level))):'';return Math.min(L==='R'?3:5,order.split('').filter(x=>x===L).length);};
+ // HP track of a side from the last run, to read missing health at any moment.
+ const track=(k)=>{const pts=[];if(k==='you'){if(theirs&&Array.isArray(theirs.events))for(const e of theirs.events)if(Number.isFinite(e.after))pts.push([e.time,e.after]);return {start:theirs?theirs.startHp:0,max:theirs?theirs.maxHp:1,pts};}
+  let hp=mine.startHp;for(const h of mine.hits){hp=Math.min(mine.target.maxHp,hp-(h.damage||0)+(h.heal||0));pts.push([h.time,hp]);}return {start:mine.startHp,max:mine.target.maxHp,pts};};
+ const hpAt=(tr,time)=>{let v=tr.start;for(const [tt,h] of tr.pts){if(tt>time+1e-9)break;v=h;}return Math.max(0,v);};
+ const healsFrom=(k,list,maxHp)=>{const H=heal[k],C=sideCtx[k],out=[],o=k==='you'?'enemy':'you';H.parts={};
+  const evById=new Map((fight.events[k]||[]).map(e=>[e.id,e])),conq=new Set([...evById.values()].filter(e=>e.conqFull).map(e=>e.id));
+  const add=(time,amt,why)=>{if(amt>0&&Number.isFinite(amt)){out.push({time,amount:amt});H.parts[why]=(H.parts[why]||0)+amt;}};
+  const tr=track(k),foeMax=k==='you'?mine.target.maxHp:(theirs?theirs.maxHp:1),mrFactor=k==='you'?100/(100+Math.max(0,mine.target.mr||0)):100/(100+Math.max(0,st.mr||0));
+  const specs=(HL&&HL.HEALS[C.portrait])||[],lsRe=HL&&HL.LIFESTEAL_ABILITIES[C.portrait];
+  const ctx=(h,L)=>{const hpNow=hpAt(tr,h.time-1e-6),hp4=hpAt(tr,h.time-4);return {rank:L?rankOf(C,L):0,level:C.level,ap:C.ap,ad:C.ad,baseAd:C.baseAd,bonusAd:C.bonusAd,maxHp,bonusHp:C.bonusHp,hp:hpNow,missing:Math.max(0,maxHp-hpNow),missingPct:Math.max(0,1-hpNow/maxHp),hpPct:hpNow/maxHp,
+   dealt:h.damage||0,raw:h.raw||0,foeMaxHp:foeMax,lost4:Math.max(0,(hp4-hpNow)/maxHp),title:h.title||'',melee:H.melee,ls:H.ls,mrFactor};};
+  const casts=new Set(),windows=[],periodicNext={};
+  const hits=list.filter(h=>!h.foeAction).sort((a,b)=>a.time-b.time);
+  const amp=C.items.includes('visage')?1+HL.HEAL_AMP.visage:1;
+  const add2=(time,amt,why)=>add(time,amt*amp,why);
+  for(const h of hits){const d=h.damage||0,ev=evById.get(h.id)||{},auto=isAuto(h);
+   if(d>0){const lsHit=auto&&h.type!=='magic'||(lsRe&&lsRe.test(h.title||''));if(H.ls&&lsHit)add2(h.time,d*H.ls,'Life steal');if(H.ov)add2(h.time,d*H.ov,'Omnivamp');if(conq.has(h.id))add2(h.time,d*(H.melee?.08:.05),'Conqueror');}
+   if(h.title==='Grasp of the Undying')add2(h.time,(H.melee?.013:.0052)*maxHp,'Grasp of the Undying');
+   for(const w of windows)if(h.time>=w.from&&h.time<=w.to&&d>0){const c=ctx(h,w.L);if(w.spec.ls&&auto)add2(h.time,d*w.spec.ls(c),w.spec.why);if(w.spec.share)add2(h.time,d*w.spec.share(c),w.spec.why);}
+   for(const sp of specs){const hitMatch=(sp.auto&&auto)||sp.match.test(h.title||'');if(!hitMatch)continue;
+    if(sp.letter&&!rankOf(C,sp.letter))continue;
+    const c=ctx(h,sp.letter);
+    if(sp.per==='hit'){if(d>0||sp.amt)add2(h.time+(sp.delay||0),sp.amt(c),sp.why);continue;}
+    const castId=(ev.castKey||h.id||'')+'|'+sp.why;
+    if(sp.per==='cast'){if(casts.has(castId))continue;casts.add(castId);const amt=sp.amt(c);if(sp.spread)for(const [dt,share] of sp.spread)add2(h.time+(sp.delay||0)+dt,amt*share,sp.why);else add2(h.time+(sp.delay||0),amt,sp.why);continue;}
+    if(sp.per==='window'){if(casts.has(castId))continue;casts.add(castId);windows.push({from:h.time,to:h.time+sp.dur,spec:sp,L:sp.letter});continue;}
+    if(sp.per==='periodic'){if(h.time<(periodicNext[sp.why]||0)||casts.has(castId))continue;casts.add(castId);periodicNext[sp.why]=h.time+sp.cd(c);add2(h.time,sp.amt(c),sp.why);}}}
+  // Item heals.
+  if(HL)for(const it of HL.ITEM_HEALS){if(!C.items.includes(it.id))continue;let next=-Infinity,afterSpell=false;
+   for(const h of hits){const auto=isAuto(h),c=ctx(h,null);
+    if(it.kind==='spellblade'){if(!auto&&h.title&&!/^RUNE|Ignite|Smite/.test(h.id||'')&&(evById.get(h.id)||{}).ability!==false)afterSpell=true;else if(auto&&afterSpell&&h.time>=next){add2(h.time,it.amt(c),it.name);afterSpell=false;next=h.time+it.cd;}}
+    else if(it.kind==='firstAuto'){if(auto&&h.time>=next){add2(h.time,it.amt(c),it.name);next=h.time+it.cd;}}
+    else if(it.kind==='every'){if(h.time>=next){add2(h.time,it.amt(c),it.name);next=h.time+it.cd;}}}}
   return out;};
- const anyHeal=['you','enemy'].some(k=>heal[k].ls||heal[k].ov)||['conqueror','grasp'].includes(myRunes.keystone)||['conqueror','grasp'].includes(foeRunes.keystone);
+ const anyHeal=true;
  if(anyHeal&&theirs&&Array.isArray(theirs.events)&&cap.you&&fight.events.you){
   const baseYou=fight.events.you;
   for(let pass=0;pass<2;pass++){
@@ -5888,7 +6008,7 @@ function viewDuel(){
  const body=`${duelRunesHtml(you,foe)}<p class="disc-lead">Both champions start their combo at the same moment. Each ability is cast again as soon as its real cooldown is back (ability haste from items counts), with basic attacks in between, until one falls (up to 30 seconds). Stuns, knock-ups, silences and roots delay the other side, Poppy W stops dashes, and Yasuo and Samira W block projectiles.</p>${hasteLine(r.current)}${healLine(r.current)}
  <div class="duel-cards">${cards}</div>
  <div class="duel-share"><button class="button-secondary" data-action="share-image">Share as image</button><button class="button-secondary" data-action="fav-save">★ Save matchup</button></div>${levelChartHtml()}<h3 class="duel-h">Hit by hit${same?'':' · your build'}</h3><div class="duel-list">${rows||'<p>No hits.</p>'}</div>
- <p class="disc-caveat">Uses the same numbers as the rest of the site: your combo with your items and passives against the enemy's defenses, and the enemy's combo (the spells you set to land) against your defenses. When one champion falls, their later hits are cancelled. Crowd control durations come from the League Wiki ability data; wall stuns and effects without a listed duration are left out. Runes: the keystone and damage rune you pick for each side above (Summon Aery and Arcane Comet's long-range bonus are not counted). Healing counts life steal and omnivamp from items, Conqueror and Grasp; champion self-heals from abilities are not counted yet. Not counted yet: dodging, movement and range, and slows. Abilities with charges or cooldowns under 2 seconds are cast once. ◆ marks an item effect.</p>`;
+ <p class="disc-caveat">Uses the same numbers as the rest of the site: your combo with your items and passives against the enemy's defenses, and the enemy's combo (the spells you set to land) against your defenses. When one champion falls, their later hits are cancelled. Crowd control durations come from the League Wiki ability data; wall stuns and effects without a listed duration are left out. Runes: the keystone and damage rune you pick for each side above (Summon Aery and Arcane Comet's long-range bonus are not counted). Healing counts self-heals from abilities (Vladimir, Aatrox, Darius, Warwick, Fiora and 26 more), life steal and omnivamp, Dusk and Dawn, Sundered Sky, Unending Despair, Spirit Visage's +25%, Conqueror and Grasp. ${safe(window.LabHeals?'Not counted yet: '+window.LabHeals.NOT_COUNTED.join(', ')+'.':'')} Not counted yet: dodging, movement and range, and slows. Abilities with charges or cooldowns under 2 seconds are cast once. ◆ marks an item effect.</p>`;
  popup('Duel: '+you+' vs '+foe,body,'Duel · patch '+E.PATCH+' · an estimate, not a full game');
 }
 function viewOffense(){

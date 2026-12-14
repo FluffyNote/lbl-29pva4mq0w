@@ -517,13 +517,50 @@ function duel(s0,itemId){
  const ls=ids=>ids.reduce((a,x)=>a+(Number(E.ITEMS[x]&&E.ITEMS[x].lifesteal)||0),0)/100,ov=ids=>ids.reduce((a,x)=>a+(Number(E.ITEMS[x]&&E.ITEMS[x].omnivamp)||0),0)/100;
  const heal={you:{ls:ls(mine0),ov:ov(mine0),melee:hero.melee!==false,maxHp:null,total:0,parts:{}},enemy:{ls:ls(foeItems),ov:ov(foeItems),melee:foeMelee,maxHp:null,total:0,parts:{}}};
  const isAuto=h=>(h.id&&/^AUTO\d/.test(h.id))||h.title==='Basic attack';
- const healsFrom=(k,list,maxHp)=>{const H=heal[k],conq=new Set((fight.events[k]||[]).filter(e=>e.conqFull).map(e=>e.id)),out=[];H.parts={};
-  const add=(time,amt,why)=>{if(amt>0){out.push({time,amount:amt});H.parts[why]=(H.parts[why]||0)+amt;}};
-  for(const h of list){const d=h.damage||0;if(h.foeAction)continue;
-   if(d>0){if(H.ls&&isAuto(h)&&h.type!=='magic')add(h.time,d*H.ls,'Life steal');if(H.ov)add(h.time,d*H.ov,'Omnivamp');if(conq.has(h.id))add(h.time,d*(H.melee?.08:.05),'Conqueror');}
-   if(h.title==='Grasp of the Undying')add(h.time,(H.melee?.013:.0052)*maxHp,'Grasp of the Undying');}
+ const HL=root.LabHeals||(typeof require==='function'?require('./data/ability_heals.js'):null);
+ const foeT=E.threatStats(E.encounter(s).id)||{},foeRoster=(E.ROSTER_LIST||[]).find(x=>x.id===E.encounter(s).id)||{};
+ const sideCtx={you:{portrait:hero.portrait,ranks:(cap.you&&cap.you.ranks)||s,level:st.level||s.level,ap:st.ap||0,ad:st.ad||0,baseAd:st.baseAd||0,bonusAd:st.bonusAd||0,bonusHp:st.bonusHp||0,items:mine0},
+  enemy:{portrait:foeRoster.portrait||foeT.portrait||'',ranks:s,level:E.enemyLevel(s),ap:off.ap||0,ad:off.totalAd||0,baseAd:off.baseAd||0,bonusAd:off.bonusAd||0,bonusHp:(mine.target&&mine.target.itemHp)||0,items:foeItems}};
+ sideCtx.you.id=hero.id;sideCtx.enemy.id=E.encounter(s).id;
+ // Rank of an ability; one the duel does not cast (Aatrox's E passive) follows the usual skill order for the level.
+ const rankOf=(C,L)=>{const r=Number(C.ranks&&C.ranks[{Q:'qRank',W:'wRank',E:'eSpellRank',R:'rRank'}[L]])||0;if(r)return r;
+  const m=AB.get&&AB.get(C.id);if(m&&Object.values(m.spellKeys||{}).includes(L))return 0;
+  const order=AB.skillOrderFor?String(AB.skillOrderFor(C.id,'auto')).slice(0,Math.max(1,Math.min(18,C.level))):'';return Math.min(L==='R'?3:5,order.split('').filter(x=>x===L).length);};
+ // HP track of a side from the last run, to read missing health at any moment.
+ const track=(k)=>{const pts=[];if(k==='you'){if(theirs&&Array.isArray(theirs.events))for(const e of theirs.events)if(Number.isFinite(e.after))pts.push([e.time,e.after]);return {start:theirs?theirs.startHp:0,max:theirs?theirs.maxHp:1,pts};}
+  let hp=mine.startHp;for(const h of mine.hits){hp=Math.min(mine.target.maxHp,hp-(h.damage||0)+(h.heal||0));pts.push([h.time,hp]);}return {start:mine.startHp,max:mine.target.maxHp,pts};};
+ const hpAt=(tr,time)=>{let v=tr.start;for(const [tt,h] of tr.pts){if(tt>time+1e-9)break;v=h;}return Math.max(0,v);};
+ const healsFrom=(k,list,maxHp)=>{const H=heal[k],C=sideCtx[k],out=[],o=k==='you'?'enemy':'you';H.parts={};
+  const evById=new Map((fight.events[k]||[]).map(e=>[e.id,e])),conq=new Set([...evById.values()].filter(e=>e.conqFull).map(e=>e.id));
+  const add=(time,amt,why)=>{if(amt>0&&Number.isFinite(amt)){out.push({time,amount:amt});H.parts[why]=(H.parts[why]||0)+amt;}};
+  const tr=track(k),foeMax=k==='you'?mine.target.maxHp:(theirs?theirs.maxHp:1),mrFactor=k==='you'?100/(100+Math.max(0,mine.target.mr||0)):100/(100+Math.max(0,st.mr||0));
+  const specs=(HL&&HL.HEALS[C.portrait])||[],lsRe=HL&&HL.LIFESTEAL_ABILITIES[C.portrait];
+  const ctx=(h,L)=>{const hpNow=hpAt(tr,h.time-1e-6),hp4=hpAt(tr,h.time-4);return {rank:L?rankOf(C,L):0,level:C.level,ap:C.ap,ad:C.ad,baseAd:C.baseAd,bonusAd:C.bonusAd,maxHp,bonusHp:C.bonusHp,hp:hpNow,missing:Math.max(0,maxHp-hpNow),missingPct:Math.max(0,1-hpNow/maxHp),hpPct:hpNow/maxHp,
+   dealt:h.damage||0,raw:h.raw||0,foeMaxHp:foeMax,lost4:Math.max(0,(hp4-hpNow)/maxHp),title:h.title||'',melee:H.melee,ls:H.ls,mrFactor};};
+  const casts=new Set(),windows=[],periodicNext={};
+  const hits=list.filter(h=>!h.foeAction).sort((a,b)=>a.time-b.time);
+  const amp=C.items.includes('visage')?1+HL.HEAL_AMP.visage:1;
+  const add2=(time,amt,why)=>add(time,amt*amp,why);
+  for(const h of hits){const d=h.damage||0,ev=evById.get(h.id)||{},auto=isAuto(h);
+   if(d>0){const lsHit=auto&&h.type!=='magic'||(lsRe&&lsRe.test(h.title||''));if(H.ls&&lsHit)add2(h.time,d*H.ls,'Life steal');if(H.ov)add2(h.time,d*H.ov,'Omnivamp');if(conq.has(h.id))add2(h.time,d*(H.melee?.08:.05),'Conqueror');}
+   if(h.title==='Grasp of the Undying')add2(h.time,(H.melee?.013:.0052)*maxHp,'Grasp of the Undying');
+   for(const w of windows)if(h.time>=w.from&&h.time<=w.to&&d>0){const c=ctx(h,w.L);if(w.spec.ls&&auto)add2(h.time,d*w.spec.ls(c),w.spec.why);if(w.spec.share)add2(h.time,d*w.spec.share(c),w.spec.why);}
+   for(const sp of specs){const hitMatch=(sp.auto&&auto)||sp.match.test(h.title||'');if(!hitMatch)continue;
+    if(sp.letter&&!rankOf(C,sp.letter))continue;
+    const c=ctx(h,sp.letter);
+    if(sp.per==='hit'){if(d>0||sp.amt)add2(h.time+(sp.delay||0),sp.amt(c),sp.why);continue;}
+    const castId=(ev.castKey||h.id||'')+'|'+sp.why;
+    if(sp.per==='cast'){if(casts.has(castId))continue;casts.add(castId);const amt=sp.amt(c);if(sp.spread)for(const [dt,share] of sp.spread)add2(h.time+(sp.delay||0)+dt,amt*share,sp.why);else add2(h.time+(sp.delay||0),amt,sp.why);continue;}
+    if(sp.per==='window'){if(casts.has(castId))continue;casts.add(castId);windows.push({from:h.time,to:h.time+sp.dur,spec:sp,L:sp.letter});continue;}
+    if(sp.per==='periodic'){if(h.time<(periodicNext[sp.why]||0)||casts.has(castId))continue;casts.add(castId);periodicNext[sp.why]=h.time+sp.cd(c);add2(h.time,sp.amt(c),sp.why);}}}
+  // Item heals.
+  if(HL)for(const it of HL.ITEM_HEALS){if(!C.items.includes(it.id))continue;let next=-Infinity,afterSpell=false;
+   for(const h of hits){const auto=isAuto(h),c=ctx(h,null);
+    if(it.kind==='spellblade'){if(!auto&&h.title&&!/^RUNE|Ignite|Smite/.test(h.id||'')&&(evById.get(h.id)||{}).ability!==false)afterSpell=true;else if(auto&&afterSpell&&h.time>=next){add2(h.time,it.amt(c),it.name);afterSpell=false;next=h.time+it.cd;}}
+    else if(it.kind==='firstAuto'){if(auto&&h.time>=next){add2(h.time,it.amt(c),it.name);next=h.time+it.cd;}}
+    else if(it.kind==='every'){if(h.time>=next){add2(h.time,it.amt(c),it.name);next=h.time+it.cd;}}}}
   return out;};
- const anyHeal=['you','enemy'].some(k=>heal[k].ls||heal[k].ov)||['conqueror','grasp'].includes(myRunes.keystone)||['conqueror','grasp'].includes(foeRunes.keystone);
+ const anyHeal=true;
  if(anyHeal&&theirs&&Array.isArray(theirs.events)&&cap.you&&fight.events.you){
   const baseYou=fight.events.you;
   for(let pass=0;pass<2;pass++){

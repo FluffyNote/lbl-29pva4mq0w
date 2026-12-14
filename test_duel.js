@@ -151,3 +151,18 @@ console.log('test_duel: all ok');
 {const k=['spell1','spell2'];assert.deepEqual(O.resolveSpells({spell1:'ignite'},k,['flash','ignite']),['ignite','flash']);
  assert.deepEqual(O.resolveSpells({},k,['flash','ignite']),['flash','ignite']);assert.deepEqual(O.resolveSpells({spell2:'flash'},k,['flash','teleport']),['teleport','flash']);
  console.log('test_duel 0.2.4: ok');}
+// 0.2.5: self-heals from abilities and items (League Wiki numbers).
+{
+ const mk=(a,b,lvl=13,build=[],enemyItems=[])=>{const s={...E.DEFAULT,player:a,opponent:b,level:lvl,veigarLevel:lvl,ap:0,enemyBonusAd:0,base:'none',test:'none',hpPct:100,enemyHpPct:100,runes:{},
+  build:[...build,...Array(6-build.length).fill('none')],sharedItems:[...build,...Array(5).fill('none')].slice(0,5),enemyItems};Object.assign(s,A.autoRanks(b,lvl));return s;};
+ const src=(d,k)=>d.healed.sources[k];
+ const vlad=O.duel(mk('vladimir','garen'),'none');assert(vlad.healed.you>300&&['Transfusion','Hemoplague','Sanguine Pool'].every(x=>src(vlad,'you').includes(x)),'Vladimir heals');
+ const vladFoe=O.duel(mk('garen','vladimir'),'none');assert(vladFoe.healed.enemy>300&&src(vladFoe,'enemy').includes('Transfusion'),'enemy Vladimir heals too');
+ const dar=O.duel(mk('darius','garen'),'none');assert(src(dar,'you').includes('Decimate'));
+ const aat=O.duel(mk('aatrox','garen'),'none');assert(src(aat,'you').includes('Umbral Dash (passive)'),'Aatrox E passive counts from the usual skill order');
+ for(const id of ['warwick','fiora','illaoi','briar','volibear','zaahen'])assert(O.duel(mk(id,'garen'),'none').healed.you>0,id+' heals');
+ const ez=O.duel(mk('ezreal','garen',13,['i2510']),'none');assert(src(ez,'you').includes('Dusk and Dawn'),'Dusk and Dawn heals');
+ const v0=O.duel(mk('vladimir','garen'),'none').healed.you,v1=O.duel(mk('vladimir','garen',13,['visage']),'none').healed.you;assert(v1>v0,'Spirit Visage increases healing');
+ const H=require('./data/ability_heals.js');assert(Math.abs(H.rk({rank:5},20,40)-40)<1e-9&&Math.abs(H.rk({rank:3},150,350,3)-350)<1e-9&&Math.abs(H.lv({level:18},35,100)-100)<1e-9);
+ console.log('test_duel 0.2.5: ok');
+}
