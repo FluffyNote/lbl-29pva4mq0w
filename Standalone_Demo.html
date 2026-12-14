@@ -296,6 +296,7 @@ body.simple .lab-grid{grid-template-columns:minmax(237px,320px) minmax(0,1fr)}
 .top-ghost.mode-toggle{display:inline-block;border:1px solid #4a4137;border-radius:50px;padding:7px 11px;color:#d5b98d;white-space:nowrap}
 @media (max-width:550px){.topbar .patch-pill{display:none}.top-ghost.mode-toggle{font-size:10px;padding:6px 9px}}
 .simple-panel .duel-h{margin-top:20px}
+.duel-share{display:flex;justify-content:flex-end;margin:10px 0 0}
 
 </style>
 </head><body>
@@ -718,6 +719,9 @@ if(typeof module!=='undefined'&&module.exports)module.exports=api;
  * shown next to it. */
 (function(root){
 const NOTES=[
+ {version:'0.2.1',date:'2026-12-15',title:'Share as image',notes:[
+  'New: "Share as image" in Duel and in the simple view. It makes a picture with both champions and their levels, the duel result, who wins at every level, and both builds.',
+  'On phones it opens the share menu, so you can send it straight to a chat. On computers it saves the picture.']},
  {version:'0.2.0',date:'2026-12-15',title:'Simple view',notes:[
   'New: a simple view. Pick both champions and see the verdict on one screen: who wins a 1 v 1 duel with your build, whether you survive the enemy\'s full burst, and who wins at every level from 1 to 18.',
   'Your level, health, items and the enemy\'s items sit right beside it. "See the fight hit by hit" opens the full duel.',
@@ -5206,7 +5210,7 @@ function renderSimple(){const box=$('simplePanel');if(!box||!document.body.class
  <h2 class="simple-title">${safe(you)} vs ${safe(foe)} <small>level ${s.level}${E.enemyLevel(s)!==s.level?' vs '+E.enemyLevel(s):''}</small></h2>
  ${v?`<div class="duel-card simple-card"><small>1 v 1 DUEL · YOUR BUILD</small><strong class="${v.cls}">${safe(v.head)}</strong><span>${safe(v.line)}</span></div>`:`<p class="disc-lead">${safe((duel&&duel.reason)||'A duel is not available for this matchup yet.')}</p>`}
  ${burst?`<p class="simple-burst">${safe(burst)}</p>`:''}
- <div class="simple-actions"><button class="button-primary" data-action="duel">See the fight hit by hit</button><button class="button-secondary" data-action="inventory">Your items</button><button class="button-secondary" data-action="enemy-items">Enemy items</button></div>
+ <div class="simple-actions"><button class="button-primary" data-action="duel">See the fight hit by hit</button><button class="button-secondary" data-action="share-image">Share as image</button><button class="button-secondary" data-action="inventory">Your items</button><button class="button-secondary" data-action="enemy-items">Enemy items</button></div>
  <div id="simpleLevels"></div>
  <button class="simple-more" data-action="toggle-mode">More: compare items, item ideas, survival details →</button>`;
  setTimeout(()=>{const l=$('simpleLevels');if(l&&document.body.classList.contains('simple'))l.innerHTML=levelChartHtml();},0);}
@@ -5597,6 +5601,46 @@ function levelChartHtml(){const rows=duelByLevel(),you=E.player(s).name,foe=E.en
  return `<h3 class="duel-h">Every level</h3><p class="duel-lvl-sum">${safe(summary)}</p>
  <div class="lvl-chart" role="img" aria-label="${safe(summary)}"><div class="lvl-axis-top">${safe(you)} ahead</div>${cols}<div class="lvl-axis-bottom">${safe(foe)} ahead</div></div>
  <p class="disc-caveat">Both champions at the same level, with your current items and runes. Bar height is the winner's health left. Your current level is highlighted. Tap or hover a bar for details.</p>`;}
+/* Share a result as an image: a 1200×630 card with both champions, the duel verdict, the
+ * every-level strip and both builds. Drawn on a canvas from the site's own images only. */
+function loadImg(src){return new Promise(res=>{if(!src||(location.protocol==='file:'&&!String(src).startsWith('data:'))){res(null);return;}const i=new Image();i.onload=()=>res(i);i.onerror=()=>res(null);i.src=src;});}
+async function shareCard(){
+ const W=1200,H=630,c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');
+ const hero=E.player(s),foe=E.encounter(s);let d=null;try{const r=O.duelCompare(s);d=r.ready?r.current:null;}catch{}
+ const v=d?duelVerdict(d):{head:'No duel for this matchup',line:'',cls:''};
+ const font=(w,px)=>`${w} ${px}px 'Space Grotesk','DM Sans',system-ui,sans-serif`;
+ const bg=g.createLinearGradient(0,0,W,H);bg.addColorStop(0,'#141a28');bg.addColorStop(1,'#0b0e17');g.fillStyle=bg;g.fillRect(0,0,W,H);
+ g.strokeStyle='#aa8757';g.lineWidth=3;g.strokeRect(12,12,W-24,H-24);
+ g.fillStyle='#ddbb85';g.font=font(800,22);g.textBaseline='top';g.fillText('LEAGUE BUILD LAB',48,44);
+ g.fillStyle='#8f9bae';g.font=font(500,18);g.textAlign='right';g.fillText(`League patch ${E.PATCH} · Build Lab ${window.LabPatchNotes?window.LabPatchNotes.current:''}`,W-48,46);g.textAlign='left';
+ const [pa,pb]=await Promise.all([loadImg(img('champion',hero.portrait)),loadImg(img('champion',foe.portrait))]);
+ const face=(im,x,name,lvl,mono)=>{g.save();g.beginPath();g.roundRect(x,104,150,150,18);g.clip();g.fillStyle='#212b3b';g.fillRect(x,104,150,150);if(im)g.drawImage(im,x,104,150,150);else{g.fillStyle='#e9d9af';g.font=font(600,56);g.textAlign='center';g.fillText(mono||name[0],x+75,150);g.textAlign='left';}g.restore();
+  g.strokeStyle='#8f734b';g.lineWidth=2;g.beginPath();g.roundRect(x,104,150,150,18);g.stroke();
+  g.fillStyle='#eff0f0';g.font=font(700,28);g.textAlign='center';g.fillText(name,x+75,268);g.fillStyle='#8f9bae';g.font=font(500,18);g.fillText('Level '+lvl,x+75,302);g.textAlign='left';};
+ face(pa,60,hero.name,s.level,hero.monogram);face(pb,W-210,foe.name,E.enemyLevel(s),foe.monogram);
+ g.textAlign='center';g.fillStyle=v.cls==='positive'?'#7fd6b9':v.cls==='danger'?'#ef8a7f':'#eff0f0';g.font=font(700,64);g.fillText(v.head,W/2,130);
+ g.fillStyle='#bbc5d0';g.font=font(500,22);
+ const words=(v.line||'').split(' ');let line='',y=214;for(const w of words){const t2=line?line+' '+w:w;if(g.measureText(t2).width>560){g.fillText(line,W/2,y);y+=30;line=w;}else line=t2;}if(line)g.fillText(line,W/2,y);
+ g.fillStyle='#8f9bae';g.font=font(600,16);g.fillText('1 V 1 DUEL · REAL COOLDOWNS, CROWD CONTROL AND RUNES',W/2,96);g.textAlign='left';
+ // Every level strip
+ const rows=duelByLevel(),x0=330,bw=26,gap=6,mid=420;g.fillStyle='#8f9bae';g.font=font(600,15);g.fillText('WHO WINS AT EVERY LEVEL',x0,340);
+ g.strokeStyle='#3a4558';g.lineWidth=1;g.beginPath();g.moveTo(x0,mid);g.lineTo(x0+18*(bw+gap),mid);g.stroke();
+ rows.forEach((r,i)=>{const x=x0+i*(bw+gap);if(!r.none){const h=Math.max(3,Math.abs(r.margin)/100*48),up=r.margin>=0;g.fillStyle=r.winner==='you'?'#3fb68f':r.winner==='enemy'?'#e4685c':'#7d8798';g.beginPath();up?g.roundRect(x,mid-h,bw,h,[4,4,0,0]):g.roundRect(x,mid,bw,h,[0,0,4,4]);g.fill();}
+  g.fillStyle=r.L===E.clamp(s.level,1,18)?'#ddbb85':'#8f9bae';g.font=font(r.L===s.level?800:500,13);g.textAlign='center';g.fillText(String(r.L),x+bw/2,mid+56);g.textAlign='left';});
+ g.fillStyle='#8f9bae';g.font=font(500,13);g.fillText(hero.name+' ahead ↑',x0+18*(bw+gap)+10,mid-30);g.fillText(foe.name+' ahead ↓',x0+18*(bw+gap)+10,mid+18);
+ // Builds
+ const icons=async(ids,x,label)=>{g.fillStyle='#8f9bae';g.font=font(600,15);g.fillText(label,x,520);let k=0;
+  for(const id of ids){if(!id||id==='none')continue;const it=E.ITEMS[id];if(!it)continue;const im=it.dd?await loadImg(img('item',it.dd)):null;const xx=x+k*54;
+   g.fillStyle='#252d3c';g.beginPath();g.roundRect(xx,544,46,46,8);g.fill();if(im){g.save();g.beginPath();g.roundRect(xx,544,46,46,8);g.clip();g.drawImage(im,xx,544,46,46);g.restore();}else{g.fillStyle='#e4c691';g.font=font(700,14);g.textAlign='center';g.fillText((it.name||'?').slice(0,3),xx+23,558);g.textAlign='left';}k++;}
+  if(!k){g.fillStyle='#69798f';g.font=font(500,16);g.fillText('No items',x,556);}};
+ await icons((s.build||[]).filter(x=>!I.isBoot(x)),60,'YOUR BUILD');await icons(E.enemyItems(s).filter(x=>!I.isBoot(x)),W-60-6*54+8,foe.name.toUpperCase()+"'S ITEMS");
+ g.fillStyle='#69798f';g.font=font(500,15);g.textAlign='center';g.fillText(location.host?location.host+location.pathname.replace(/index\.html$/,''):'League Build Lab',W/2,596);g.textAlign='left';
+ return new Promise(res=>c.toBlob(b=>res(b),'image/png'));}
+async function shareImage(){toast('Making your image…');let blob=null;try{blob=await shareCard();}catch{blob=null;}
+ if(!blob){toast('The image could not be made on this browser.');return;}
+ const name=`${E.player(s).name}-vs-${E.encounter(s).name}.png`.replace(/[^A-Za-z0-9.-]+/g,'-');const file=new File([blob],name,{type:'image/png'});
+ if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:'League Build Lab'});return;}catch(e){if(e&&e.name==='AbortError')return;}}
+ const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),4000);toast('Image saved: '+name);}
 function hasteLine(d){const h=d&&d.haste;if(!h)return '';const foe=E.encounter(s).name;
  return `<p class="duel-haste">Ability haste: you ${fmt(h.you)} · ${safe(foe)} ${fmt(h.enemy)}. Cast again: you ${d.recasts.you}× · ${safe(foe)} ${d.recasts.enemy}×.</p>`;}
 function viewDuel(){
@@ -5610,7 +5654,7 @@ function viewDuel(){
  const rows=r.current.timeline.map(h=>h.note?`<div class="duel-row ${h.side} duel-note"><span class="duel-t">${h.time.toFixed(1)} s</span><span class="duel-who">${h.side==='you'?safe(you):safe(foe)}</span><span class="duel-hit">${safe(h.title)}</span><span class="duel-dmg">—</span><span class="duel-hp"></span></div>`:`<div class="duel-row ${h.side}"><span class="duel-t">${h.time.toFixed(1)} s</span><span class="duel-who">${h.side==='you'?safe(you):safe(foe)}</span><span class="duel-hit">${safe(h.title)}${h.item?' ◆':''}${h.recast?' <small class="duel-again">again</small>':''}</span><span class="duel-dmg">${fmt(h.damage)}</span><span class="duel-hp">${h.side==='you'?safe(foe):'You'}: ${fmt(h.hpLeft)}</span></div>`).join('');
  const body=`${duelRunesHtml(you,foe)}<p class="disc-lead">Both champions start their combo at the same moment. Each ability is cast again as soon as its real cooldown is back (ability haste from items counts), with basic attacks in between, until one falls (up to 30 seconds). Stuns, knock-ups, silences and roots delay the other side, Poppy W stops dashes, and Yasuo and Samira W block projectiles.</p>${hasteLine(r.current)}
  <div class="duel-cards">${cards}</div>
- ${levelChartHtml()}<h3 class="duel-h">Hit by hit${same?'':' · your build'}</h3><div class="duel-list">${rows||'<p>No hits.</p>'}</div>
+ <div class="duel-share"><button class="button-secondary" data-action="share-image">Share as image</button></div>${levelChartHtml()}<h3 class="duel-h">Hit by hit${same?'':' · your build'}</h3><div class="duel-list">${rows||'<p>No hits.</p>'}</div>
  <p class="disc-caveat">Uses the same numbers as the rest of the site: your combo with your items and passives against the enemy's defenses, and the enemy's combo (the spells you set to land) against your defenses. When one champion falls, their later hits are cancelled. Crowd control durations come from the League Wiki ability data; wall stuns and effects without a listed duration are left out. Runes: the keystone and damage rune you pick for each side above (rune healing, Summon Aery and Arcane Comet's long-range bonus are not counted). Not counted yet: dodging, movement and range, slows and cleanses. Abilities with charges or cooldowns under 2 seconds are cast once. ◆ marks an item effect.</p>`;
  popup('Duel: '+you+' vs '+foe,body,'Duel · patch '+E.PATCH+' · an estimate, not a full game');
 }
@@ -5716,6 +5760,7 @@ function handleAction(b){const action=b.dataset.action;
  if(action==='next-items'){viewNextItems();return}
  if(action==='next-items-add'){for(const st of window.__nextSteps||[])if(s.build[st.slot]==='none'&&!buildProblem(st.slot,st.id))s.build[st.slot]=st.id;closeModal();update();toast('Added to your build.');return}
  if(action==='enemy-items-clear'){s.enemyItems=[];update();viewEnemyItems();return}
+ if(action==='share-image'){shareImage();return}
  if(action==='toggle-mode'){const m=document.body.classList.contains('simple')?'full':'simple';try{localStorage.setItem('lbl:mode',m);}catch{}applyMode(m);if(m==='simple')renderSimple();else update();window.scrollTo({top:0});return}
  if(action==='focus'){document.body.classList.toggle('focus');$('focusBtn').innerHTML=document.body.classList.contains('focus')?'Expand view <span>↗</span>':'Focus view <span>↗</span>';return}
  if(action==='tab'){s.tab=b.dataset.tab;return update()}
@@ -5916,7 +5961,7 @@ async function checkLivePatch(){
  }catch(err){ /* Offline: the bundled, versioned model is used. */ }
 }
 if(location.protocol!=='file:'||navigator.onLine)checkLivePatch();
-window.__LAB_TEST__={feedbackText:()=>feedbackText(),openShared:c=>openShared(c),getState:()=>({...s,sharedItems:[...(s.sharedItems||[]) ]}),getResult:()=>result?E.evaluate(s):null,setState:p=>{s={...s,...p};if(!('build' in p)&&('sharedItems' in p||'base' in p)){s.build=[s.base||'none',...(s.sharedItems||[])].slice(0,6);while(s.build.length<6)s.build.push('none');s.swapSlot=0;}update()},getNotes,getSupport:()=>E.getSupport(s),getRoster:()=>E.ROSTER_LIST};
+window.__LAB_TEST__={feedbackText:()=>feedbackText(),shareCardSize:async()=>{const b=await shareCard();return b?b.size:0;},openShared:c=>openShared(c),getState:()=>({...s,sharedItems:[...(s.sharedItems||[]) ]}),getResult:()=>result?E.evaluate(s):null,setState:p=>{s={...s,...p};if(!('build' in p)&&('sharedItems' in p||'base' in p)){s.build=[s.base||'none',...(s.sharedItems||[])].slice(0,6);while(s.build.length<6)s.build.push('none');s.swapSlot=0;}update()},getNotes,getSupport:()=>E.getSupport(s),getRoster:()=>E.ROSTER_LIST};
 })();
 
 </script><script>

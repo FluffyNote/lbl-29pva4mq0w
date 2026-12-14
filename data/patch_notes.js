@@ -3,6 +3,9 @@
  * shown next to it. */
 (function(root){
 const NOTES=[
+ {version:'0.2.1',date:'2026-12-15',title:'Share as image',notes:[
+  'New: "Share as image" in Duel and in the simple view. It makes a picture with both champions and their levels, the duel result, who wins at every level, and both builds.',
+  'On phones it opens the share menu, so you can send it straight to a chat. On computers it saves the picture.']},
  {version:'0.2.0',date:'2026-12-15',title:'Simple view',notes:[
   'New: a simple view. Pick both champions and see the verdict on one screen: who wins a 1 v 1 duel with your build, whether you survive the enemy\'s full burst, and who wins at every level from 1 to 18.',
   'Your level, health, items and the enemy\'s items sit right beside it. "See the fight hit by hit" opens the full duel.',

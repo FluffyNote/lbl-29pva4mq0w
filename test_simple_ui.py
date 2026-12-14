@@ -17,6 +17,10 @@ with sync_playwright() as p:
         assert not pg.locator('.result-panel').is_visible() and not pg.locator('.discover-panel').is_visible()
         txt=pg.locator('#simplePanel').inner_text()
         assert 'Garen vs Ahri' in txt and ('You win' in txt or 'You lose' in txt or 'Nobody' in txt or 'trade' in txt),txt
+        size=pg.evaluate('window.__LAB_TEST__.shareCardSize()');assert size>20000,size
+        with pg.expect_download() as dl: pg.locator('#simplePanel [data-action="share-image"]').click()
+        assert dl.value.suggested_filename=='Garen-vs-Ahri.png',dl.value.suggested_filename
+        dl.value.save_as(str(ROOT/'_share_card.png'))
         pg.locator('#simplePanel [data-action="duel"]').click();assert pg.locator('.duel-row').count()>0
         pg.locator('[data-action="close-modal"]').first.click()
         pg.locator('.simple-more').click()
