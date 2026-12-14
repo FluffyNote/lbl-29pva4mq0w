@@ -89,3 +89,4 @@ console.log('test_duel 0.1.6: ok');
  assert(O.duel(mk('annie','garen',{keystone:'nonsense',damageRune:'x'}),'none').runes.you.keystone==='none');
 }
 console.log('test_duel 0.1.7: ok');
+console.log('test_duel: all ok');

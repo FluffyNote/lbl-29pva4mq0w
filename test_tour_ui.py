@@ -45,6 +45,8 @@ with sync_playwright() as p:
         pg.locator('select[data-duel-rune="enemyKeystone"]').select_option('darkharvest')
         assert pg.locator('select[data-duel-rune="enemyHarvestSouls"]').count()==1
         pg.locator('select[data-duel-rune="enemyKeystone"]').select_option('none')
+        # Level chart: 18 columns and a one-line summary.
+        assert pg.locator('.lvl-col').count()==18 and pg.locator('.duel-lvl-sum').inner_text().strip()!=''
         pg.locator('[data-action="close-modal"]').first.click()
         # Components can repeat (two Amplifying Tomes, two Sapphire Crystals), on both sides.
         pg.locator('#inventoryStatus').click()

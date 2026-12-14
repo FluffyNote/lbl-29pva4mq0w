@@ -706,6 +706,26 @@ function duelRunesHtml(you,foe){const r=s.runes||{},O2=window.LabOffense;if(!O2|
   <label><span>Damage rune</span><select data-duel-rune="${k('damageRune')}">${opt(O2.DAMAGE_RUNES,ks(r[k('damageRune')]),'None')}</select></label>
   ${cur==='darkharvest'?`<label><span>Souls</span><select data-duel-rune="${k('harvestSouls')}">${[0,5,10,15,20,30,40,50].map(n=>`<option value="${n}" ${Number(r[k('harvestSouls')]||0)===n?'selected':''}>${n}</option>`).join('')}</select></label>`:''}</div>`;};
  return `<div class="duel-runes">${side('',you)}${side('enemy',foe)}</div>`;}
+// Duel at every level, both champions at the same level, with your current items and runes.
+function duelByLevel(){const out=[],enemyId=E.encounter(s).id;
+ for(let L=1;L<=18;L++){const t={...s,level:L,veigarLevel:L,enemyLevelLinked:true,...E.ABILITIES.autoRanks(enemyId,L)};
+  let d=null;try{d=O.duel(t,s.base);}catch(e){d=null;}
+  if(!d||!d.ready){out.push({L,none:true});continue;}
+  const yp=d.yourHp/d.yourMaxHp*100,fp=d.foeHp/d.foeMaxHp*100;
+  out.push({L,winner:d.winner,margin:d.winner==='you'?yp:d.winner==='enemy'?-fp:yp-fp,yp,fp,time:d.time});}
+ return out;}
+function levelChartHtml(){const rows=duelByLevel(),you=E.player(s).name,foe=E.encounter(s).name;if(rows.every(r=>r.none))return '';
+ const H=46,cur=E.clamp(s.level,1,18);
+ const word=r=>r.none?'not available':r.winner==='you'?`you win with ${Math.round(r.yp)}% HP left`:r.winner==='enemy'?`you lose, ${foe} keeps ${Math.round(r.fp)}% HP`:r.winner==='both'?'you trade kills':`nobody falls in 30 s (you ${Math.round(r.yp)}%, ${foe} ${Math.round(r.fp)}%)`;
+ const cols=rows.map(r=>{const h=r.none?0:Math.max(3,Math.abs(r.margin)/100*H),up=!r.none&&r.margin>=0;
+  const cls=r.none?'na':r.winner==='you'?'win':r.winner==='enemy'?'lose':'even';
+  return `<div class="lvl-col ${r.L===cur?'cur':''}" tabindex="0" data-tip="Level ${r.L}: ${safe(word(r))}" aria-label="Level ${r.L}: ${safe(word(r))}"><div class="lvl-half up">${up?`<i class="${cls}" style="height:${h.toFixed(1)}px"></i>`:''}</div><div class="lvl-half down">${!up&&!r.none?`<i class="${cls}" style="height:${h.toFixed(1)}px"></i>`:''}</div><span>${r.L}</span></div>`;}).join('');
+ const ranges=w=>{const ls=rows.filter(r=>r.winner===w).map(r=>r.L),parts=[];for(let i=0;i<ls.length;i++){let j=i;while(j+1<ls.length&&ls[j+1]===ls[j]+1)j++;parts.push(i===j?`${ls[i]}`:`${ls[i]}–${ls[j]}`);i=j;}return parts;};
+ const wins=ranges('you'),losses=ranges('enemy');
+ const summary=[wins.length?`You win at level${wins.length>1||wins[0].includes('–')?'s':''} ${wins.join(', ')}.`:'You do not win at any level.',losses.length?`${foe} wins at level${losses.length>1||losses[0].includes('–')?'s':''} ${losses.join(', ')}.`:''].join(' ');
+ return `<h3 class="duel-h">Every level</h3><p class="duel-lvl-sum">${safe(summary)}</p>
+ <div class="lvl-chart" role="img" aria-label="${safe(summary)}"><div class="lvl-axis-top">${safe(you)} ahead</div>${cols}<div class="lvl-axis-bottom">${safe(foe)} ahead</div></div>
+ <p class="disc-caveat">Both champions at the same level, with your current items and runes. Bar height is the winner's health left. Your current level is highlighted. Tap or hover a bar for details.</p>`;}
 function hasteLine(d){const h=d&&d.haste;if(!h)return '';const foe=E.encounter(s).name;
  return `<p class="duel-haste">Ability haste: you ${fmt(h.you)} · ${safe(foe)} ${fmt(h.enemy)}. Cast again: you ${d.recasts.you}× · ${safe(foe)} ${d.recasts.enemy}×.</p>`;}
 function viewDuel(){
@@ -719,7 +739,7 @@ function viewDuel(){
  const rows=r.current.timeline.map(h=>h.note?`<div class="duel-row ${h.side} duel-note"><span class="duel-t">${h.time.toFixed(1)} s</span><span class="duel-who">${h.side==='you'?safe(you):safe(foe)}</span><span class="duel-hit">${safe(h.title)}</span><span class="duel-dmg">—</span><span class="duel-hp"></span></div>`:`<div class="duel-row ${h.side}"><span class="duel-t">${h.time.toFixed(1)} s</span><span class="duel-who">${h.side==='you'?safe(you):safe(foe)}</span><span class="duel-hit">${safe(h.title)}${h.item?' ◆':''}${h.recast?' <small class="duel-again">again</small>':''}</span><span class="duel-dmg">${fmt(h.damage)}</span><span class="duel-hp">${h.side==='you'?safe(foe):'You'}: ${fmt(h.hpLeft)}</span></div>`).join('');
  const body=`${duelRunesHtml(you,foe)}<p class="disc-lead">Both champions start their combo at the same moment. Each ability is cast again as soon as its real cooldown is back (ability haste from items counts), with basic attacks in between, until one falls (up to 30 seconds). Stuns, knock-ups, silences and roots delay the other side, Poppy W stops dashes, and Yasuo and Samira W block projectiles.</p>${hasteLine(r.current)}
  <div class="duel-cards">${cards}</div>
- <h3 class="duel-h">Hit by hit${same?'':' · your build'}</h3><div class="duel-list">${rows||'<p>No hits.</p>'}</div>
+ ${levelChartHtml()}<h3 class="duel-h">Hit by hit${same?'':' · your build'}</h3><div class="duel-list">${rows||'<p>No hits.</p>'}</div>
  <p class="disc-caveat">Uses the same numbers as the rest of the site: your combo with your items and passives against the enemy's defenses, and the enemy's combo (the spells you set to land) against your defenses. When one champion falls, their later hits are cancelled. Crowd control durations come from the League Wiki ability data; wall stuns and effects without a listed duration are left out. Runes: the keystone and damage rune you pick for each side above (rune healing, Summon Aery and Arcane Comet's long-range bonus are not counted). Not counted yet: dodging, movement and range, slows and cleanses. Abilities with charges or cooldowns under 2 seconds are cast once. ◆ marks an item effect.</p>`;
  popup('Duel: '+you+' vs '+foe,body,'Duel · patch '+E.PATCH+' · an estimate, not a full game');
 }

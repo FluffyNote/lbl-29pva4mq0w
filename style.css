@@ -254,3 +254,22 @@ body.focus .hero-section{display:none}body.focus .encounter-bar{min-height:70px}
 .duel-rune-side label{display:flex;flex-direction:column;gap:3px;font-size:.72rem;opacity:.9}
 .duel-rune-side select{min-width:130px}
 @media (max-width:700px){.duel-runes{grid-template-columns:1fr}}
+.duel-lvl-sum{font-size:.85rem;margin:.2rem 0 .5rem;color:#d6dce4}
+.lvl-chart{position:relative;display:grid;grid-template-columns:repeat(18,minmax(0,1fr));gap:2px;padding:18px 0 22px;margin-bottom:4px}
+.lvl-axis-top,.lvl-axis-bottom{position:absolute;left:0;font-size:9px;letter-spacing:.6px;color:#8f9bae}
+.lvl-axis-top{top:0}.lvl-axis-bottom{bottom:0}
+.lvl-col{position:relative;display:flex;flex-direction:column;align-items:stretch;outline:none}
+.lvl-half{height:46px;display:flex;justify-content:center}
+.lvl-half.up{align-items:flex-end;border-bottom:1px solid #3a4558}
+.lvl-half.down{align-items:flex-start}
+.lvl-half i{display:block;width:70%;max-width:16px}
+.lvl-half.up i{border-radius:4px 4px 0 0}.lvl-half.down i{border-radius:0 0 4px 4px}
+.lvl-half i.win{background:#3fb68f}.lvl-half i.lose{background:#e4685c}.lvl-half i.even{background:#7d8798}
+.lvl-col span{text-align:center;font-size:9px;color:#8f9bae;margin-top:3px}
+.lvl-col.cur span{color:#ddbb85;font-weight:800}
+.lvl-col.cur .lvl-half{background:rgba(221,187,133,.08)}
+.lvl-col:hover .lvl-half,.lvl-col:focus .lvl-half{background:rgba(255,255,255,.06)}
+.lvl-col:hover::after,.lvl-col:focus::after{content:attr(data-tip);position:absolute;bottom:100%;left:50%;transform:translateX(-50%);background:#0e1521;border:1px solid #3a4558;color:#eff0f0;font-size:11px;padding:6px 8px;border-radius:6px;white-space:nowrap;z-index:5;pointer-events:none}
+.lvl-col:nth-child(-n+5):hover::after,.lvl-col:nth-child(-n+5):focus::after{left:0;transform:none}
+.lvl-col:nth-last-child(-n+6):hover::after,.lvl-col:nth-last-child(-n+6):focus::after{left:auto;right:0;transform:none}
+.duel-rune-side select{color:#e6e4e3;background:#232c3c;border:1px solid #414d61;border-radius:8px;padding:7px 8px;font-size:11px}

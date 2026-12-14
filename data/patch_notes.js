@@ -3,6 +3,9 @@
  * shown next to it. */
 (function(root){
 const NOTES=[
+ {version:'0.1.8',date:'2026-12-15',title:'Duel at every level',notes:[
+  'New in Duel: an Every level chart. It runs the same duel at levels 1 to 18, with both champions at the same level and your current items and runes, and shows who wins at each level and by how much.',
+  'A one-line summary says where you win, for example "You win at levels 1–3. Poppy wins at levels 4–18." Tap or hover a bar for the details.']},
  {version:'0.1.7',date:'2026-12-15',title:'Runes in duels',notes:[
   'Pick a keystone and a damage rune for you and for the enemy, right inside Duel: Conqueror, Electrocute, Lethal Tempo, Press the Attack, Hail of Blades, Dark Harvest (with souls), First Strike, Arcane Comet and Grasp of the Undying, plus Cut Down, Coup de Grace, Sudden Impact and Scorch.',
   'Each rune works the way the League Wiki describes it, scaling with level: Electrocute after 3 separate hits, Lethal Tempo and Hail of Blades speed up basic attacks, Conqueror adds stacks of AD or AP, Press the Attack adds 8% damage after its burst, and so on. Rune hits show up in the hit list.',
