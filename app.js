@@ -748,7 +748,8 @@ function duelRunesHtml(you,foe){const r=s.runes||{},O2=window.LabOffense;if(!O2|
  const val=v=>typeof v==='string'&&v?v:'auto';
  const side=(pre,name)=>{const k=x=>pre?pre+x[0].toUpperCase()+x.slice(1):x;const typ=O2.sideTypical(s,pre?'enemy':'you');
   const cur=val(r[k('keystone')]),eff=cur==='auto'?typ.keystone:cur,dr=val(r[k('damageRune')]);
-  const sp=i=>{const key=pre?'enemySpell'+i:'spell'+i;return `<select data-duel-rune="${key}" aria-label="${safe(name)} summoner spell ${i}">${opt(O2.SPELLS,val(r[key]),typ.spells[i-1]||'none','None')}</select>`;};
+  const spKeys=pre?['enemySpell1','enemySpell2']:['spell1','spell2'],spTyp=O2.resolveSpells?O2.resolveSpells(r,spKeys,typ.spells):typ.spells;
+  const sp=i=>{const key=spKeys[i-1];return `<select data-duel-rune="${key}" aria-label="${safe(name)} summoner spell ${i}">${opt(O2.SPELLS,val(r[key]),spTyp[i-1]||'none','None')}</select>`;};
   return `<div class="duel-rune-side"><b>${safe(name)}</b><small class="rune-typical">Typical for a ${safe(typ.why)}${typ.position!=='none'?' in '+safe(typ.position):''}. Change anything you know.</small>
   <label><span>Keystone</span><select data-duel-rune="${k('keystone')}">${opt(O2.KEYSTONES,cur,typ.keystone,'None / other')}</select></label>
   <label><span>Summoner spells</span><span class="spell-pair">${sp(1)}${sp(2)}</span></label>

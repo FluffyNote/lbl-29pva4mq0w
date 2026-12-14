@@ -3,6 +3,10 @@
  * shown next to it. */
 (function(root){
 const NOTES=[
+ {version:'0.2.4',date:'2026-12-15',title:'Fixes from a full check',notes:[
+  'Fix: picking a summoner spell no longer leaves the same spell in the other slot (for example two Ignites). A slot left on "Typical" now takes the other usual spell.',
+  'Fix: Yun Tal Wildarrows now counts as a crit item for the crit limit in "Suggest my next items" (it builds up to 25% crit while you attack).',
+  'Fix: crit champions (Tryndamere, Yasuo, Master Yi and others) no longer get pure tank items like Warmog\'s Armor suggested.']},
  {version:'0.2.3',date:'2026-12-15',title:'Typical enemy builds, healing and favorites',notes:[
   'New: "Fill in a typical build" in the enemy\'s items. Pick a game minute and it fills in the usual items for the enemy\'s class, bought in order with a rough laner income, and sets both champions to the usual level for that minute. It is a starting point: change any slot or level afterwards.',
   'New: healing in Duel. Life steal and omnivamp from items, Conqueror at full stacks and Grasp of the Undying now heal, for both sides. The duel shows how much each side healed. Champion self-heals from abilities are not counted yet.',

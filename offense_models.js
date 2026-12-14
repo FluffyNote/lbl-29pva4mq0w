@@ -427,8 +427,12 @@ function withFight(make,fn){
 const SPELLS={flash:'Flash',ignite:'Ignite',exhaust:'Exhaust',barrier:'Barrier',heal:'Heal',cleanse:'Cleanse',ghost:'Ghost',smite:'Smite',teleport:'Teleport'};
 const igniteTotal=L=>{L=Math.max(1,Math.min(18,L));return L<=5?70+20*(L-1):150+25*(L-5);}; // 70, +20 per level to 5, then +25 per level
 function spellSetup(s,side){const r=s&&s.runes&&typeof s.runes==='object'?s.runes:{};const k=side==='you'?['spell1','spell2']:['enemySpell1','enemySpell2'];
- const typ=k.some(x=>isAuto(r[x]))?sideTypical(s,side).spells:[];
- const out=[];k.forEach((key,i)=>{const v=isAuto(r[key])?typ[i]:r[key];if(SPELLS[v]&&!out.includes(v))out.push(v);});return out;}
+ const v=resolveSpells(r,k,k.some(x=>isAuto(r[x]))?sideTypical(s,side).spells:[]);
+ const out=[];for(const x of v)if(SPELLS[x]&&!out.includes(x))out.push(x);return out;}
+// The two spell slots: a slot left on Typical never repeats the spell picked in the other slot; it takes
+// the other typical spell instead (pick Ignite where Flash was typical, and the second slot shows Flash).
+function resolveSpells(r,keys,typ){const pick=keys.map(k=>isAuto(r[k])?null:r[k]);const out=pick.slice();
+ keys.forEach((k,i)=>{if(pick[i]!==null)return;let v=typ[i];const other=pick[1-i];if(other!==null&&v===other)v=typ[1-i]!==other?typ[1-i]:'flash'===other?'none':'flash';out[i]=v||'none';});return out;}
 function addSpells(fight,sp,me,mode,lowAt){
  // me/foe: {level,name,first,firstSpell}; lowAt[k]: time a side first drops below 40% (from the first pass).
  const add={you:[],enemy:[]},notes=[];let n=0;
@@ -555,6 +559,6 @@ function duel(s0,itemId){
 }
 function duelCompare(s){const current=duel(s,s.base),alternative=duel(s,s.test);
  if(!current.ready)return {ready:false,reason:current.reason};return {ready:true,current,alternative:alternative.ready?alternative:null};}
-const API={SPELLS,igniteTotal,typicalSetup,sideTypical,runeSetup,spellSetup,KEYSTONES,DAMAGE_RUNES,TARGETS,enemyStats,rankQ,rankR,inspect,compare,combo,comboCompare,duel,duelCompare};
+const API={SPELLS,igniteTotal,typicalSetup,sideTypical,runeSetup,spellSetup,resolveSpells,KEYSTONES,DAMAGE_RUNES,TARGETS,enemyStats,rankQ,rankR,inspect,compare,combo,comboCompare,duel,duelCompare};
 root.LabOffense=API;if(typeof module!=='undefined')module.exports=API;
 })(typeof window!=='undefined'?window:globalThis);

@@ -147,3 +147,7 @@ console.log('test_duel: all ok');
  for(const d of [bt,conq,grasp,foe])assert(d.yourHp<=d.yourMaxHp+1&&d.foeHp<=d.foeMaxHp+1);
  console.log('test_duel 0.2.3: ok');
 }
+// 0.2.4: a spell slot left on Typical never repeats the spell picked in the other slot.
+{const k=['spell1','spell2'];assert.deepEqual(O.resolveSpells({spell1:'ignite'},k,['flash','ignite']),['ignite','flash']);
+ assert.deepEqual(O.resolveSpells({},k,['flash','ignite']),['flash','ignite']);assert.deepEqual(O.resolveSpells({spell2:'flash'},k,['flash','teleport']),['teleport','flash']);
+ console.log('test_duel 0.2.4: ok');}

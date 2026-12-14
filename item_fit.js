@@ -19,6 +19,7 @@ const AD_EXTRA=new Set(['steraks']);
 // How many crit items are worth building. Yasuo and Yone double their crit chance, so 2 crit items
 // already max it; everyone else stops at 3 (75%), the usual full crit core.
 const CRIT_ITEMS_MAX={Yasuo:2,Yone:2};
+const CRIT_LATER=new Set(['i3032']);
 const critItemsMax=p=>CRIT_ITEMS_MAX[p&&p.portrait]||3;
 function profile(portrait,melee){
  const p=PROFILES[portrait]||{tags:[],res:'Mana',atk:5,mag:5,def:5};
@@ -31,14 +32,16 @@ function traits(item){
  if(!item)return null;
  const ad=item.ad>0||item.lethality>0||item.armorPenPct>0||item.crit>0||item.onHitPhysical>0||AD_EXTRA.has(item.id);
  const ap=item.ap>0||item.magicPenFlat>0||item.magicPenPct>0;
- return {ad,ap,as:item.as>0,crit:item.crit>0,leth:item.lethality>0,mana:item.mana>0,tank:item.hp>0||item.armor>0||item.mr>0,hp:item.hp>0,kind:item.kind,onhit:item.onHit>0};
+ // Yun Tal Wildarrows shows 0% crit in its stats but builds up to 25% by attacking, so it counts as a crit item.
+ const crit=item.crit>0||CRIT_LATER.has(item.id);
+ return {ad:ad||crit,ap,as:item.as>0,crit,leth:item.lethality>0,mana:item.mana>0,tank:item.hp>0||item.armor>0||item.mr>0,hp:item.hp>0,kind:item.kind,onhit:item.onHit>0};
 }
 // Why an item does not fit (null = it fits).
 function misfit(prof,item,level,buildItems){
  const t=traits(item);if(!t)return 'unknown item';
  if(t.kind==='starter')return 'starter item';
  // Enough crit: see critItemsMax.
- if(t.crit&&Array.isArray(buildItems)){const have=buildItems.filter(x=>x&&Number(x.crit)>0).length,max=critItemsMax(prof);
+ if(t.crit&&Array.isArray(buildItems)){const have=buildItems.filter(x=>x&&(Number(x.crit)>0||CRIT_LATER.has(x.id))).length,max=critItemsMax(prof);
   if(have>=max)return max===2&&CRIT_ITEMS_MAX[prof.portrait]?'crit already maxed (passive doubles it)':`already ${max} crit items`;}
  if((t.kind==='component'||(root.LabItemData&&root.LabItemData.REPEATABLE&&root.LabItemData.REPEATABLE.has(item.id)))&&level>=9)return 'component';
  if(t.kind==='support'&&!prof.support)return 'support item';
@@ -55,7 +58,7 @@ function misfit(prof,item,level,buildItems){
  if(t.ad&&!t.ap&&prof.dmg!=='ad')return 'AD item';
  if(!t.ad&&!t.ap){
   if(t.as)return prof.dmg==='ad'||prof.onhit?null:'attack speed item';
-  if(t.tank&&!prof.tanky&&!(prof.support&&prof.tags.has('Tank')))return 'tank item';
+  if(t.tank&&((!prof.tanky&&!(prof.support&&prof.tags.has('Tank')))||(prof.crit&&!prof.tags.has('Tank'))))return 'tank item';
  }
  return null;
 }

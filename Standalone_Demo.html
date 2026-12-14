@@ -736,6 +736,10 @@ if(typeof module!=='undefined'&&module.exports)module.exports=api;
  * shown next to it. */
 (function(root){
 const NOTES=[
+ {version:'0.2.4',date:'2026-12-15',title:'Fixes from a full check',notes:[
+  'Fix: picking a summoner spell no longer leaves the same spell in the other slot (for example two Ignites). A slot left on "Typical" now takes the other usual spell.',
+  'Fix: Yun Tal Wildarrows now counts as a crit item for the crit limit in "Suggest my next items" (it builds up to 25% crit while you attack).',
+  'Fix: crit champions (Tryndamere, Yasuo, Master Yi and others) no longer get pure tank items like Warmog\'s Armor suggested.']},
  {version:'0.2.3',date:'2026-12-15',title:'Typical enemy builds, healing and favorites',notes:[
   'New: "Fill in a typical build" in the enemy\'s items. Pick a game minute and it fills in the usual items for the enemy\'s class, bought in order with a rough laner income, and sets both champions to the usual level for that minute. It is a starting point: change any slot or level afterwards.',
   'New: healing in Duel. Life steal and omnivamp from items, Conqueror at full stacks and Grasp of the Undying now heal, for both sides. The duel shows how much each side healed. Champion self-heals from abilities are not counted yet.',
@@ -4525,8 +4529,12 @@ function withFight(make,fn){
 const SPELLS={flash:'Flash',ignite:'Ignite',exhaust:'Exhaust',barrier:'Barrier',heal:'Heal',cleanse:'Cleanse',ghost:'Ghost',smite:'Smite',teleport:'Teleport'};
 const igniteTotal=L=>{L=Math.max(1,Math.min(18,L));return L<=5?70+20*(L-1):150+25*(L-5);}; // 70, +20 per level to 5, then +25 per level
 function spellSetup(s,side){const r=s&&s.runes&&typeof s.runes==='object'?s.runes:{};const k=side==='you'?['spell1','spell2']:['enemySpell1','enemySpell2'];
- const typ=k.some(x=>isAuto(r[x]))?sideTypical(s,side).spells:[];
- const out=[];k.forEach((key,i)=>{const v=isAuto(r[key])?typ[i]:r[key];if(SPELLS[v]&&!out.includes(v))out.push(v);});return out;}
+ const v=resolveSpells(r,k,k.some(x=>isAuto(r[x]))?sideTypical(s,side).spells:[]);
+ const out=[];for(const x of v)if(SPELLS[x]&&!out.includes(x))out.push(x);return out;}
+// The two spell slots: a slot left on Typical never repeats the spell picked in the other slot; it takes
+// the other typical spell instead (pick Ignite where Flash was typical, and the second slot shows Flash).
+function resolveSpells(r,keys,typ){const pick=keys.map(k=>isAuto(r[k])?null:r[k]);const out=pick.slice();
+ keys.forEach((k,i)=>{if(pick[i]!==null)return;let v=typ[i];const other=pick[1-i];if(other!==null&&v===other)v=typ[1-i]!==other?typ[1-i]:'flash'===other?'none':'flash';out[i]=v||'none';});return out;}
 function addSpells(fight,sp,me,mode,lowAt){
  // me/foe: {level,name,first,firstSpell}; lowAt[k]: time a side first drops below 40% (from the first pass).
  const add={you:[],enemy:[]},notes=[];let n=0;
@@ -4653,7 +4661,7 @@ function duel(s0,itemId){
 }
 function duelCompare(s){const current=duel(s,s.base),alternative=duel(s,s.test);
  if(!current.ready)return {ready:false,reason:current.reason};return {ready:true,current,alternative:alternative.ready?alternative:null};}
-const API={SPELLS,igniteTotal,typicalSetup,sideTypical,runeSetup,spellSetup,KEYSTONES,DAMAGE_RUNES,TARGETS,enemyStats,rankQ,rankR,inspect,compare,combo,comboCompare,duel,duelCompare};
+const API={SPELLS,igniteTotal,typicalSetup,sideTypical,runeSetup,spellSetup,resolveSpells,KEYSTONES,DAMAGE_RUNES,TARGETS,enemyStats,rankQ,rankR,inspect,compare,combo,comboCompare,duel,duelCompare};
 root.LabOffense=API;if(typeof module!=='undefined')module.exports=API;
 })(typeof window!=='undefined'?window:globalThis);
 
@@ -4942,6 +4950,7 @@ const AD_EXTRA=new Set(['steraks']);
 // How many crit items are worth building. Yasuo and Yone double their crit chance, so 2 crit items
 // already max it; everyone else stops at 3 (75%), the usual full crit core.
 const CRIT_ITEMS_MAX={Yasuo:2,Yone:2};
+const CRIT_LATER=new Set(['i3032']);
 const critItemsMax=p=>CRIT_ITEMS_MAX[p&&p.portrait]||3;
 function profile(portrait,melee){
  const p=PROFILES[portrait]||{tags:[],res:'Mana',atk:5,mag:5,def:5};
@@ -4954,14 +4963,16 @@ function traits(item){
  if(!item)return null;
  const ad=item.ad>0||item.lethality>0||item.armorPenPct>0||item.crit>0||item.onHitPhysical>0||AD_EXTRA.has(item.id);
  const ap=item.ap>0||item.magicPenFlat>0||item.magicPenPct>0;
- return {ad,ap,as:item.as>0,crit:item.crit>0,leth:item.lethality>0,mana:item.mana>0,tank:item.hp>0||item.armor>0||item.mr>0,hp:item.hp>0,kind:item.kind,onhit:item.onHit>0};
+ // Yun Tal Wildarrows shows 0% crit in its stats but builds up to 25% by attacking, so it counts as a crit item.
+ const crit=item.crit>0||CRIT_LATER.has(item.id);
+ return {ad:ad||crit,ap,as:item.as>0,crit,leth:item.lethality>0,mana:item.mana>0,tank:item.hp>0||item.armor>0||item.mr>0,hp:item.hp>0,kind:item.kind,onhit:item.onHit>0};
 }
 // Why an item does not fit (null = it fits).
 function misfit(prof,item,level,buildItems){
  const t=traits(item);if(!t)return 'unknown item';
  if(t.kind==='starter')return 'starter item';
  // Enough crit: see critItemsMax.
- if(t.crit&&Array.isArray(buildItems)){const have=buildItems.filter(x=>x&&Number(x.crit)>0).length,max=critItemsMax(prof);
+ if(t.crit&&Array.isArray(buildItems)){const have=buildItems.filter(x=>x&&(Number(x.crit)>0||CRIT_LATER.has(x.id))).length,max=critItemsMax(prof);
   if(have>=max)return max===2&&CRIT_ITEMS_MAX[prof.portrait]?'crit already maxed (passive doubles it)':`already ${max} crit items`;}
  if((t.kind==='component'||(root.LabItemData&&root.LabItemData.REPEATABLE&&root.LabItemData.REPEATABLE.has(item.id)))&&level>=9)return 'component';
  if(t.kind==='support'&&!prof.support)return 'support item';
@@ -4978,7 +4989,7 @@ function misfit(prof,item,level,buildItems){
  if(t.ad&&!t.ap&&prof.dmg!=='ad')return 'AD item';
  if(!t.ad&&!t.ap){
   if(t.as)return prof.dmg==='ad'||prof.onhit?null:'attack speed item';
-  if(t.tank&&!prof.tanky&&!(prof.support&&prof.tags.has('Tank')))return 'tank item';
+  if(t.tank&&((!prof.tanky&&!(prof.support&&prof.tags.has('Tank')))||(prof.crit&&!prof.tags.has('Tank'))))return 'tank item';
  }
  return null;
 }
@@ -5791,7 +5802,8 @@ function duelRunesHtml(you,foe){const r=s.runes||{},O2=window.LabOffense;if(!O2|
  const val=v=>typeof v==='string'&&v?v:'auto';
  const side=(pre,name)=>{const k=x=>pre?pre+x[0].toUpperCase()+x.slice(1):x;const typ=O2.sideTypical(s,pre?'enemy':'you');
   const cur=val(r[k('keystone')]),eff=cur==='auto'?typ.keystone:cur,dr=val(r[k('damageRune')]);
-  const sp=i=>{const key=pre?'enemySpell'+i:'spell'+i;return `<select data-duel-rune="${key}" aria-label="${safe(name)} summoner spell ${i}">${opt(O2.SPELLS,val(r[key]),typ.spells[i-1]||'none','None')}</select>`;};
+  const spKeys=pre?['enemySpell1','enemySpell2']:['spell1','spell2'],spTyp=O2.resolveSpells?O2.resolveSpells(r,spKeys,typ.spells):typ.spells;
+  const sp=i=>{const key=spKeys[i-1];return `<select data-duel-rune="${key}" aria-label="${safe(name)} summoner spell ${i}">${opt(O2.SPELLS,val(r[key]),spTyp[i-1]||'none','None')}</select>`;};
   return `<div class="duel-rune-side"><b>${safe(name)}</b><small class="rune-typical">Typical for a ${safe(typ.why)}${typ.position!=='none'?' in '+safe(typ.position):''}. Change anything you know.</small>
   <label><span>Keystone</span><select data-duel-rune="${k('keystone')}">${opt(O2.KEYSTONES,cur,typ.keystone,'None / other')}</select></label>
   <label><span>Summoner spells</span><span class="spell-pair">${sp(1)}${sp(2)}</span></label>

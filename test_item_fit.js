@@ -32,3 +32,8 @@ for(const c of E.ROSTER_LIST){const melee=(E.threatStats(c.id)||{}).melee;const 
 {const y=E.ROSTER_LIST.find(x=>x.id==='yasuo');const b=F.typicalBuild(y.portrait,true,35,E.ITEMS);assert(b.items.filter(x=>E.ITEMS[x].crit>0).length<=2,'Yasuo: 2 crit items at most');}
 assert.equal(F.levelAt(0),1);assert.equal(F.levelAt(15),11);assert.equal(F.levelAt(40),18);
 console.log('test_item_fit 0.2.3: ok');
+// Yun Tal Wildarrows counts as a crit item; crit champions don't get pure tank items.
+assert(!fits('yasuo','Yun Tal Wildarrows',['Stormrazor','Infinity Edge']),'Yun Tal is a third crit item for Yasuo');
+assert(!fits('jinx','Infinity Edge',['Yun Tal Wildarrows','Stormrazor','Mortal Reminder']),'Yun Tal counts toward Jinx\'s 3');
+assert(!fits('tryndamere',"Warmog's Armor")&&!fits('yasuo','Heartsteel'),'no pure tank items on crit champions');
+console.log('test_item_fit crit: ok');
