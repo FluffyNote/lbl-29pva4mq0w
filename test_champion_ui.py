@@ -26,7 +26,7 @@ with sync_playwright() as p:
     import re
     html=re.sub(r'<script src="[^"]+"></script>', '', html)
     page.set_content(html)
-    page.evaluate("() => {const store={'lbl:last':JSON.stringify({playerPicked:true,opponentPicked:true})};Object.defineProperty(window,'localStorage',{configurable:true,value:{getItem:k=>store[k]||null,setItem:(k,v)=>store[k]=v,removeItem:k=>delete store[k]}})}")
+    page.evaluate("() => {const store={'lbl:last':JSON.stringify({playerPicked:true,opponentPicked:true}),'lbl:ideas':'1','lbl:tour':'1'};Object.defineProperty(window,'localStorage',{configurable:true,value:{getItem:k=>store[k]||null,setItem:(k,v)=>store[k]=v,removeItem:k=>delete store[k]}})}")
     page.add_script_tag(content=ROSTER)
     page.add_script_tag(content=ABILITY)
     page.add_script_tag(content=SEQUENCE)

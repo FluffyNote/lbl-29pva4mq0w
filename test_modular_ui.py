@@ -11,7 +11,7 @@ def load(page, html, style, scripts):
     html=re.sub(r'<script src="[^"]+"></script>', '', html)
     html=html.replace('<link rel="stylesheet" href="style.css">', '<style>'+style+'</style>')
     page.set_content(html)
-    page.evaluate("""() => {const store={'lbl:last':JSON.stringify({playerPicked:true,opponentPicked:true})};Object.defineProperty(window,'localStorage',{configurable:true,value:{getItem:k=>store[k]??null,setItem:(k,v)=>store[k]=String(v),removeItem:k=>delete store[k]}})}""")
+    page.evaluate("""() => {const store={'lbl:last':JSON.stringify({playerPicked:true,opponentPicked:true}),'lbl:ideas':'1','lbl:tour':'1'};Object.defineProperty(window,'localStorage',{configurable:true,value:{getItem:k=>store[k]??null,setItem:(k,v)=>store[k]=String(v),removeItem:k=>delete store[k]}})}""")
     for js in scripts: page.add_script_tag(content=js)
 
 with sync_playwright() as p:

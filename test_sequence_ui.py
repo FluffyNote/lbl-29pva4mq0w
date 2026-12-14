@@ -11,7 +11,7 @@ PREVIOUS=['data/champion_stats.js','data/items_catalog.js','data/items.js','rost
 def load(page, html, css, scripts):
     clean=re.sub(r'<script src="[^"]+"></script>','',html)
     page.set_content(clean.replace('<link rel="stylesheet" href="style.css">','<style>'+css+'</style>'))
-    page.evaluate("() => {const store={'lbl:last':JSON.stringify({playerPicked:true,opponentPicked:true})};Object.defineProperty(window,'localStorage',{configurable:true,value:{getItem:k=>store[k]??null,setItem:(k,v)=>store[k]=String(v),removeItem:k=>delete store[k]}})}")
+    page.evaluate("() => {const store={'lbl:last':JSON.stringify({playerPicked:true,opponentPicked:true}),'lbl:ideas':'1','lbl:tour':'1'};Object.defineProperty(window,'localStorage',{configurable:true,value:{getItem:k=>store[k]??null,setItem:(k,v)=>store[k]=String(v),removeItem:k=>delete store[k]}})}")
     for script in scripts: page.add_script_tag(content=script)
 with sync_playwright() as p:
     browser=p.chromium.launch(headless=True,executable_path=(__import__('os').environ.get('CHROMIUM_PATH') or None),args=['--no-sandbox','--disable-gpu'])

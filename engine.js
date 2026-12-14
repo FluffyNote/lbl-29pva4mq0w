@@ -201,7 +201,9 @@ function enemyOffense(s){
   if(d.group==='boots'&&quest.bootId!=='none')continue; // mid-quest boots already equipped
   magicPenFlat+=d.magicPenFlat||0;if(d.magicPenPct)magicPenPct=1-(1-magicPenPct)*(1-d.magicPenPct);
   lethality+=d.lethality||0;if(d.armorPenPct)armorPenPct=1-(1-armorPenPct)*(1-d.armorPenPct);magicAmp+=d.magicAmp||0;}
- return {level,ap:(apValue(s.ap)+EI.ap)*quest.apMultiplier*(EI.rabadon?1.3:1),bonusAd,baseAd,totalAd:baseAd+bonusAd,magicPenFlat,magicPenPct,lethality,armorPenPct,magicAmp,gear};
+ // The enemy's own resistances and bonus health, for passives that scale with them (Rell, Tahm Kench).
+ const ownArmor=st&&Number.isFinite(st.armor)?lv(st.armor,st.armorGrowth||0,level)+(EI.armor||0):0,ownMr=st&&Number.isFinite(st.mr)?lv(st.mr,st.mrGrowth||0,level)+(EI.mr||0):0;
+ return {level,ap:(apValue(s.ap)+EI.ap)*quest.apMultiplier*(EI.rabadon?1.3:1),bonusAd,baseAd,totalAd:baseAd+bonusAd,magicPenFlat,magicPenPct,lethality,armorPenPct,magicAmp,gear,casterBonusHp:EI.hp||0,casterArmor:ownArmor,casterMr:ownMr};
 }
 // AP from item passives that convert other stats: Riftmaker (2% bonus health), Archangel's Staff (1% bonus mana),
 // Seraph's Embrace (2% bonus mana). Rabadon's Deathcap (+30% AP) is applied by the caller after this.

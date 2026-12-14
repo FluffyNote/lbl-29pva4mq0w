@@ -1,7 +1,7 @@
 /* Versioned PWA cache. Network-first for JS/CSS/HTML so a previous offline build
    cannot silently hide newly added champion selectors after an update. */
-const CACHE='lbl-experiment-v19-versioned';
-const LOCAL=['./','./index.html','./style.css','./data/champion_stats.js','./data/items_catalog.js','./data/items.js','./roster.js','./data/patch_notes.js','./ability_models.js','./passive_models.js','./data/ability_review.js','./sequence_conditions.js','./role_quests.js','./inventory.js','./item_passives.js','./engine.js','./offense_models.js','./tradeoff_models.js','./reliability_models.js','./response_models.js','./app.js','./icon.svg','./icon-192.png','./icon-512.png','./manifest.webmanifest'];
+const CACHE='lbl-experiment-v20-tour';
+const LOCAL=['./','./index.html','./style.css','./data/champion_stats.js','./data/items_catalog.js','./data/items.js','./roster.js','./data/patch_notes.js','./ability_models.js','./passive_models.js','./data/ability_review.js','./sequence_conditions.js','./role_quests.js','./inventory.js','./item_passives.js','./engine.js','./offense_models.js','./tradeoff_models.js','./reliability_models.js','./response_models.js','./app.js','./tour.js','./icon.svg','./icon-192.png','./icon-512.png','./manifest.webmanifest'];
 self.addEventListener('install',event=>{
  event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(LOCAL)).then(()=>self.skipWaiting()));
 });
@@ -12,7 +12,7 @@ self.addEventListener('fetch',event=>{
  const request=event.request;
  if(request.method!=='GET'||new URL(request.url).origin!==location.origin)return;
  const path=new URL(request.url).pathname;
- const freshShell=path.endsWith('/')||/\/(?:index\.html|champion_stats\.js|items_catalog\.js|items\.js|roster\.js|ability_models\.js|passive_models\.js|patch_notes\.js|ability_review\.js|sequence_conditions\.js|role_quests\.js|inventory\.js|item_passives\.js|engine\.js|offense_models\.js|tradeoff_models\.js|reliability_models\.js|ability_review\.js|response_models\.js|app\.js|style\.css)$/.test(path);
+ const freshShell=path.endsWith('/')||/\/(?:index\.html|champion_stats\.js|items_catalog\.js|items\.js|roster\.js|ability_models\.js|passive_models\.js|patch_notes\.js|ability_review\.js|sequence_conditions\.js|role_quests\.js|inventory\.js|item_passives\.js|engine\.js|offense_models\.js|tradeoff_models\.js|reliability_models\.js|ability_review\.js|response_models\.js|app\.js|tour\.js|style\.css)$/.test(path);
  if(freshShell){
   // Fresh copy first. If the network fails or answers with an error (for example
   // while a new version is being published), use the saved copy instead, and

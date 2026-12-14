@@ -106,7 +106,7 @@ function combo(s,itemId){
  const sp={level,modelOptions:{},...AB.autoRanks(hero.id,level)};
  for(const sl of model.slots||[])sp[sl]=sl!=='pSpell'||!!model.pDefault;
  const ap=st.ap||0;
- const ctx0={level,ap,baseAd:st.baseAd,bonusAd:st.bonusAd,totalAd:st.ad,lethality:st.lethality||0,armorPenPct:st.armorPenPct||0,magicPenFlat:st.magicPenFlat||0,magicPenPct:st.magicPenPct||0,magicAmp:0,targetBonusHp:0};
+ const ctx0={level,ap,baseAd:st.baseAd,bonusAd:st.bonusAd,totalAd:st.ad,lethality:st.lethality||0,armorPenPct:st.armorPenPct||0,magicPenFlat:st.magicPenFlat||0,magicPenPct:st.magicPenPct||0,magicAmp:0,targetBonusHp:0,casterBonusHp:st.bonusHp||0,casterArmor:st.armor||0,casterMr:st.mr||0};
  const base=AB.getEvents(model,sp,ap,ctx0);
  // Your items' damage passives and actives (same rules as the enemy's items against you).
  const IP=root.LabItemPassives||(typeof require==='function'?require('./item_passives.js'):null);
@@ -162,6 +162,55 @@ function comboCompare(s){
  if(!current.ready||!alternative.ready)return {ready:false,reason:current.reason||alternative.reason};
  return {ready:true,current,alternative,change:alternative.total-current.total};
 }
-const API={TARGETS,enemyStats,rankQ,rankR,inspect,compare,combo,comboCompare};
+/* Duel: both champions start their full combo at the same moment, on one clock.
+ * It reuses the two verified simulations (the enemy's burst on you, with your defenses, and your
+ * combo on the enemy, with their defenses). Whoever reaches 0 HP first loses, and every hit they
+ * would have landed after that moment is cancelled. Nothing else is invented: no extra basic
+ * attacks after the combos, and crowd control does not delay the other side's casts. */
+function duel(s,itemId){
+ const mine=combo(s,itemId);
+ if(!mine.ready)return {ready:false,reason:mine.reason};
+ const theirs=E.simulate(s,itemId);
+ if(!theirs||!Array.isArray(theirs.events))return {ready:false,reason:'The enemy has no modeled combo for this matchup.'};
+ const inc=theirs.events.filter(e=>!e.skipped&&(e.time>0||(e.damage||0)>0)&&Number.isFinite(e.after));
+ let youDie=Infinity;
+ if(theirs.dead){const dead=inc.filter(e=>e.after<=0);if(dead.length)youDie=(theirs.revived?dead[dead.length-1]:dead[0]).time;}
+ let hp=mine.startHp,foeDie=Infinity;
+ const out=mine.hits.map(h=>{hp-=h.damage||0;return {...h,after:Math.max(0,hp)};});
+ if(mine.coversTarget&&out.length)foeDie=out[out.length-1].time;
+ // After both combos: basic attacks only, until someone falls (at most 30 seconds).
+ const autoHits=[];
+ if(!Number.isFinite(youDie)&&!Number.isFinite(foeDie)){
+  const st=E.effectiveStats(s,itemId),lvl=E.enemyLevel(s),t=E.threatStats(E.encounter(s).id),off=E.enemyOffense(s);
+  const sample=E.autoSample(s,itemId);
+  const myAs=Math.min(2.5,st.as||0),myHit=sample&&sample.available!==false?sample.perHit:0;
+  const n=Math.max(0,Math.min(18,lvl)-1),EI=E.enemyItemStats(s);
+  const foeItemAs=E.enemyItems(s).reduce((a,x)=>a+(Number(E.ITEMS[x]&&E.ITEMS[x].as)||0),0);
+  const foeAs=t&&t.as?Math.min(2.5,t.as*(1+((t.asGrowth||0)*n*(0.7025+0.0175*n)+foeItemAs)/100)):0;
+  const myArmor=E.armorAfterPen(st.armor,{penPct:off.armorPenPct,lethality:off.lethality});
+  const foeHit=Number.isFinite(off.totalAd)?E.physical(off.totalAd,myArmor):0;
+  let mine2=out.length?out[out.length-1].after:mine.startHp,yours2=theirs.remaining;
+  let tMe=(out.length?out[out.length-1].time:0)+(myAs?1/myAs:0),tFoe=(inc.length?inc[inc.length-1].time:0)+(foeAs?1/foeAs:0);
+  const LIMIT=30;
+  while((myHit>0||foeHit>0)&&Math.min(tMe,tFoe)<=LIMIT){
+   if(myHit>0&&myAs>0&&tMe<=tFoe||!(foeHit>0&&foeAs>0)){mine2=Math.max(0,mine2-myHit);autoHits.push({side:'you',time:tMe,title:'Basic attack',damage:myHit,hpLeft:mine2});if(mine2<=0){foeDie=tMe;break;}tMe+=1/myAs;}
+   else{yours2=Math.max(0,yours2-foeHit);autoHits.push({side:'enemy',time:tFoe,title:'Basic attack',damage:foeHit,hpLeft:yours2});if(yours2<=0){youDie=tFoe;break;}tFoe+=1/foeAs;}
+  }
+ }
+ const tie=youDie===foeDie&&Number.isFinite(youDie);
+ const end=Math.min(youDie,foeDie);
+ const youLanded=out.filter(h=>h.time<=end||(tie&&h.time<=end)),theyLanded=inc.filter(e=>e.time<=end);
+ let yourHp=theyLanded.length?Math.max(0,theyLanded[theyLanded.length-1].after):theirs.startHp;
+ let foeHp=youLanded.length?youLanded[youLanded.length-1].after:mine.startHp;
+ for(const a of autoHits){if(a.side==='you')foeHp=a.hpLeft;else yourHp=a.hpLeft;}
+ const winner=tie?'both':youDie<foeDie?'enemy':foeDie<youDie?'you':'none';
+ const timeline=[...youLanded.map(h=>({side:'you',time:h.time,title:h.title,damage:h.damage,hpLeft:h.after,item:!!h.item})),
+  ...theyLanded.filter(e=>(e.damage||0)>0).map(e=>({side:'enemy',time:e.time,title:e.title||e.id,damage:e.damage,hpLeft:Math.max(0,e.after)})),...autoHits].sort((a,b)=>a.time-b.time);
+ return {ready:true,winner,time:Number.isFinite(end)?end:null,yourHp,yourMaxHp:theirs.maxHp,foeHp,foeMaxHp:mine.target.maxHp,timeline,
+  cancelledYou:out.length-youLanded.length,cancelledThem:inc.filter(e=>(e.damage||0)>0).length-theyLanded.filter(e=>(e.damage||0)>0).length,autoCount:autoHits.length,approx:!!mine.approx};
+}
+function duelCompare(s){const current=duel(s,s.base),alternative=duel(s,s.test);
+ if(!current.ready)return {ready:false,reason:current.reason};return {ready:true,current,alternative:alternative.ready?alternative:null};}
+const API={TARGETS,enemyStats,rankQ,rankR,inspect,compare,combo,comboCompare,duel,duelCompare};
 root.LabOffense=API;if(typeof module!=='undefined')module.exports=API;
 })(typeof window!=='undefined'?window:globalThis);

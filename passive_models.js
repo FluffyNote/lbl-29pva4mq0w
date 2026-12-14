@@ -13,6 +13,9 @@ if(!A)throw new Error('Load ability_models.js before passive_models.js');
 const LV=c=>Math.max(1,Math.min(18,Number(c&&c.level)||11));
 const by=(a,b,c)=>a+(b-a)*(LV(c)-1)/17;
 const AP=c=>c&&Number.isFinite(c.ap)?c.ap:0,BAD=c=>c&&Number.isFinite(c.bonusAd)?c.bonusAd:0,TAD=c=>c&&Number.isFinite(c.totalAd)?c.totalAd:0;
+const step4=(c,v)=>v[LV(c)>=16?3:LV(c)>=11?2:LV(c)>=6?1:0];
+const lvl9=(c,a,b)=>a+(b-a)*(Math.min(9,LV(c))-1)/8;
+const BHP=c=>c&&Number.isFinite(c.casterBonusHp)?c.casterBonusHp:0,ARM=c=>c&&Number.isFinite(c.casterArmor)?c.casterArmor:0,MR=c=>c&&Number.isFinite(c.casterMr)?c.casterMr:0;
 const P=(id,time,title,type,raw,approx=true)=>({id,stateKey:'pSpell',time:+time.toFixed(3),title,damageType:type,raw,ability:false,approx,passive:true});
 const abil=ev=>ev.filter(e=>e.ability!==false&&!e.basicAttack);
 const autos=ev=>ev.filter(e=>e.basicAttack);
@@ -38,6 +41,18 @@ const PASSIVES={
   return autos(ev).filter(e=>e.time>t).map((e,i)=>P('P'+i,e.time+.01,'Lightning Claws on-hit','magic',(hp,maxHp,c)=>claw(c)+.20*BAD(c)+.45*AP(c),false));}},
  sett:{name:'Pit Grit (Right Punch)',add:(ev)=>autos(ev).filter((e,i)=>i%2===1).map((e,i)=>P('P'+i,e.time+.01,'Right Punch','physical',(hp,maxHp,c)=>5+(90-5)/17*(LV(c)-1)+.55*BAD(c),false))},
  galio:{name:'Colossal Smash',add:(ev,s)=>{const f=autos(ev)[0];const mr=Number(s&&s.modelOptions&&s.modelOptions.galioMr!==undefined?s.modelOptions.galioMr:50)||0;return f?[P('P0',f.time+.01,'Colossal Smash','magic',(hp,maxHp,c)=>by(15,115,c)+TAD(c)+.40*AP(c)+.60*mr)]:[];}},
+ akshan:{name:'Dirty Fighting',add:(ev)=>everyNth(ev,3,(e,i)=>P('P'+i,e.time+.01,'Dirty Fighting (3rd hit)','magic',(hp,maxHp,c)=>step4(c,[15,40,80,150])+.60*AP(c)))},
+ briar:{name:'Crimson Curse',add:(ev)=>{if(!ev.length)return [];const n=Math.min(5,ev.length),t=ev[ev.length-1].time;
+   return [P('P0',t+1,'Crimson Curse bleed ('+n+' stack'+(n>1?'s':'')+', full duration)','physical',(hp,maxHp,c)=>(by(10,50,c)+.50*BAD(c))*(1+.25*(n-1)))];}},
+ tahmkench:{name:'An Acquired Taste',add:(ev)=>ev.filter(e=>e.stateKey==='q'||e.basicAttack).map((e,i)=>P('P'+i,e.time+.01,'An Acquired Taste (empowered hit)','magic',(hp,maxHp,c)=>by(5,60,c)+.0125*AP(c)*BHP(c)/100+.04*BHP(c)))},
+ xinzhao:{name:'Determination',add:(ev)=>everyNth(ev.filter(e=>e.basicAttack||e.stateKey==='w'),3,(e,i)=>P('P'+i,e.time+.01,'Determination (3rd hit)','physical',(hp,maxHp,c)=>step4(c,[.15,.30,.45,.60])*TAD(c)+step4(c,[.05,.10,.15,.20])*AP(c),false))},
+ rell:{name:'Break the Mold',add:(ev)=>autos(ev).map((e,i)=>P('P'+i,e.time+.01,'Break the Mold on-hit','magic',(hp,maxHp,c)=>.05*ARM(c)+.05*MR(c),false))},
+ renataglasc:{name:'Leverage',add:(ev)=>ev.length?[P('P0',ev[0].time+.3,'Leverage (one empowered attack on an unmarked target)','magic',(hp,maxHp,c)=>(lvl9(c,.01,.02)+.02*AP(c)/100)*maxHp)]:[]},
+ kayle:{name:'Divine Ascent (Aflame wave)',add:(ev)=>{const out=[];autos(ev).forEach((e,i)=>out.push(P('P'+i,e.time+.02,'Aflame fire wave','magic',(hp,maxHp,c)=>LV(c)<11||(LV(c)<16&&i<4)?0:20+3*(LV(c)-11)+.10*BAD(c)+.25*AP(c),false)));return out;}},
+ mel:{name:'Searing Brilliance',add:(ev)=>{const n=Math.min(9,3*abil(ev).length);if(!n)return [];const t=ev[ev.length-1].time;
+   return [P('P0',t+.5,'Searing Brilliance ('+n+' projectiles on one basic attack)','magic',(hp,maxHp,c)=>n*(by(4,30,c)+.04*AP(c)))];}},
+ kaisa:{name:'Second Skin (Caustic Wounds)',add:(ev)=>ev.filter(e=>e.stateKey==='w').slice(0,1).map(e=>P('P0',e.time+.01,'Caustic Wounds (Void Seeker hit)','magic',(hp,maxHp,c)=>by(4,30,c)+.12*AP(c)))},
+ zeri:{name:'Living Battery',add:(ev)=>ev.length?[P('P0',ev[0].time-.01<0?0:ev[0].time-.01,'Living Battery (full-charge attack)','magic',(hp,maxHp,c)=>by(75,160,c)+1.10*AP(c)+by(.01,.11,c)*maxHp)]:[]},
  orianna:{name:'Clockwork Windup',add:(ev)=>autos(ev).map((e,i)=>P('P'+i,e.time+.01,'Clockwork Windup on-hit','magic',(hp,maxHp,c)=>(by(10,50,c)+.15*AP(c))*(1+.15*Math.min(2,i))))}
 };
 // Ultimates that deal damage but were missing.
@@ -63,7 +78,14 @@ for(const [id,def] of Object.entries(ULTS)){const m=A.MODELS[id];if(!m)continue;
  const orig=m.events;m.events=(s,ap,ctx)=>{const base=orig(s,ap,ctx);return base.concat(def.add([...base].filter(e=>live(m,s,e)).sort((a,b)=>a.time-b.time),s,ap,ctx));};
  ensureSlot(m,'r','R',def.name,'Ult');m.notes=(m.notes||'')+` Update: ${def.name} damage is now included.`;touched.push(id+':R');}
 // Passives that deal damage but are not added: the wiki does not give exact values at every level.
-const NOT_ADDED={akshan:'Dirty Fighting',briar:'Crimson Curse',tahmkench:'An Acquired Taste',xinzhao:'Determination',rell:'Break the Mold',renataglasc:'Leverage',kayle:'Divine Ascent',mel:'Searing Brilliance'};
+const NOT_ADDED={};
+// How the newest passives are counted, so the numbers are never mistaken for more than they are.
+const HOW={akshan:'Dirty Fighting triggers on every 3rd hit of the combo.',briar:'Crimson Curse is counted as one bleed for its full 5 seconds, with up to 5 stacks.',
+ tahmkench:'An Acquired Taste empowers Tongue Lash; its bonus health part uses your items\' bonus health.',xinzhao:'Determination triggers on every 3rd basic attack or Wind Becomes Lightning hit.',
+ rell:'Break the Mold on-hit uses Rell\'s total armor and magic resist; its resistance shred is not counted.',renataglasc:'Leverage assumes Renata lands one basic attack on an unmarked target; ally follow-ups are not counted.',
+ kayle:'Aflame waves start at level 11 after 5 attacks (every attack from level 16).',mel:'Searing Brilliance assumes Mel fires one basic attack after her abilities.',
+ kaisa:'Caustic Wounds counts the Void Seeker hit; Plasma bursts need 5 stacks and are not counted.',zeri:'Living Battery counts one full-charge attack at the start of the fight.'};
+for(const [id,t] of Object.entries(HOW)){const m=A.MODELS[id];if(m)m.notes=(m.notes||'')+' '+t;}
 for(const [id,name] of Object.entries(NOT_ADDED)){const m=A.MODELS[id];if(m)m.notes=(m.notes||'')+` The ${name} passive is not included: the wiki does not give exact values at every level.`;}
 const API={PASSIVES,ULTS,touched,NOT_ADDED};
 root.LabPassives=API;if(typeof module!=='undefined')module.exports=API;

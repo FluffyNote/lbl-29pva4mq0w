@@ -14,7 +14,7 @@ with sync_playwright() as p:
  html=(root/'index.html').read_text().replace('<link rel="stylesheet" href="style.css">', '<style>'+(root/'style.css').read_text()+'</style>')
  html=re.sub(r'<script src="[^"]+"></script>','',html)
  page.set_content(html)
- page.evaluate("() => { const store={'lbl:last':JSON.stringify({playerPicked:true,opponentPicked:true})};Object.defineProperty(window,'localStorage',{configurable:true, value: {getItem:k=>store[k]||null,setItem:(k,v)=>{store[k]=String(v)},removeItem:k=>{delete store[k]}}}) }")
+ page.evaluate("() => { const store={'lbl:last':JSON.stringify({playerPicked:true,opponentPicked:true}),'lbl:ideas':'1','lbl:tour':'1'};Object.defineProperty(window,'localStorage',{configurable:true, value: {getItem:k=>store[k]||null,setItem:(k,v)=>{store[k]=String(v)},removeItem:k=>{delete store[k]}}}) }")
  page.add_script_tag(content=(root/'data/champion_stats.js').read_text())
  page.add_script_tag(content=(root/'data/items_catalog.js').read_text())
  page.add_script_tag(content=(root/'data/items.js').read_text())

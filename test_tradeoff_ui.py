@@ -11,7 +11,7 @@ SOURCE=['data/champion_stats.js','data/items_catalog.js','data/items.js','roster
 def load(page,html,css,scripts):
     html=re.sub(r'<script src="[^"]+"></script>','',html)
     page.set_content(html.replace('<link rel="stylesheet" href="style.css">','<style>'+css+'</style>'))
-    page.evaluate("() => {const store={'lbl:last':JSON.stringify({playerPicked:true,opponentPicked:true})};Object.defineProperty(window,'localStorage',{configurable:true,value:{getItem:k=>store[k]??null,setItem:(k,v)=>store[k]=String(v),removeItem:k=>delete store[k]}})}")
+    page.evaluate("() => {const store={'lbl:last':JSON.stringify({playerPicked:true,opponentPicked:true}),'lbl:ideas':'1','lbl:tour':'1'};Object.defineProperty(window,'localStorage',{configurable:true,value:{getItem:k=>store[k]??null,setItem:(k,v)=>store[k]=String(v),removeItem:k=>delete store[k]}})}")
     for src in scripts:page.add_script_tag(content=src)
 
 with sync_playwright() as p:
@@ -96,7 +96,7 @@ with sync_playwright() as p:
     # Inspect standalone: JS inlining must not omit the new model
     demo=ctx.new_page();demo.on('pageerror',lambda e:errors.append('standalone '+str(e)))
     demo.set_content((ROOT/'Standalone_Demo.html').read_text())
-    demo.evaluate("() => {const store={'lbl:last':JSON.stringify({playerPicked:true,opponentPicked:true})};Object.defineProperty(window,'localStorage',{configurable:true,value:{getItem:k=>store[k]??null,setItem:(k,v)=>store[k]=String(v),removeItem:k=>delete store[k]}})}")
+    demo.evaluate("() => {const store={'lbl:last':JSON.stringify({playerPicked:true,opponentPicked:true}),'lbl:ideas':'1','lbl:tour':'1'};Object.defineProperty(window,'localStorage',{configurable:true,value:{getItem:k=>store[k]??null,setItem:(k,v)=>store[k]=String(v),removeItem:k=>delete store[k]}})}")
     assert demo.evaluate("typeof window.LabTradeoffs.inspect")=='function'
     assert demo.evaluate('window.__LAB_TEST__.getState().level')==1  # a fresh visit starts blank
     assert not errors,errors

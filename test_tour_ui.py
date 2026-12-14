@@ -1,0 +1,47 @@
+"""Browser check over http: the step-by-step tutorial and the feedback box."""
+import functools, http.server, os, threading
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+ROOT=Path(__file__).resolve().parent
+class Quiet(http.server.SimpleHTTPRequestHandler):
+    def log_message(self,*a): pass
+srv=http.server.ThreadingHTTPServer(('127.0.0.1',0),functools.partial(Quiet,directory=str(ROOT)))
+threading.Thread(target=srv.serve_forever,daemon=True).start()
+URL=f'http://127.0.0.1:{srv.server_address[1]}/index.html'
+with sync_playwright() as p:
+    b=p.chromium.launch(headless=True,executable_path=os.environ.get('CHROMIUM_PATH') or None,args=['--no-sandbox','--disable-gpu'])
+    for vp in ({'width':1440,'height':900},{'width':390,'height':844}):
+        ctx=b.new_context(viewport=vp,reduced_motion='reduce',service_workers='block')
+        ctx.route('https://**/*',lambda r:r.abort());ctx.set_default_timeout(8000)
+        pg=ctx.new_page();errs=[];pg.on('pageerror',lambda e:errs.append(str(e)))
+        pg.goto(URL);pg.wait_for_timeout(300)
+        pg.locator('#pickPlayerBtn').click();pg.locator('[data-action="pick-player"][data-player="ahri"]').click()
+        pg.locator('#pickOpponentBtn').click();pg.locator('[data-action="pick-opponent"][data-opponent="garen"]').click()
+        # Tutorial: walk every step with "Got it", the box stays on screen, then it closes and stays closed.
+        pg.evaluate('window.LabTour.start()');pg.wait_for_timeout(150)
+        n=0
+        while pg.locator('.tour-box').count() and n<20:
+            bb=pg.locator('.tour-box').bounding_box()
+            assert bb and bb['x']>=0 and bb['y']>=0 and bb['x']+bb['width']<=vp['width']+1 and bb['y']+bb['height']<=vp['height']+1,(n,bb)
+            pg.locator('.tour-next').click();pg.wait_for_timeout(80);n+=1
+        assert n>=10,n
+        assert pg.evaluate("localStorage.getItem('lbl:tour')")=='1'
+        # Help button replays it, Skip closes it.
+        pg.locator('[data-action="tour"]').first.click();assert pg.locator('.tour-box').is_visible()
+        pg.locator('.tour-skip').click();assert pg.locator('.tour-box').count()==0
+        # Feedback: copy needs text, includes the setup.
+        pg.locator('#feedbackLink').click()
+        pg.locator('#feedbackText').fill('The ult number looks off')
+        txt=pg.evaluate("window.__LAB_TEST__.feedbackText()")
+        assert 'The ult number looks off' in txt and 'Ahri' in txt and 'Garen' in txt and '#experiment=' in txt,txt
+        pg.locator('#feedbackSetup').uncheck();assert pg.evaluate("window.__LAB_TEST__.feedbackText()")=='The ult number looks off'
+        pg.locator('[data-action="close-modal"]').first.click()
+        # Duel popup shows a verdict and the hits; item ideas start folded away.
+        pg.locator('#duelBtn').click();assert pg.locator('.duel-card').count()>=1 and pg.locator('.duel-row').count()>0
+        pg.locator('[data-action="close-modal"]').first.click()
+        assert pg.locator('#ideasBox').is_hidden();pg.locator('#ideasToggle').click();assert pg.locator('#ideasBox').is_visible()
+        assert not errs,errs
+        ctx.close()
+    b.close()
+srv.shutdown()
+print('test_tour_ui: ok')

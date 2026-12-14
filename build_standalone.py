@@ -4,7 +4,7 @@ import re
 ROOT=Path(__file__).resolve().parent
 html=(ROOT/'index.html').read_text()
 html=html.replace('<link rel="stylesheet" href="style.css">','<style>\n'+(ROOT/'style.css').read_text()+'\n</style>')
-for name in ['data/champion_stats.js','data/items_catalog.js','data/items.js','roster.js','data/patch_notes.js','ability_models.js','passive_models.js','data/ability_review.js','sequence_conditions.js','role_quests.js','inventory.js','item_passives.js','engine.js','offense_models.js','tradeoff_models.js','reliability_models.js','response_models.js','app.js']:
+for name in ['data/champion_stats.js','data/items_catalog.js','data/items.js','roster.js','data/patch_notes.js','ability_models.js','passive_models.js','data/ability_review.js','sequence_conditions.js','role_quests.js','inventory.js','item_passives.js','engine.js','offense_models.js','tradeoff_models.js','reliability_models.js','response_models.js','app.js','tour.js']:
     marker=f'<script src="{name}"></script>'
     assert marker in html,name
     src=(ROOT/name).read_text()

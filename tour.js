@@ -1,0 +1,69 @@
+/* League Build Lab — step-by-step tutorial ("Got it" steps) and the feedback box.
+ * The tutorial starts by itself the first time both champions are picked, and can be replayed
+ * from the Help button. Each step points at one part of the page and explains it. */
+(function(root){
+'use strict';
+const STEPS=[
+ {sel:null,title:'Welcome to League Build Lab',text:'This site shows what really happens in a fight. Will you survive the enemy\'s burst? How much damage do you deal? Would one item change the outcome? This short tour shows you how to use it.'},
+ {sel:'.encounter-duel',title:'Your matchup',text:'You on the left, the enemy on the right. Tap either champion to change it at any time.'},
+ {sel:'.intent',title:'What are you testing?',text:'Choose a goal: survive the enemy\'s burst, keep your damage, or spend your gold well. The results change to answer that question.'},
+ {sel:'.config-panel',title:'Set up the fight',text:'Set your level, the enemy\'s level and AP or AD, and your starting health. Everything starts blank: level 1, base stats, no items.'},
+ {sel:'.config-block.spells',title:'Spells that land',text:'These are the enemy\'s spells. Switch off any spell you would dodge, and the result updates.'},
+ {sel:'#inventoryStatus',title:'Your build',text:'Add up to 6 items, including boots. Comparing never changes them. Use “Compare this slot” to choose which item the experiment swaps. An empty slot tests the experiment as an extra item.'},
+ {sel:'#enemyItemsStatus',title:'Enemy items and role quests',text:'Give the enemy their items too: their stats and passives count both ways. Role quests add the lane quest rewards for either side.'},
+ {sel:'.compare-header',title:'Current item vs the experiment',text:'Left is the item in your compared slot. Right is the item you want to test. Pick any item on the right to see the difference.'},
+ {sel:'.timeline-box',title:'The verdict',text:'Above: whether you survive with each item and how much HP is left. Here: the fight hit by hit. Tap a hit below the chart to see its exact numbers.'},
+ {sel:'#myDamageBtn',title:'My damage',text:'Your full ability combo on the enemy, counting your items, passives and the enemy\'s defensive items.'},
+ {sel:'#duelBtn',title:'Duel',text:'Both champions fight each other: full combos at the same moment, then basic attacks until one falls. See who wins and with how much HP.'},
+ {sel:'.discover-panel',title:'Ideas (optional)',text:'Press “Show item ideas” to see items your build can legally hold, ranked for this exact fight. They stay hidden until you ask. Below it: how much extra defense you need to survive.'},
+ {sel:'.bottom-band',title:'Keep and share',text:'Save an experiment to your notebook, or share a link so a friend opens the exact same fight.'},
+ {sel:'#feedbackLink',title:'Tell us what you think',text:'Found a bug or have an idea? Send feedback here. You can replay this tour anytime from the Help button.'}
+];
+const DONE_KEY='lbl:tour';
+let idx=-1,box=null,ring=null;
+const store={get:k=>{try{return localStorage.getItem(k)}catch{return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch{}}};
+function esc(t){return String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);}
+function visible(el){if(!el)return false;const r=el.getBoundingClientRect();return r.width>0&&r.height>0;}
+function steps(){return STEPS.filter(s=>!s.sel||visible(document.querySelector(s.sel)));}
+function place(){
+ const list=steps(),st=list[idx];if(!st){end(true);return;}
+ const el=st.sel?document.querySelector(st.sel):null;
+ const mobile=innerWidth<=700;
+ if(el){const r=el.getBoundingClientRect();
+  ring.hidden=false;Object.assign(ring.style,{top:(r.top-6)+'px',left:(r.left-6)+'px',width:(r.width+12)+'px',height:(r.height+12)+'px'});
+  if(mobile){Object.assign(box.style,{left:'12px',right:'12px',top:'',bottom:'12px',width:''});}
+  else{const w=Math.min(380,innerWidth-24);let left=Math.min(Math.max(12,r.left),innerWidth-w-12);
+   const below=r.bottom+14,above=r.top-14;let top=below+220<innerHeight?below:Math.max(12,above-220);
+   if(r.height>innerHeight*.6)top=Math.max(12,Math.min(innerHeight-240,r.top+20)),left=Math.min(innerWidth-w-12,r.right+14>innerWidth-w-12?r.left+20:r.right+14);
+   Object.assign(box.style,{left:left+'px',top:top+'px',right:'',bottom:'',width:w+'px'});}
+ }else{ring.hidden=true;Object.assign(box.style,mobile?{left:'12px',right:'12px',top:'',bottom:'12px',width:''}:{left:'50%',top:'30%',right:'',bottom:'',width:'420px',transform:'translateX(-50%)'});}
+ if(el||mobile)box.style.transform='';
+ const last=idx===list.length-1;
+ box.innerHTML=`<div class="tour-count">Step ${idx+1} of ${list.length}</div><h3>${esc(st.title)}</h3><p>${esc(st.text)}</p>
+ <div class="tour-actions">${idx>0?'<button type="button" class="tour-back" data-tour="back">Back</button>':''}<button type="button" class="tour-skip" data-tour="skip">${last?'Close':'Skip tutorial'}</button><button type="button" class="tour-next" data-tour="next">${last?'Got it, finish':'Got it'}</button></div>`;
+ box.querySelector('.tour-next').focus({preventScroll:true});
+}
+function show(){
+ const list=steps(),st=list[idx];if(!st){end(true);return;}
+ const el=st.sel?document.querySelector(st.sel):null;
+ if(el){const r=el.getBoundingClientRect();const want=innerWidth<=700?innerHeight*.12:innerHeight*.18;
+  if(r.top<0||r.bottom>innerHeight*.62||r.top>innerHeight*.5)scrollTo({top:Math.max(0,scrollY+r.top-want),behavior:'auto'});}
+ requestAnimationFrame(place);
+}
+function onKey(e){if(idx<0)return;if(e.key==='Escape')end(true);else if(e.key==='ArrowRight')next();else if(e.key==='ArrowLeft')back();}
+function next(){if(idx>=steps().length-1){end(true);return;}idx++;show();}
+function back(){if(idx>0){idx--;show();}}
+function end(done){idx=-1;if(box)box.remove();if(ring)ring.remove();box=ring=null;if(done)store.set(DONE_KEY,'1');removeEventListener('resize',place);removeEventListener('scroll',place,true);document.removeEventListener('keydown',onKey);}
+function start(){
+ end(false);idx=0;
+ ring=document.createElement('div');ring.className='tour-ring';ring.hidden=true;
+ box=document.createElement('div');box.className='tour-box';box.setAttribute('role','dialog');box.setAttribute('aria-label','Tutorial');
+ box.addEventListener('click',e=>{const t=e.target.closest('[data-tour]');if(!t)return;e.stopPropagation();const a=t.dataset.tour;if(a==='next')next();else if(a==='back')back();else end(true);});
+ document.body.append(ring,box);addEventListener('resize',place);addEventListener('scroll',place,true);document.addEventListener('keydown',onKey);show();
+}
+// First visit: start once the lab is on screen (after both champions are picked).
+function maybeAutoStart(){if(store.get(DONE_KEY)||idx>=0||navigator.webdriver)return;const g=document.querySelector('.lab-grid');if(g&&!g.hidden&&visible(g))setTimeout(()=>{if(idx<0&&!store.get(DONE_KEY))start();},400);}
+if(typeof addEventListener==="function")addEventListener("load",()=>setTimeout(maybeAutoStart,600));
+const API={start,end,maybeAutoStart,STEPS,active:()=>idx>=0};
+root.LabTour=API;if(typeof module!=='undefined')module.exports=API;
+})(typeof window!=='undefined'?window:globalThis);

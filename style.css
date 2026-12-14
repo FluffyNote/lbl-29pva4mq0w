@@ -200,3 +200,34 @@ body.focus .hero-section{display:none}body.focus .encounter-bar{min-height:70px}
 .swap-tag{margin-top:6px;align-self:flex-start;font-size:12px;color:#0b0e17;background:#c9ac80;border-radius:6px;padding:3px 9px;font-weight:700}
 .inventory-slot .swap-btn,.inventory-slot .swap-tag{grid-column:2;margin-top:0;justify-self:start}
 @media(max-width:520px){.inventory-slot .swap-btn,.inventory-slot .swap-tag{grid-column:1}}
+/* Tutorial */
+.tour-ring{position:fixed;z-index:9998;border:2px solid #c9ac80;border-radius:12px;box-shadow:0 0 0 9999px rgba(5,7,12,.62);pointer-events:none;transition:all .18s ease}
+.tour-box{position:fixed;z-index:9999;background:#141b27;border:1px solid #c9ac80;border-radius:14px;padding:18px 18px 14px;color:#e8e6df;box-shadow:0 18px 50px rgba(0,0,0,.55);font-size:14px;line-height:1.5}
+.tour-box h3{margin:4px 0 6px;font-size:17px;color:#fff}
+.tour-box p{margin:0 0 14px;color:#cdd5e0}
+.tour-count{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#c9ac80}
+.tour-actions{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.tour-actions button{font:inherit;font-size:13px;border-radius:8px;padding:8px 14px;cursor:pointer}
+.tour-next{background:#c9ac80;color:#0b0e17;border:0;font-weight:700}
+.tour-skip,.tour-back{background:transparent;color:#c9ac80;border:1px solid rgba(201,172,128,.45)}
+.tour-skip{margin-right:auto}
+/* Feedback */
+.feedback-text{width:100%;box-sizing:border-box;background:#1d2634;border:1px solid #384355;border-radius:10px;color:#e8e6df;padding:10px 12px;font:inherit;font-size:14px;resize:vertical;margin:6px 0 10px}
+.feedback-check{display:flex;gap:8px;align-items:flex-start;font-size:13px;color:#cdd5e0;margin-bottom:12px}
+/* Duel */
+.duel-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:10px 0 16px}
+.duel-card{background:#1d2634;border:1px solid #384355;border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:4px}
+.duel-card small{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#9aa6b7}
+.duel-card strong{font-size:22px;color:#fff}.duel-card strong.positive{color:#7fd6b9}.duel-card strong.danger{color:#ef8a7f}
+.duel-card span{font-size:13px;color:#cdd5e0}
+.duel-h{font-size:14px;margin:6px 0 8px;color:#e8e6df}
+.duel-list{display:flex;flex-direction:column;gap:4px;max-height:320px;overflow:auto;margin-bottom:12px}
+.duel-row{display:grid;grid-template-columns:48px 90px minmax(0,1fr) 54px 110px;gap:8px;align-items:center;font-size:12px;padding:6px 8px;border-radius:8px;background:#18202c;color:#cdd5e0}
+.duel-row.you{border-left:3px solid #c9ac80}.duel-row.enemy{border-left:3px solid #ef8a7f}
+.duel-t{color:#9aa6b7}.duel-who{font-weight:700;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.duel-dmg{text-align:right;font-weight:700}.duel-hp{text-align:right;color:#9aa6b7}
+@media(max-width:520px){.duel-row{grid-template-columns:42px minmax(0,1fr) 48px;grid-template-areas:"t hit dmg" "t who hp"}.duel-t{grid-area:t}.duel-who{grid-area:who;font-weight:600;font-size:11px}.duel-hit{grid-area:hit}.duel-dmg{grid-area:dmg}.duel-hp{grid-area:hp;font-size:11px}}
+.ideas-toggle{display:block;width:calc(100% - 40px);margin:6px 20px 14px;background:transparent;border:1px dashed rgba(201,172,128,.55);color:#c9ac80;border-radius:10px;padding:10px 12px;font:inherit;font-size:13px;cursor:pointer}
+.ideas-toggle:hover{background:rgba(201,172,128,.08)}
+.ap-hint{display:block;margin-top:6px;font-size:11px;color:#9aa6b7;line-height:1.4}
+/* Phones: a short intro, so the lab shows up sooner. The tutorial explains the rest. */
+@media(max-width:700px){.hero-section{padding-top:10px;padding-bottom:12px;min-height:0}.hero-section .eyebrow,.hero-section .hero-copy>p,.hero-section .quick-steps,.hero-illustration{display:none}.hero-section h1{font-size:30px;line-height:1.08;margin:0}}

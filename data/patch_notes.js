@@ -3,6 +3,14 @@
  * shown next to it. */
 (function(root){
 const NOTES=[
+ {version:'0.8',date:'2026-12-14',title:'Duel, tutorial and the last passives',notes:[
+  'New: Duel. Both champions start their full combo at the same moment, then keep using basic attacks until one falls. You see who wins, when, and with how much HP, hit by hit.',
+  'New: a step-by-step tutorial. It starts by itself the first time you pick both champions. Replay it anytime with Help.',
+  'New: Send feedback, at the bottom of the page. Copy your message to send in chat, or post it on GitHub. It can include your exact setup.',
+  'Champion passives added: Akshan, Briar, Tahm Kench, Xin Zhao, Rell, Renata Glasc, Kayle and Mel, plus Kai\'Sa and Zeri.',
+  'Item ideas are now hidden until you press “Show item ideas”.',
+  'The enemy AP or AD field now says it adds on top of their items, and shows what their items already give.',
+  'Phones: a shorter intro, so the lab shows up sooner.']},
  {version:'0.7',date:'2026-12-13',title:'Your build stays yours',notes:[
   'Comparing items no longer replaces an item in your build. Your six items stay exactly as you set them.',
   'Choose which slot the experiment swaps: open Your build and press “Compare this slot”. Leave the compared slot empty to test the experiment as an extra item.',

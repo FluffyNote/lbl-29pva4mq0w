@@ -206,6 +206,37 @@ body.focus .hero-section{display:none}body.focus .encounter-bar{min-height:70px}
 .swap-tag{margin-top:6px;align-self:flex-start;font-size:12px;color:#0b0e17;background:#c9ac80;border-radius:6px;padding:3px 9px;font-weight:700}
 .inventory-slot .swap-btn,.inventory-slot .swap-tag{grid-column:2;margin-top:0;justify-self:start}
 @media(max-width:520px){.inventory-slot .swap-btn,.inventory-slot .swap-tag{grid-column:1}}
+/* Tutorial */
+.tour-ring{position:fixed;z-index:9998;border:2px solid #c9ac80;border-radius:12px;box-shadow:0 0 0 9999px rgba(5,7,12,.62);pointer-events:none;transition:all .18s ease}
+.tour-box{position:fixed;z-index:9999;background:#141b27;border:1px solid #c9ac80;border-radius:14px;padding:18px 18px 14px;color:#e8e6df;box-shadow:0 18px 50px rgba(0,0,0,.55);font-size:14px;line-height:1.5}
+.tour-box h3{margin:4px 0 6px;font-size:17px;color:#fff}
+.tour-box p{margin:0 0 14px;color:#cdd5e0}
+.tour-count{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#c9ac80}
+.tour-actions{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+.tour-actions button{font:inherit;font-size:13px;border-radius:8px;padding:8px 14px;cursor:pointer}
+.tour-next{background:#c9ac80;color:#0b0e17;border:0;font-weight:700}
+.tour-skip,.tour-back{background:transparent;color:#c9ac80;border:1px solid rgba(201,172,128,.45)}
+.tour-skip{margin-right:auto}
+/* Feedback */
+.feedback-text{width:100%;box-sizing:border-box;background:#1d2634;border:1px solid #384355;border-radius:10px;color:#e8e6df;padding:10px 12px;font:inherit;font-size:14px;resize:vertical;margin:6px 0 10px}
+.feedback-check{display:flex;gap:8px;align-items:flex-start;font-size:13px;color:#cdd5e0;margin-bottom:12px}
+/* Duel */
+.duel-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:10px 0 16px}
+.duel-card{background:#1d2634;border:1px solid #384355;border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:4px}
+.duel-card small{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#9aa6b7}
+.duel-card strong{font-size:22px;color:#fff}.duel-card strong.positive{color:#7fd6b9}.duel-card strong.danger{color:#ef8a7f}
+.duel-card span{font-size:13px;color:#cdd5e0}
+.duel-h{font-size:14px;margin:6px 0 8px;color:#e8e6df}
+.duel-list{display:flex;flex-direction:column;gap:4px;max-height:320px;overflow:auto;margin-bottom:12px}
+.duel-row{display:grid;grid-template-columns:48px 90px minmax(0,1fr) 54px 110px;gap:8px;align-items:center;font-size:12px;padding:6px 8px;border-radius:8px;background:#18202c;color:#cdd5e0}
+.duel-row.you{border-left:3px solid #c9ac80}.duel-row.enemy{border-left:3px solid #ef8a7f}
+.duel-t{color:#9aa6b7}.duel-who{font-weight:700;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.duel-dmg{text-align:right;font-weight:700}.duel-hp{text-align:right;color:#9aa6b7}
+@media(max-width:520px){.duel-row{grid-template-columns:42px minmax(0,1fr) 48px;grid-template-areas:"t hit dmg" "t who hp"}.duel-t{grid-area:t}.duel-who{grid-area:who;font-weight:600;font-size:11px}.duel-hit{grid-area:hit}.duel-dmg{grid-area:dmg}.duel-hp{grid-area:hp;font-size:11px}}
+.ideas-toggle{display:block;width:calc(100% - 40px);margin:6px 20px 14px;background:transparent;border:1px dashed rgba(201,172,128,.55);color:#c9ac80;border-radius:10px;padding:10px 12px;font:inherit;font-size:13px;cursor:pointer}
+.ideas-toggle:hover{background:rgba(201,172,128,.08)}
+.ap-hint{display:block;margin-top:6px;font-size:11px;color:#9aa6b7;line-height:1.4}
+/* Phones: a short intro, so the lab shows up sooner. The tutorial explains the rest. */
+@media(max-width:700px){.hero-section{padding-top:10px;padding-bottom:12px;min-height:0}.hero-section .eyebrow,.hero-section .hero-copy>p,.hero-section .quick-steps,.hero-illustration{display:none}.hero-section h1{font-size:30px;line-height:1.08;margin:0}}
 
 </style>
 </head><body>
@@ -216,13 +247,14 @@ body.focus .hero-section{display:none}body.focus .encounter-bar{min-height:70px}
       <button class="rail-link active" data-action="nav" data-view="lab" title="Experiment lab" aria-label="Experiment lab"><span class="ico">◈</span><span>Lab</span></button>
       <button class="rail-link" data-action="nav" data-view="notebook" title="Your notebook" aria-label="Notebook"><span class="ico">▤</span><span>Notes</span></button>
       <button class="rail-link" data-action="nav" data-view="method" title="How this works" aria-label="Model and methodology"><span class="ico">⌁</span><span>Method</span></button>
+      <button class="rail-link" data-action="tour" title="Step-by-step tutorial" aria-label="Help: step-by-step tutorial" id="helpBtn"><span class="ico">?</span><span>Help</span></button>
     </nav>
     <div class="rail-bottom"><span class="rail-version">26.24</span><div class="rail-dot"></div></div>
   </aside>
   <div class="main-shell">
     <header class="topbar"><div class="top-left"><span class="brand">LEAGUE <span>BUILD LAB</span></span><span class="top-divider"></span><span class="top-crumb" id="breadcrumb">/ THE EXPERIMENT</span></div><div class="top-right"><span class="patch-pill" id="patchPill" title="Model data version"><span class="live-dot"></span> <span id="patchText">PATCH 26.24 · VERIFIED MODEL</span></span><button class="top-ghost" id="focusBtn" data-action="focus" title="Hide the intro while experimenting">Focus view <span>↗</span></button></div></header>
     <main id="mainView">
-      <section class="hero-section"><div class="hero-copy"><div class="eyebrow"><span class="eyebrow-line"></span> INTRODUCING THE EXPERIMENT LAB <span class="eyebrow-no">/ 001</span></div><h1>One decision.<br><em>A different fight.</em></h1><p>Don't just follow a build. <strong>Challenge it.</strong> Discover the exact tradeoff behind every choice, then see the difference unfold.</p><ol class="quick-steps" aria-label="How to use"><li><b>1</b> Tap <em>You are playing</em> and <em>The threat</em> to pick any two champions.</li><li><b>2</b> Set your level, items and the enemy's AP or AD.</li><li><b>3</b> Read the verdict, then try the ranked items on the right.</li></ol></div><div class="hero-illustration" aria-hidden="true"><span class="orb-ring orb-a"></span><span class="orb-ring orb-b"></span><span class="orb-core">✦</span><span class="orbit-label a">DEFENSE</span><span class="orbit-label b">DAMAGE</span><span class="orbit-label c">GOLD</span></div></section>
+      <section class="hero-section"><div class="hero-copy"><div class="eyebrow"><span class="eyebrow-line"></span> INTRODUCING THE EXPERIMENT LAB <span class="eyebrow-no">/ 001</span></div><h1>One decision.<br><em>A different fight.</em></h1><p>Don't just follow a build. <strong>Challenge it.</strong> Discover the exact tradeoff behind every choice, then see the difference unfold.</p><ol class="quick-steps" aria-label="How to use"><li><b>1</b> Tap <em>You are playing</em> and <em>The threat</em> to pick any two champions.</li><li><b>2</b> Set your level, items and the enemy's AP or AD.</li><li><b>3</b> Read the verdict. New here? Press <em>Help</em> for a short tour.</li></ol></div><div class="hero-illustration" aria-hidden="true"><span class="orb-ring orb-a"></span><span class="orb-ring orb-b"></span><span class="orb-core">✦</span><span class="orbit-label a">DEFENSE</span><span class="orbit-label b">DAMAGE</span><span class="orbit-label c">GOLD</span></div></section>
       <div id="labPanel">
         <section class="encounter-bar"><div class="encounter-heading"><span class="gold-dot">✧</span> ACTIVE EXPERIMENT <span class="encounter-no">No. 001</span></div><div class="encounter-duel">
           <div class="person"><div class="portrait yi"><img loading="lazy" alt="Master Yi portrait" src="data:image/webp;base64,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" onerror="this.style.display='none'"><span class="monogram">YI</span></div><div><div class="minor">YOU ARE PLAYING</div><strong>Master Yi</strong></div></div>
@@ -234,7 +266,7 @@ body.focus .hero-section{display:none}body.focus .encounter-bar{min-height:70px}
         <section class="lab-grid">
           <aside class="config-panel panel"><div class="section-label">01 / FIGHT CONDITIONS</div><div class="config-intro">Build the moment.</div><p class="config-caption">Everything starts blank: level 1, base stats, no items. Pick the champions, levels and items.</p>
             <div class="config-block"><div class="field-head"><label for="yiLevel">Your level</label><span class="level-pill" id="yiLevelOut">11</span></div><input id="yiLevel" type="range" min="1" max="18" value="11" step="1"><div class="range-ends"><span>LVL 1</span><span>LVL 18</span></div></div>
-            <div class="config-block"><div class="field-head"><label for="apInput">Veigar total AP</label><div class="mini-input-wrap"><input id="apInput" type="number" min="0" step="1" value="610" aria-label="Veigar ability power"><span>AP</span></div></div><input id="apRange" type="range" min="0" max="1200" value="610" step="1"><div class="range-ends"><span>0 AP</span><span>1,200 AP</span></div></div>
+            <div class="config-block"><div class="field-head"><label for="apInput">Veigar total AP</label><div class="mini-input-wrap"><input id="apInput" type="number" min="0" step="1" value="610" aria-label="Veigar ability power"><span>AP</span></div></div><input id="apRange" type="range" min="0" max="1200" value="610" step="1"><div class="range-ends"><span>0 AP</span><span>1,200 AP</span></div><small id="apHint" class="ap-hint"></small></div>
             <div class="config-block"><div class="field-head"><label for="hpRange">Your starting health</label><strong id="hpValue">82%</strong></div><input id="hpRange" type="range" min="5" max="100" value="82" step="1"><div class="range-ends"><span>LOW HP</span><span>FULL HP</span></div></div>
             <div class="config-block spells"><div class="field-head"><label>Spells that land</label><span class="hint-text">Select to toggle</span></div><div class="spell-row"></div></div>
             <details class="advanced-details"><summary><span>Advanced assumptions</span><b>+</b></summary><div class="detail-body"><label for="meditate">Yi Meditate on hit</label><select id="meditate"><option value="none">No Meditate</option><option value="Q">Block Q (first 0.5s)</option><option value="W">Block W (first 0.5s)</option><option value="R">Block R (first 0.5s)</option></select><div id="rankFields" class="rank-fields"></div><label for="shieldReady">Conditional shields (Lifelines, Kaenic, spell shields)</label><select id="shieldReady"><option value="prepared">Prepared at fight start</option><option value="unavailable">Unavailable / on cooldown</option></select><label for="physicalFollowUp">Physical hit after the spell burst</label><select id="physicalFollowUp"><option value="0">No follow-up hit (default)</option><option value="150">150 raw physical damage</option><option value="300">300 raw physical damage</option><option value="500">500 raw physical damage</option></select><div class="small-note">Optional stress test: a hypothetical physical hit after the spells, reduced by armor. This is not the enemy's calculated auto attack.</div><div class="small-note" id="rankNote"></div><div id="advancedExtra" class="advanced-extra"></div></div></details>
@@ -251,9 +283,9 @@ body.focus .hero-section{display:none}body.focus .encounter-bar{min-height:70px}
             <div class="timeline-box"><svg id="timeline" viewBox="0 0 680 196" role="img" aria-label="Health timeline for the current and experimental item" preserveAspectRatio="none"><text x="24" y="24">Calculating timeline…</text></svg><div id="eventTabs" class="event-tabs"></div></div>
             <div id="eventDetail" class="event-detail"><span class="detail-icon">✧</span><div>Click any spell above to inspect its damage calculation.</div></div>
             <div class="metric-grid"><div class="metric"><span>STARTING HP · CURRENT</span><strong id="currentStart">—</strong></div><div class="metric"><span>SURVIVAL CHANGE</span><strong class="positive" id="survivalChange">—</strong></div><div class="metric"><span>4-SECOND AUTO SAMPLE*</span><strong id="damageChange">—</strong></div></div>
-            <div class="result-footer"><span>* Attack sample is indicative; not a full duel simulation.</span><button data-action="view-offense" id="myDamageBtn">My damage ↗</button><button data-action="nav" data-view="method">Read assumptions ↗</button></div>
+            <div class="result-footer"><span>* Attack sample is indicative. For a full fight, open Duel.</span><button data-action="view-offense" id="myDamageBtn">My damage ↗</button><button data-action="duel" id="duelBtn">Duel ↗</button><button data-action="nav" data-view="method">Read assumptions ↗</button></div>
           </section>
-          <aside class="discover-panel panel"><div class="discover-top"><div class="section-label">03 / EXPLORE THE POSSIBILITIES</div><h2>Find your<br><em>turning point.</em></h2><p id="discoverSubtitle">The best alternative depends on what you want to protect.</p></div><div class="discover-menu"><span id="discoveryCount">Evaluating alternatives…</span><span class="discovery-icon">✧</span></div><div id="suggestions" class="suggestions"></div><div id="discoveries" class="discoveries"></div><button data-action="choose" data-target="test" class="browse-link">Explore all items <span>↗</span></button>
+          <aside class="discover-panel panel"><div class="discover-top"><div class="section-label">03 / EXPLORE THE POSSIBILITIES</div><h2>Find your<br><em>turning point.</em></h2><p id="discoverSubtitle">The best alternative depends on what you want to protect.</p></div><button type="button" class="ideas-toggle" id="ideasToggle" data-action="toggle-ideas" aria-expanded="false">Show item ideas</button><div id="ideasBox" class="ideas-box" hidden><div class="discover-menu"><span id="discoveryCount">Evaluating alternatives…</span><span class="discovery-icon">✧</span></div><div id="suggestions" class="suggestions"></div><div id="discoveries" class="discoveries"></div></div><button data-action="choose" data-target="test" class="browse-link">Explore all items <span>↗</span></button>
             <div class="breakpoint-card"><div class="bp-eyebrow">YOUR SURVIVAL BREAKPOINT <span>◇</span></div><strong id="breakpointNumber">+37 MR</strong><p id="breakpointExplain">Extra MR your current setup needs to survive this sequence.</p><button data-action="openBreakpoint">Why this number? <span>→</span></button><div id="thresholdLine" class="threshold-line"></div></div>
           </aside>
         </section>
@@ -262,7 +294,7 @@ body.focus .hero-section{display:none}body.focus .encounter-bar{min-height:70px}
       <section id="notebookPanel" class="secondary-page" hidden></section>
       <section id="methodPanel" class="secondary-page" hidden></section>
     </main>
-    <footer class="footer"><span>LEAGUE BUILD LAB <i>✦</i> INDEPENDENT EXPERIMENTAL COMPANION</span><button class="patch-notes-link" data-action="patch-notes" id="patchNotesLink" type="button">Version 0.4 · Patch notes</button><span>Not affiliated with or endorsed by Riot Games. Game data © Riot Games.</span></footer>
+    <footer class="footer"><span>LEAGUE BUILD LAB <i>✦</i> INDEPENDENT EXPERIMENTAL COMPANION</span><button class="patch-notes-link" data-action="patch-notes" id="patchNotesLink" type="button">Version 0.4 · Patch notes</button><button class="patch-notes-link" data-action="feedback" id="feedbackLink" type="button">Send feedback</button><button class="patch-notes-link" data-action="tour" type="button">How to use</button><span>Not affiliated with or endorsed by Riot Games. Game data © Riot Games.</span></footer>
   </div>
 </div>
 <div id="modalRoot" class="modal-root" hidden></div><div id="toast" class="toast" role="status" aria-live="polite"></div>
@@ -626,6 +658,14 @@ if(typeof module!=='undefined'&&module.exports)module.exports=api;
  * shown next to it. */
 (function(root){
 const NOTES=[
+ {version:'0.8',date:'2026-12-14',title:'Duel, tutorial and the last passives',notes:[
+  'New: Duel. Both champions start their full combo at the same moment, then keep using basic attacks until one falls. You see who wins, when, and with how much HP, hit by hit.',
+  'New: a step-by-step tutorial. It starts by itself the first time you pick both champions. Replay it anytime with Help.',
+  'New: Send feedback, at the bottom of the page. Copy your message to send in chat, or post it on GitHub. It can include your exact setup.',
+  'Champion passives added: Akshan, Briar, Tahm Kench, Xin Zhao, Rell, Renata Glasc, Kayle and Mel, plus Kai\'Sa and Zeri.',
+  'Item ideas are now hidden until you press “Show item ideas”.',
+  'The enemy AP or AD field now says it adds on top of their items, and shows what their items already give.',
+  'Phones: a shorter intro, so the lab shows up sooner.']},
  {version:'0.7',date:'2026-12-13',title:'Your build stays yours',notes:[
   'Comparing items no longer replaces an item in your build. Your six items stay exactly as you set them.',
   'Choose which slot the experiment swaps: open Your build and press “Compare this slot”. Leave the compared slot empty to test the experiment as an extra item.',
@@ -2724,6 +2764,9 @@ if(!A)throw new Error('Load ability_models.js before passive_models.js');
 const LV=c=>Math.max(1,Math.min(18,Number(c&&c.level)||11));
 const by=(a,b,c)=>a+(b-a)*(LV(c)-1)/17;
 const AP=c=>c&&Number.isFinite(c.ap)?c.ap:0,BAD=c=>c&&Number.isFinite(c.bonusAd)?c.bonusAd:0,TAD=c=>c&&Number.isFinite(c.totalAd)?c.totalAd:0;
+const step4=(c,v)=>v[LV(c)>=16?3:LV(c)>=11?2:LV(c)>=6?1:0];
+const lvl9=(c,a,b)=>a+(b-a)*(Math.min(9,LV(c))-1)/8;
+const BHP=c=>c&&Number.isFinite(c.casterBonusHp)?c.casterBonusHp:0,ARM=c=>c&&Number.isFinite(c.casterArmor)?c.casterArmor:0,MR=c=>c&&Number.isFinite(c.casterMr)?c.casterMr:0;
 const P=(id,time,title,type,raw,approx=true)=>({id,stateKey:'pSpell',time:+time.toFixed(3),title,damageType:type,raw,ability:false,approx,passive:true});
 const abil=ev=>ev.filter(e=>e.ability!==false&&!e.basicAttack);
 const autos=ev=>ev.filter(e=>e.basicAttack);
@@ -2749,6 +2792,18 @@ const PASSIVES={
   return autos(ev).filter(e=>e.time>t).map((e,i)=>P('P'+i,e.time+.01,'Lightning Claws on-hit','magic',(hp,maxHp,c)=>claw(c)+.20*BAD(c)+.45*AP(c),false));}},
  sett:{name:'Pit Grit (Right Punch)',add:(ev)=>autos(ev).filter((e,i)=>i%2===1).map((e,i)=>P('P'+i,e.time+.01,'Right Punch','physical',(hp,maxHp,c)=>5+(90-5)/17*(LV(c)-1)+.55*BAD(c),false))},
  galio:{name:'Colossal Smash',add:(ev,s)=>{const f=autos(ev)[0];const mr=Number(s&&s.modelOptions&&s.modelOptions.galioMr!==undefined?s.modelOptions.galioMr:50)||0;return f?[P('P0',f.time+.01,'Colossal Smash','magic',(hp,maxHp,c)=>by(15,115,c)+TAD(c)+.40*AP(c)+.60*mr)]:[];}},
+ akshan:{name:'Dirty Fighting',add:(ev)=>everyNth(ev,3,(e,i)=>P('P'+i,e.time+.01,'Dirty Fighting (3rd hit)','magic',(hp,maxHp,c)=>step4(c,[15,40,80,150])+.60*AP(c)))},
+ briar:{name:'Crimson Curse',add:(ev)=>{if(!ev.length)return [];const n=Math.min(5,ev.length),t=ev[ev.length-1].time;
+   return [P('P0',t+1,'Crimson Curse bleed ('+n+' stack'+(n>1?'s':'')+', full duration)','physical',(hp,maxHp,c)=>(by(10,50,c)+.50*BAD(c))*(1+.25*(n-1)))];}},
+ tahmkench:{name:'An Acquired Taste',add:(ev)=>ev.filter(e=>e.stateKey==='q'||e.basicAttack).map((e,i)=>P('P'+i,e.time+.01,'An Acquired Taste (empowered hit)','magic',(hp,maxHp,c)=>by(5,60,c)+.0125*AP(c)*BHP(c)/100+.04*BHP(c)))},
+ xinzhao:{name:'Determination',add:(ev)=>everyNth(ev.filter(e=>e.basicAttack||e.stateKey==='w'),3,(e,i)=>P('P'+i,e.time+.01,'Determination (3rd hit)','physical',(hp,maxHp,c)=>step4(c,[.15,.30,.45,.60])*TAD(c)+step4(c,[.05,.10,.15,.20])*AP(c),false))},
+ rell:{name:'Break the Mold',add:(ev)=>autos(ev).map((e,i)=>P('P'+i,e.time+.01,'Break the Mold on-hit','magic',(hp,maxHp,c)=>.05*ARM(c)+.05*MR(c),false))},
+ renataglasc:{name:'Leverage',add:(ev)=>ev.length?[P('P0',ev[0].time+.3,'Leverage (one empowered attack on an unmarked target)','magic',(hp,maxHp,c)=>(lvl9(c,.01,.02)+.02*AP(c)/100)*maxHp)]:[]},
+ kayle:{name:'Divine Ascent (Aflame wave)',add:(ev)=>{const out=[];autos(ev).forEach((e,i)=>out.push(P('P'+i,e.time+.02,'Aflame fire wave','magic',(hp,maxHp,c)=>LV(c)<11||(LV(c)<16&&i<4)?0:20+3*(LV(c)-11)+.10*BAD(c)+.25*AP(c),false)));return out;}},
+ mel:{name:'Searing Brilliance',add:(ev)=>{const n=Math.min(9,3*abil(ev).length);if(!n)return [];const t=ev[ev.length-1].time;
+   return [P('P0',t+.5,'Searing Brilliance ('+n+' projectiles on one basic attack)','magic',(hp,maxHp,c)=>n*(by(4,30,c)+.04*AP(c)))];}},
+ kaisa:{name:'Second Skin (Caustic Wounds)',add:(ev)=>ev.filter(e=>e.stateKey==='w').slice(0,1).map(e=>P('P0',e.time+.01,'Caustic Wounds (Void Seeker hit)','magic',(hp,maxHp,c)=>by(4,30,c)+.12*AP(c)))},
+ zeri:{name:'Living Battery',add:(ev)=>ev.length?[P('P0',ev[0].time-.01<0?0:ev[0].time-.01,'Living Battery (full-charge attack)','magic',(hp,maxHp,c)=>by(75,160,c)+1.10*AP(c)+by(.01,.11,c)*maxHp)]:[]},
  orianna:{name:'Clockwork Windup',add:(ev)=>autos(ev).map((e,i)=>P('P'+i,e.time+.01,'Clockwork Windup on-hit','magic',(hp,maxHp,c)=>(by(10,50,c)+.15*AP(c))*(1+.15*Math.min(2,i))))}
 };
 // Ultimates that deal damage but were missing.
@@ -2774,7 +2829,14 @@ for(const [id,def] of Object.entries(ULTS)){const m=A.MODELS[id];if(!m)continue;
  const orig=m.events;m.events=(s,ap,ctx)=>{const base=orig(s,ap,ctx);return base.concat(def.add([...base].filter(e=>live(m,s,e)).sort((a,b)=>a.time-b.time),s,ap,ctx));};
  ensureSlot(m,'r','R',def.name,'Ult');m.notes=(m.notes||'')+` Update: ${def.name} damage is now included.`;touched.push(id+':R');}
 // Passives that deal damage but are not added: the wiki does not give exact values at every level.
-const NOT_ADDED={akshan:'Dirty Fighting',briar:'Crimson Curse',tahmkench:'An Acquired Taste',xinzhao:'Determination',rell:'Break the Mold',renataglasc:'Leverage',kayle:'Divine Ascent',mel:'Searing Brilliance'};
+const NOT_ADDED={};
+// How the newest passives are counted, so the numbers are never mistaken for more than they are.
+const HOW={akshan:'Dirty Fighting triggers on every 3rd hit of the combo.',briar:'Crimson Curse is counted as one bleed for its full 5 seconds, with up to 5 stacks.',
+ tahmkench:'An Acquired Taste empowers Tongue Lash; its bonus health part uses your items\' bonus health.',xinzhao:'Determination triggers on every 3rd basic attack or Wind Becomes Lightning hit.',
+ rell:'Break the Mold on-hit uses Rell\'s total armor and magic resist; its resistance shred is not counted.',renataglasc:'Leverage assumes Renata lands one basic attack on an unmarked target; ally follow-ups are not counted.',
+ kayle:'Aflame waves start at level 11 after 5 attacks (every attack from level 16).',mel:'Searing Brilliance assumes Mel fires one basic attack after her abilities.',
+ kaisa:'Caustic Wounds counts the Void Seeker hit; Plasma bursts need 5 stacks and are not counted.',zeri:'Living Battery counts one full-charge attack at the start of the fight.'};
+for(const [id,t] of Object.entries(HOW)){const m=A.MODELS[id];if(m)m.notes=(m.notes||'')+' '+t;}
 for(const [id,name] of Object.entries(NOT_ADDED)){const m=A.MODELS[id];if(m)m.notes=(m.notes||'')+` The ${name} passive is not included: the wiki does not give exact values at every level.`;}
 const API={PASSIVES,ULTS,touched,NOT_ADDED};
 root.LabPassives=API;if(typeof module!=='undefined')module.exports=API;
@@ -2783,7 +2845,7 @@ root.LabPassives=API;if(typeof module!=='undefined')module.exports=API;
 </script><script>
 /* AUTO-GENERATED by tools/check_ability_drift.py. Champions whose ability numbers changed on the League Wiki
  * since their formulas were verified. The app warns about these until they are re-checked. */
-(function(root){'use strict';const API={"checked": "2026-12-12", "changed": {}};root.LabAbilityReview=API;if(typeof module!=='undefined')module.exports=API;})(typeof window!=='undefined'?window:globalThis);
+(function(root){'use strict';const API={"checked": "2026-12-13", "changed": {"aphelios": ["Severum"], "azir": ["Arise!"], "briar": ["Crimson Curse"], "camille": ["Adaptive Defenses"], "ekko": ["Z-Drive Resonance"], "jax": ["Relentless Assault"], "katarina": ["Sinister Steel", "Voracity"], "kayle": ["Divine Ascent", "Divine Ascent 2"], "mordekaiser": ["Darkness Rise", "Obliterate"], "nautilus": ["Staggering Blow"], "nocturne": ["Umbra Blades"], "olaf": ["Berserker Rage"], "orianna": ["Clockwork Winding", "Clockwork Windup"], "ornn": ["Living Forge", "Master Craftsman"], "pantheon": ["Aegis Assault", "Comet Spear", "Shield Vault"], "poppy": ["Iron Ambassador", "Iron Ambassador 2"], "qiyana": ["Royal Privilege"], "quinn": ["Harrier"], "rakan": ["Fey Feathers", "Gleaming Quill", "Lover's Leap"], "rammus": ["Powerball"], "reksai": ["Fury of the Xer'Sai"], "rell": ["Break the Mold", "Full Tilt"], "rengar": ["Battle Roar", "Bola Strike", "Savagery"], "riven": ["Runic Blade"], "rumble": ["Flamespitter", "Junkyard Titan", "Junkyard Titan 2", "Junkyard Titan 3"], "samira": ["Daredevil Impulse"], "sejuani": ["Fury of the North"], "seraphine": ["Stage Presence"], "sett": ["Pit Grit"], "shaco": ["Backstab"], "shen": ["Ki Barrier"], "shyvana": ["Inferno Aegis"], "sion": ["Glory in Death"], "sivir": ["Fleet of Foot"], "skarner": ["Threads of Vibration"], "sona": ["Power Chord"], "syndra": ["Transcendent"], "taliyah": ["Rock Surfing"], "talon": ["Blade's End", "Noxian Diplomacy"], "taric": ["Bravado"], "trundle": ["King's Tribute"], "udyr": ["Blazing Stampede", "Iron Mantle", "Wilding Claw", "Wingborne Storm"], "urgot": ["Echoing Flames"], "vex": ["Doom 'n Gloom"], "vladimir": ["Crimson Rush", "Transfusion"], "volibear": ["The Relentless Storm"], "xerath": ["Mana Surge"], "yasuo": ["Way of the Wanderer"], "yone": ["Spirit Cleave"], "yorick": ["Last Rites"], "yuumi": ["Feline Friendship"], "zaahen": ["Cultivation of War", "Determination"], "zac": ["Cell Division", "Cell Division 2"], "zeri": ["Living Battery"], "ziggs": ["Short Fuse"], "zoe": ["More Sparkles!", "Paddle Star!", "Paddle Star! 2"], "zyra": ["Garden of Thorns"]}};root.LabAbilityReview=API;if(typeof module!=='undefined')module.exports=API;})(typeof window!=='undefined'?window:globalThis);
 
 </script>
 <script>
@@ -3386,7 +3448,9 @@ function enemyOffense(s){
   if(d.group==='boots'&&quest.bootId!=='none')continue; // mid-quest boots already equipped
   magicPenFlat+=d.magicPenFlat||0;if(d.magicPenPct)magicPenPct=1-(1-magicPenPct)*(1-d.magicPenPct);
   lethality+=d.lethality||0;if(d.armorPenPct)armorPenPct=1-(1-armorPenPct)*(1-d.armorPenPct);magicAmp+=d.magicAmp||0;}
- return {level,ap:(apValue(s.ap)+EI.ap)*quest.apMultiplier*(EI.rabadon?1.3:1),bonusAd,baseAd,totalAd:baseAd+bonusAd,magicPenFlat,magicPenPct,lethality,armorPenPct,magicAmp,gear};
+ // The enemy's own resistances and bonus health, for passives that scale with them (Rell, Tahm Kench).
+ const ownArmor=st&&Number.isFinite(st.armor)?lv(st.armor,st.armorGrowth||0,level)+(EI.armor||0):0,ownMr=st&&Number.isFinite(st.mr)?lv(st.mr,st.mrGrowth||0,level)+(EI.mr||0):0;
+ return {level,ap:(apValue(s.ap)+EI.ap)*quest.apMultiplier*(EI.rabadon?1.3:1),bonusAd,baseAd,totalAd:baseAd+bonusAd,magicPenFlat,magicPenPct,lethality,armorPenPct,magicAmp,gear,casterBonusHp:EI.hp||0,casterArmor:ownArmor,casterMr:ownMr};
 }
 // AP from item passives that convert other stats: Riftmaker (2% bonus health), Archangel's Staff (1% bonus mana),
 // Seraph's Embrace (2% bonus mana). Rabadon's Deathcap (+30% AP) is applied by the caller after this.
@@ -3967,7 +4031,7 @@ function combo(s,itemId){
  const sp={level,modelOptions:{},...AB.autoRanks(hero.id,level)};
  for(const sl of model.slots||[])sp[sl]=sl!=='pSpell'||!!model.pDefault;
  const ap=st.ap||0;
- const ctx0={level,ap,baseAd:st.baseAd,bonusAd:st.bonusAd,totalAd:st.ad,lethality:st.lethality||0,armorPenPct:st.armorPenPct||0,magicPenFlat:st.magicPenFlat||0,magicPenPct:st.magicPenPct||0,magicAmp:0,targetBonusHp:0};
+ const ctx0={level,ap,baseAd:st.baseAd,bonusAd:st.bonusAd,totalAd:st.ad,lethality:st.lethality||0,armorPenPct:st.armorPenPct||0,magicPenFlat:st.magicPenFlat||0,magicPenPct:st.magicPenPct||0,magicAmp:0,targetBonusHp:0,casterBonusHp:st.bonusHp||0,casterArmor:st.armor||0,casterMr:st.mr||0};
  const base=AB.getEvents(model,sp,ap,ctx0);
  // Your items' damage passives and actives (same rules as the enemy's items against you).
  const IP=root.LabItemPassives||(typeof require==='function'?require('./item_passives.js'):null);
@@ -4023,7 +4087,56 @@ function comboCompare(s){
  if(!current.ready||!alternative.ready)return {ready:false,reason:current.reason||alternative.reason};
  return {ready:true,current,alternative,change:alternative.total-current.total};
 }
-const API={TARGETS,enemyStats,rankQ,rankR,inspect,compare,combo,comboCompare};
+/* Duel: both champions start their full combo at the same moment, on one clock.
+ * It reuses the two verified simulations (the enemy's burst on you, with your defenses, and your
+ * combo on the enemy, with their defenses). Whoever reaches 0 HP first loses, and every hit they
+ * would have landed after that moment is cancelled. Nothing else is invented: no extra basic
+ * attacks after the combos, and crowd control does not delay the other side's casts. */
+function duel(s,itemId){
+ const mine=combo(s,itemId);
+ if(!mine.ready)return {ready:false,reason:mine.reason};
+ const theirs=E.simulate(s,itemId);
+ if(!theirs||!Array.isArray(theirs.events))return {ready:false,reason:'The enemy has no modeled combo for this matchup.'};
+ const inc=theirs.events.filter(e=>!e.skipped&&(e.time>0||(e.damage||0)>0)&&Number.isFinite(e.after));
+ let youDie=Infinity;
+ if(theirs.dead){const dead=inc.filter(e=>e.after<=0);if(dead.length)youDie=(theirs.revived?dead[dead.length-1]:dead[0]).time;}
+ let hp=mine.startHp,foeDie=Infinity;
+ const out=mine.hits.map(h=>{hp-=h.damage||0;return {...h,after:Math.max(0,hp)};});
+ if(mine.coversTarget&&out.length)foeDie=out[out.length-1].time;
+ // After both combos: basic attacks only, until someone falls (at most 30 seconds).
+ const autoHits=[];
+ if(!Number.isFinite(youDie)&&!Number.isFinite(foeDie)){
+  const st=E.effectiveStats(s,itemId),lvl=E.enemyLevel(s),t=E.threatStats(E.encounter(s).id),off=E.enemyOffense(s);
+  const sample=E.autoSample(s,itemId);
+  const myAs=Math.min(2.5,st.as||0),myHit=sample&&sample.available!==false?sample.perHit:0;
+  const n=Math.max(0,Math.min(18,lvl)-1),EI=E.enemyItemStats(s);
+  const foeItemAs=E.enemyItems(s).reduce((a,x)=>a+(Number(E.ITEMS[x]&&E.ITEMS[x].as)||0),0);
+  const foeAs=t&&t.as?Math.min(2.5,t.as*(1+((t.asGrowth||0)*n*(0.7025+0.0175*n)+foeItemAs)/100)):0;
+  const myArmor=E.armorAfterPen(st.armor,{penPct:off.armorPenPct,lethality:off.lethality});
+  const foeHit=Number.isFinite(off.totalAd)?E.physical(off.totalAd,myArmor):0;
+  let mine2=out.length?out[out.length-1].after:mine.startHp,yours2=theirs.remaining;
+  let tMe=(out.length?out[out.length-1].time:0)+(myAs?1/myAs:0),tFoe=(inc.length?inc[inc.length-1].time:0)+(foeAs?1/foeAs:0);
+  const LIMIT=30;
+  while((myHit>0||foeHit>0)&&Math.min(tMe,tFoe)<=LIMIT){
+   if(myHit>0&&myAs>0&&tMe<=tFoe||!(foeHit>0&&foeAs>0)){mine2=Math.max(0,mine2-myHit);autoHits.push({side:'you',time:tMe,title:'Basic attack',damage:myHit,hpLeft:mine2});if(mine2<=0){foeDie=tMe;break;}tMe+=1/myAs;}
+   else{yours2=Math.max(0,yours2-foeHit);autoHits.push({side:'enemy',time:tFoe,title:'Basic attack',damage:foeHit,hpLeft:yours2});if(yours2<=0){youDie=tFoe;break;}tFoe+=1/foeAs;}
+  }
+ }
+ const tie=youDie===foeDie&&Number.isFinite(youDie);
+ const end=Math.min(youDie,foeDie);
+ const youLanded=out.filter(h=>h.time<=end||(tie&&h.time<=end)),theyLanded=inc.filter(e=>e.time<=end);
+ let yourHp=theyLanded.length?Math.max(0,theyLanded[theyLanded.length-1].after):theirs.startHp;
+ let foeHp=youLanded.length?youLanded[youLanded.length-1].after:mine.startHp;
+ for(const a of autoHits){if(a.side==='you')foeHp=a.hpLeft;else yourHp=a.hpLeft;}
+ const winner=tie?'both':youDie<foeDie?'enemy':foeDie<youDie?'you':'none';
+ const timeline=[...youLanded.map(h=>({side:'you',time:h.time,title:h.title,damage:h.damage,hpLeft:h.after,item:!!h.item})),
+  ...theyLanded.filter(e=>(e.damage||0)>0).map(e=>({side:'enemy',time:e.time,title:e.title||e.id,damage:e.damage,hpLeft:Math.max(0,e.after)})),...autoHits].sort((a,b)=>a.time-b.time);
+ return {ready:true,winner,time:Number.isFinite(end)?end:null,yourHp,yourMaxHp:theirs.maxHp,foeHp,foeMaxHp:mine.target.maxHp,timeline,
+  cancelledYou:out.length-youLanded.length,cancelledThem:inc.filter(e=>(e.damage||0)>0).length-theyLanded.filter(e=>(e.damage||0)>0).length,autoCount:autoHits.length,approx:!!mine.approx};
+}
+function duelCompare(s){const current=duel(s,s.base),alternative=duel(s,s.test);
+ if(!current.ready)return {ready:false,reason:current.reason};return {ready:true,current,alternative:alternative.ready?alternative:null};}
+const API={TARGETS,enemyStats,rankQ,rankR,inspect,compare,combo,comboCompare,duel,duelCompare};
 root.LabOffense=API;if(typeof module!=='undefined')module.exports=API;
 })(typeof window!=='undefined'?window:globalThis);
 
@@ -4399,7 +4512,8 @@ function setInputs(){
  if(s.opponentPicked===false){top.querySelector('strong').textContent='Choose the enemy';portrait.style.display='none';portrait.dataset.who='';top.querySelector('.monogram').textContent='?';}
  const midEnemy=Q.status(s,'enemy').role==='mid'&&Q.status(s,'enemy').completed;
  const unit=ad?'AD':'AP';const power=Number(s[powerKey()])||0;
- document.querySelector('label[for="apInput"]').textContent=enemy.name+(ad?(midEnemy?' bonus AD before quest':' bonus AD'):(midEnemy?' AP before quest':' total AP'));
+ document.querySelector('label[for="apInput"]').textContent=enemy.name+(ad?(midEnemy?' extra AD before quest':' extra bonus AD'):(midEnemy?' extra AP before quest':' extra AP'));
+ {const h=$('apHint');if(h){const EI=E.enemyItemStats(s),fromItems=ad?EI.ad:EI.ap;h.textContent=`Added on top of ${enemy.name}'s items${fromItems?` (items give ${fmt(fromItems)} ${ad?'AD':'AP'})`:''}. Use it for runes, stacks and buffs.`;}}
  $('apInput').setAttribute('aria-label',enemy.name+(ad?' bonus attack damage':' ability power'));
  $('apInput').nextElementSibling.textContent=unit;
  renderSpellChips(enemy);
@@ -4513,11 +4627,11 @@ const KIND_LABEL={mr:'MR',armor:'Armor',hp:'HP'};
 function update(){
  sanitizeQuestState();persist();setInputs();
  {const ready=s.playerPicked!==false&&s.opponentPicked!==false;
-  $('pickFirst').hidden=ready;document.querySelector('.lab-grid').hidden=!ready;document.querySelector('.intent').hidden=!ready;
+  $('pickFirst').hidden=ready;document.querySelector('.lab-grid').hidden=!ready;document.querySelector('.intent').hidden=!ready;{const bb=document.querySelector('.bottom-band');if(bb)bb.hidden=!ready;}
   const pb=$('pickPlayerBtn'),ob=$('pickOpponentBtn');
   pb.textContent=s.playerPicked===false?'Choose your champion':'✓ '+E.player(s).name+' (change)';pb.classList.toggle('done',s.playerPicked!==false);
   ob.textContent=s.opponentPicked===false?'Choose the enemy':'✓ '+E.encounter(s).name+' (change)';ob.classList.toggle('done',s.opponentPicked!==false);
-  if(!ready){result=null;return;}}$('baseButton').innerHTML=(s.base==='none'?'Empty slot':safe(E.ITEMS[s.base].name))+' <span>⌄</span>';{const bl=$('baseLabel');if(bl)bl.innerHTML=`YOUR SLOT ${s.swapSlot+1} <button type="button" class="slot-link" data-action="inventory">change</button>`;}$('testButton').innerHTML=safe(E.ITEMS[s.test].name)+' <span>⌄</span>';
+  if(!ready){result=null;return;}syncIdeas();if(window.LabTour)window.LabTour.maybeAutoStart();}$('baseButton').innerHTML=(s.base==='none'?'Empty slot':safe(E.ITEMS[s.base].name))+' <span>⌄</span>';{const bl=$('baseLabel');if(bl)bl.innerHTML=`YOUR SLOT ${s.swapSlot+1} <button type="button" class="slot-link" data-action="inventory">change</button>`;}$('testButton').innerHTML=safe(E.ITEMS[s.test].name)+' <span>⌄</span>';
  const m=E.getSupport(s);
  const chip=document.querySelector('.model-chip');chip.innerHTML=m.ready?`<span></span> ${m.kind==='generic'?'AUTOS + YOUR NUMBERS':m.kind==='focused'?'FOCUSED SIMULATION':'BASE STATS + ITEMS'}`:'MODEL PENDING';
  chip.title=m.reason;
@@ -4784,6 +4898,31 @@ function comboHtml(){
  <p>${safe(buildLine())}</p><div class="disc-buttons"><button class="button-secondary" data-action="inventory">Change my items</button><button class="button-secondary" data-action="role-quests">Change my role quest</button></div>
  <p class="disc-caveat">◆ = item effect. ${a.executed||b.executed?'The Collector executes below 5% health. ':''}${safe(a.scope)}${a.approx?' * Some by-level values are estimates between the level 1 and 18 numbers.':''}</p>`;
 }
+// Item ideas stay folded away until you ask for them, so the site never pushes items on you.
+function syncIdeas(){const box=$('ideasBox'),btn=$('ideasToggle');if(!box||!btn)return;let open=false;try{open=localStorage.getItem('lbl:ideas')==='1'}catch{}
+ box.hidden=!open;btn.setAttribute('aria-expanded',String(open));btn.textContent=open?'Hide item ideas':'Show item ideas';}
+function duelVerdict(d){
+ const you=E.player(s).name,foe=E.encounter(s).name,t=d.time!==null?d.time.toFixed(1)+' s':'';
+ if(d.winner==='you')return {cls:'positive',head:'You win',line:`${foe} falls after ${t}. You have ${fmt(d.yourHp)} HP left (${Math.round(d.yourHp/d.yourMaxHp*100)}%).`};
+ if(d.winner==='enemy')return {cls:'danger',head:'You lose',line:`You fall after ${t}. ${foe} has ${fmt(d.foeHp)} HP left (${Math.round(d.foeHp/d.foeMaxHp*100)}%).`};
+ if(d.winner==='both')return {cls:'',head:'You trade kills',line:`Both fall at ${t}.`};
+ return {cls:'',head:'Nobody falls in 30 s',line:`You have ${fmt(d.yourHp)} HP left, ${foe} has ${fmt(d.foeHp)} HP left.`};
+}
+function viewDuel(){
+ const r=O&&O.duelCompare?O.duelCompare(s):{ready:false,reason:'Duel is not available.'};
+ if(!r.ready){popup('Duel',`<p class="disc-lead">${safe(r.reason||'This matchup cannot be simulated as a duel yet.')}</p>`,'Duel · patch '+E.PATCH);return}
+ const you=E.player(s).name,foe=E.encounter(s).name;
+ const card=(d,label)=>{const v=duelVerdict(d);return `<div class="duel-card"><small>${safe(label)}</small><strong class="${v.cls}">${safe(v.head)}</strong><span>${safe(v.line)}</span></div>`;};
+ const same=s.test==='none'||s.test===s.base||!r.alternative;
+ const cur=s.base==='none'?'Your build':`Your build (${E.ITEMS[s.base].name})`;
+ const cards=card(r.current,cur)+(same?'':card(r.alternative,`With ${E.ITEMS[s.test].name}`));
+ const rows=r.current.timeline.map(h=>`<div class="duel-row ${h.side}"><span class="duel-t">${h.time.toFixed(1)} s</span><span class="duel-who">${h.side==='you'?safe(you):safe(foe)}</span><span class="duel-hit">${safe(h.title)}${h.item?' ◆':''}</span><span class="duel-dmg">${fmt(h.damage)}</span><span class="duel-hp">${h.side==='you'?safe(foe):'You'}: ${fmt(h.hpLeft)}</span></div>`).join('');
+ const body=`<p class="disc-lead">Both champions start their full combo at the same moment. Then both keep using basic attacks until one falls (up to 30 seconds).</p>
+ <div class="duel-cards">${cards}</div>
+ <h3 class="duel-h">Hit by hit${same?'':' · your build'}</h3><div class="duel-list">${rows||'<p>No hits.</p>'}</div>
+ <p class="disc-caveat">Uses the same numbers as the rest of the site: your combo with your items and passives against the enemy's defenses, and the enemy's combo (the spells you set to land) against your defenses. When one champion falls, their later hits are cancelled. Not counted: dodging, movement and range, crowd control delaying the other side's casts, and ability cooldowns coming back. ◆ marks an item effect.</p>`;
+ popup('Duel: '+you+' vs '+foe,body,'Duel · patch '+E.PATCH+' · an estimate, not a full game');
+}
 function viewOffense(){
  if(!E.getSupport(s).ready)return showModelCoverage();
  const report=O.compare(s);
@@ -4897,6 +5036,8 @@ function handleAction(b){const action=b.dataset.action;
  if(action==='view-threat'){viewThreat();return}
  if(action==='view-decision'){viewDecision();return}
  if(action==='view-offense'){viewOffense();return}
+ if(action==='duel'){viewDuel();return}
+ if(action==='toggle-ideas'){const open=$('ideasBox').hidden;try{localStorage.setItem('lbl:ideas',open?'1':'0')}catch{}syncIdeas();return}
  if(action==='view-tradeoffs'){viewTradeoffs();return}
  if(action==='view-reliability'){viewReliability();return}
  if(action==='view-response'){viewResponse();return}
@@ -4927,11 +5068,36 @@ function handleAction(b){const action=b.dataset.action;
   closeModal();update();toast(s.opponentPicked===false?'You: '+E.player(s).name+'. Now choose the enemy.':'Now playing '+E.player(s).name+'.');return;
  }
  if(action==='share'){shareExperiment();return}
+ if(action==='tour'){closeModal();if(window.LabTour)window.LabTour.start();return}
+ if(action==='feedback'){viewFeedback();return}
+ if(action==='feedback-copy'||action==='feedback-github'){const text=feedbackText();if(!$('feedbackText').value.trim()){toast('Write a few words first.');return}
+  if(action==='feedback-copy'){const done=()=>toast('Copied. Paste it in your chat with the site owner.');
+   if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(text).then(done,()=>{fallbackCopy(text);done();});else{fallbackCopy(text);done();}return}
+  const title='Feedback: '+$('feedbackText').value.trim().split('\n')[0].slice(0,70);
+  window.open(FEEDBACK_URL+'?title='+encodeURIComponent(title)+'&body='+encodeURIComponent(text),'_blank','noopener');return}
  if(action==='load-note'){let n=getNotes().find(x=>x.id===b.dataset.id);if(n){adopt(n.state||{});update();navigate('lab');toast('Loaded saved experiment.')}return}
  if(action==='delete-note'){const notes=getNotes().filter(x=>x.id!==b.dataset.id);localStorage.setItem('lbl:notes',JSON.stringify(notes));noteView();toast('Removed from notebook.');return}
 }
 function copyText(v,success){if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(v).then(()=>toast(success)).catch(()=>fallbackCopy(v));}else fallbackCopy(v)}
 function importExperiment(){$('modalRoot').hidden=false;$('modalRoot').innerHTML=`<div class="modal" role="dialog" aria-modal="true"><div class="modal-head"><h2>Import a shared experiment</h2><button data-action="close-modal">✕</button></div><div style="padding:22px 24px"><p style="color:#aebccb;font-size:12px">Paste the code someone shared with you.</p><textarea id="importInput" style="width:100%;min-height:130px;resize:vertical;background:#202a3a;color:#eee;border:1px solid #536078;border-radius:9px;padding:12px" placeholder="LBL:..."></textarea><button data-action="import-submit" class="button-primary" style="margin-top:14px">Load experiment →</button></div></div>`;}
+const FEEDBACK_URL='https://github.com/FluffyNote/lbl-29pva4mq0w/issues/new';
+function fallbackCopy(text){const t=document.createElement('textarea');t.value=text;t.style.position='fixed';t.style.opacity='0';document.body.appendChild(t);t.select();try{document.execCommand('copy')}catch{}t.remove();}
+function feedbackText(){
+ const msg=($('feedbackText')?.value||'').trim();if(!$('feedbackSetup')?.checked)return msg;
+ const PN=window.LabPatchNotes,names=ids=>ids.filter(x=>x&&x!=='none').map(x=>I.isBoot(x)?Q.BOOTS[I.bootId(x)].name:(E.ITEMS[x]?.name||x)).join(', ')||'none';
+ const picked=s.playerPicked!==false&&s.opponentPicked!==false;
+ const setup=picked?[`${E.player(s).name} (level ${s.level}) vs ${E.encounter(s).name} (level ${E.enemyLevel?E.enemyLevel(s):s.veigarLevel})`,`My build: ${names(s.build||[])}`,`Comparing slot ${s.swapSlot+1}: ${E.ITEMS[s.base]?.name||'empty'} vs ${E.ITEMS[s.test]?.name||'no item'}`,`Enemy items: ${names(E.enemyItems(s))}`,`Open this setup: ${location.href.split('#')[0]}#experiment=${encodeState(modelState())}`]:['No champions picked yet.'];
+ return `${msg}\n\n---\nSite version ${PN?PN.current:'?'} · League patch ${E.PATCH} · ${innerWidth<=700?'phone':'computer'}\n${setup.join('\n')}`;
+}
+function viewFeedback(){
+ const body=`<p class="disc-lead">Found a bug, a wrong number, or have an idea? Write it here.</p>
+ <textarea id="feedbackText" class="feedback-text" rows="6" maxlength="2000" placeholder="What happened, or what would make the site better?"></textarea>
+ <label class="feedback-check"><input type="checkbox" id="feedbackSetup" checked> Include my current setup (champions, levels and items), so the problem can be reproduced</label>
+ <div class="disc-buttons"><button class="button-primary" data-action="feedback-copy">Copy to send in chat</button><button class="button-secondary" data-action="feedback-github">Post it on GitHub</button></div>
+ <p class="disc-caveat">“Copy” puts your message on the clipboard, so you can paste it to the site owner in your usual chat. “Post it on GitHub” opens a public form and needs a GitHub account. Nothing is sent until you do one of these.</p>`;
+ popup('Send feedback',body,'League Build Lab '+(window.LabPatchNotes?window.LabPatchNotes.current:''));
+ setTimeout(()=>$('feedbackText')?.focus(),50);
+}
 function shareExperiment(){
  const code='LBL:'+encodeState(modelState());let framed=false;try{framed=window.top!==window.self}catch{framed=true}const hosted=!framed&&(location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1');
  const link=location.href.split('#')[0]+'#experiment='+encodeState(modelState());
@@ -5049,8 +5215,79 @@ async function checkLivePatch(){
  }catch(err){ /* Offline: the bundled, versioned model is used. */ }
 }
 if(location.protocol!=='file:'||navigator.onLine)checkLivePatch();
-window.__LAB_TEST__={getState:()=>({...s,sharedItems:[...(s.sharedItems||[]) ]}),getResult:()=>result?E.evaluate(s):null,setState:p=>{s={...s,...p};if(!('build' in p)&&('sharedItems' in p||'base' in p)){s.build=[s.base||'none',...(s.sharedItems||[])].slice(0,6);while(s.build.length<6)s.build.push('none');s.swapSlot=0;}update()},getNotes,getSupport:()=>E.getSupport(s),getRoster:()=>E.ROSTER_LIST};
+window.__LAB_TEST__={feedbackText:()=>feedbackText(),getState:()=>({...s,sharedItems:[...(s.sharedItems||[]) ]}),getResult:()=>result?E.evaluate(s):null,setState:p=>{s={...s,...p};if(!('build' in p)&&('sharedItems' in p||'base' in p)){s.build=[s.base||'none',...(s.sharedItems||[])].slice(0,6);while(s.build.length<6)s.build.push('none');s.swapSlot=0;}update()},getNotes,getSupport:()=>E.getSupport(s),getRoster:()=>E.ROSTER_LIST};
 })();
+
+</script><script>
+/* League Build Lab — step-by-step tutorial ("Got it" steps) and the feedback box.
+ * The tutorial starts by itself the first time both champions are picked, and can be replayed
+ * from the Help button. Each step points at one part of the page and explains it. */
+(function(root){
+'use strict';
+const STEPS=[
+ {sel:null,title:'Welcome to League Build Lab',text:'This site shows what really happens in a fight. Will you survive the enemy\'s burst? How much damage do you deal? Would one item change the outcome? This short tour shows you how to use it.'},
+ {sel:'.encounter-duel',title:'Your matchup',text:'You on the left, the enemy on the right. Tap either champion to change it at any time.'},
+ {sel:'.intent',title:'What are you testing?',text:'Choose a goal: survive the enemy\'s burst, keep your damage, or spend your gold well. The results change to answer that question.'},
+ {sel:'.config-panel',title:'Set up the fight',text:'Set your level, the enemy\'s level and AP or AD, and your starting health. Everything starts blank: level 1, base stats, no items.'},
+ {sel:'.config-block.spells',title:'Spells that land',text:'These are the enemy\'s spells. Switch off any spell you would dodge, and the result updates.'},
+ {sel:'#inventoryStatus',title:'Your build',text:'Add up to 6 items, including boots. Comparing never changes them. Use “Compare this slot” to choose which item the experiment swaps. An empty slot tests the experiment as an extra item.'},
+ {sel:'#enemyItemsStatus',title:'Enemy items and role quests',text:'Give the enemy their items too: their stats and passives count both ways. Role quests add the lane quest rewards for either side.'},
+ {sel:'.compare-header',title:'Current item vs the experiment',text:'Left is the item in your compared slot. Right is the item you want to test. Pick any item on the right to see the difference.'},
+ {sel:'.timeline-box',title:'The verdict',text:'Above: whether you survive with each item and how much HP is left. Here: the fight hit by hit. Tap a hit below the chart to see its exact numbers.'},
+ {sel:'#myDamageBtn',title:'My damage',text:'Your full ability combo on the enemy, counting your items, passives and the enemy\'s defensive items.'},
+ {sel:'#duelBtn',title:'Duel',text:'Both champions fight each other: full combos at the same moment, then basic attacks until one falls. See who wins and with how much HP.'},
+ {sel:'.discover-panel',title:'Ideas (optional)',text:'Press “Show item ideas” to see items your build can legally hold, ranked for this exact fight. They stay hidden until you ask. Below it: how much extra defense you need to survive.'},
+ {sel:'.bottom-band',title:'Keep and share',text:'Save an experiment to your notebook, or share a link so a friend opens the exact same fight.'},
+ {sel:'#feedbackLink',title:'Tell us what you think',text:'Found a bug or have an idea? Send feedback here. You can replay this tour anytime from the Help button.'}
+];
+const DONE_KEY='lbl:tour';
+let idx=-1,box=null,ring=null;
+const store={get:k=>{try{return localStorage.getItem(k)}catch{return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch{}}};
+function esc(t){return String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);}
+function visible(el){if(!el)return false;const r=el.getBoundingClientRect();return r.width>0&&r.height>0;}
+function steps(){return STEPS.filter(s=>!s.sel||visible(document.querySelector(s.sel)));}
+function place(){
+ const list=steps(),st=list[idx];if(!st){end(true);return;}
+ const el=st.sel?document.querySelector(st.sel):null;
+ const mobile=innerWidth<=700;
+ if(el){const r=el.getBoundingClientRect();
+  ring.hidden=false;Object.assign(ring.style,{top:(r.top-6)+'px',left:(r.left-6)+'px',width:(r.width+12)+'px',height:(r.height+12)+'px'});
+  if(mobile){Object.assign(box.style,{left:'12px',right:'12px',top:'',bottom:'12px',width:''});}
+  else{const w=Math.min(380,innerWidth-24);let left=Math.min(Math.max(12,r.left),innerWidth-w-12);
+   const below=r.bottom+14,above=r.top-14;let top=below+220<innerHeight?below:Math.max(12,above-220);
+   if(r.height>innerHeight*.6)top=Math.max(12,Math.min(innerHeight-240,r.top+20)),left=Math.min(innerWidth-w-12,r.right+14>innerWidth-w-12?r.left+20:r.right+14);
+   Object.assign(box.style,{left:left+'px',top:top+'px',right:'',bottom:'',width:w+'px'});}
+ }else{ring.hidden=true;Object.assign(box.style,mobile?{left:'12px',right:'12px',top:'',bottom:'12px',width:''}:{left:'50%',top:'30%',right:'',bottom:'',width:'420px',transform:'translateX(-50%)'});}
+ if(el||mobile)box.style.transform='';
+ const last=idx===list.length-1;
+ box.innerHTML=`<div class="tour-count">Step ${idx+1} of ${list.length}</div><h3>${esc(st.title)}</h3><p>${esc(st.text)}</p>
+ <div class="tour-actions">${idx>0?'<button type="button" class="tour-back" data-tour="back">Back</button>':''}<button type="button" class="tour-skip" data-tour="skip">${last?'Close':'Skip tutorial'}</button><button type="button" class="tour-next" data-tour="next">${last?'Got it, finish':'Got it'}</button></div>`;
+ box.querySelector('.tour-next').focus({preventScroll:true});
+}
+function show(){
+ const list=steps(),st=list[idx];if(!st){end(true);return;}
+ const el=st.sel?document.querySelector(st.sel):null;
+ if(el){const r=el.getBoundingClientRect();const want=innerWidth<=700?innerHeight*.12:innerHeight*.18;
+  if(r.top<0||r.bottom>innerHeight*.62||r.top>innerHeight*.5)scrollTo({top:Math.max(0,scrollY+r.top-want),behavior:'auto'});}
+ requestAnimationFrame(place);
+}
+function onKey(e){if(idx<0)return;if(e.key==='Escape')end(true);else if(e.key==='ArrowRight')next();else if(e.key==='ArrowLeft')back();}
+function next(){if(idx>=steps().length-1){end(true);return;}idx++;show();}
+function back(){if(idx>0){idx--;show();}}
+function end(done){idx=-1;if(box)box.remove();if(ring)ring.remove();box=ring=null;if(done)store.set(DONE_KEY,'1');removeEventListener('resize',place);removeEventListener('scroll',place,true);document.removeEventListener('keydown',onKey);}
+function start(){
+ end(false);idx=0;
+ ring=document.createElement('div');ring.className='tour-ring';ring.hidden=true;
+ box=document.createElement('div');box.className='tour-box';box.setAttribute('role','dialog');box.setAttribute('aria-label','Tutorial');
+ box.addEventListener('click',e=>{const t=e.target.closest('[data-tour]');if(!t)return;e.stopPropagation();const a=t.dataset.tour;if(a==='next')next();else if(a==='back')back();else end(true);});
+ document.body.append(ring,box);addEventListener('resize',place);addEventListener('scroll',place,true);document.addEventListener('keydown',onKey);show();
+}
+// First visit: start once the lab is on screen (after both champions are picked).
+function maybeAutoStart(){if(store.get(DONE_KEY)||idx>=0||navigator.webdriver)return;const g=document.querySelector('.lab-grid');if(g&&!g.hidden&&visible(g))setTimeout(()=>{if(idx<0&&!store.get(DONE_KEY))start();},400);}
+if(typeof addEventListener==="function")addEventListener("load",()=>setTimeout(maybeAutoStart,600));
+const API={start,end,maybeAutoStart,STEPS,active:()=>idx>=0};
+root.LabTour=API;if(typeof module!=='undefined')module.exports=API;
+})(typeof window!=='undefined'?window:globalThis);
 
 </script>
 </body></html>

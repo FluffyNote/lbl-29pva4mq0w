@@ -198,7 +198,8 @@ function setInputs(){
  if(s.opponentPicked===false){top.querySelector('strong').textContent='Choose the enemy';portrait.style.display='none';portrait.dataset.who='';top.querySelector('.monogram').textContent='?';}
  const midEnemy=Q.status(s,'enemy').role==='mid'&&Q.status(s,'enemy').completed;
  const unit=ad?'AD':'AP';const power=Number(s[powerKey()])||0;
- document.querySelector('label[for="apInput"]').textContent=enemy.name+(ad?(midEnemy?' bonus AD before quest':' bonus AD'):(midEnemy?' AP before quest':' total AP'));
+ document.querySelector('label[for="apInput"]').textContent=enemy.name+(ad?(midEnemy?' extra AD before quest':' extra bonus AD'):(midEnemy?' extra AP before quest':' extra AP'));
+ {const h=$('apHint');if(h){const EI=E.enemyItemStats(s),fromItems=ad?EI.ad:EI.ap;h.textContent=`Added on top of ${enemy.name}'s items${fromItems?` (items give ${fmt(fromItems)} ${ad?'AD':'AP'})`:''}. Use it for runes, stacks and buffs.`;}}
  $('apInput').setAttribute('aria-label',enemy.name+(ad?' bonus attack damage':' ability power'));
  $('apInput').nextElementSibling.textContent=unit;
  renderSpellChips(enemy);
@@ -312,11 +313,11 @@ const KIND_LABEL={mr:'MR',armor:'Armor',hp:'HP'};
 function update(){
  sanitizeQuestState();persist();setInputs();
  {const ready=s.playerPicked!==false&&s.opponentPicked!==false;
-  $('pickFirst').hidden=ready;document.querySelector('.lab-grid').hidden=!ready;document.querySelector('.intent').hidden=!ready;
+  $('pickFirst').hidden=ready;document.querySelector('.lab-grid').hidden=!ready;document.querySelector('.intent').hidden=!ready;{const bb=document.querySelector('.bottom-band');if(bb)bb.hidden=!ready;}
   const pb=$('pickPlayerBtn'),ob=$('pickOpponentBtn');
   pb.textContent=s.playerPicked===false?'Choose your champion':'✓ '+E.player(s).name+' (change)';pb.classList.toggle('done',s.playerPicked!==false);
   ob.textContent=s.opponentPicked===false?'Choose the enemy':'✓ '+E.encounter(s).name+' (change)';ob.classList.toggle('done',s.opponentPicked!==false);
-  if(!ready){result=null;return;}}$('baseButton').innerHTML=(s.base==='none'?'Empty slot':safe(E.ITEMS[s.base].name))+' <span>⌄</span>';{const bl=$('baseLabel');if(bl)bl.innerHTML=`YOUR SLOT ${s.swapSlot+1} <button type="button" class="slot-link" data-action="inventory">change</button>`;}$('testButton').innerHTML=safe(E.ITEMS[s.test].name)+' <span>⌄</span>';
+  if(!ready){result=null;return;}syncIdeas();if(window.LabTour)window.LabTour.maybeAutoStart();}$('baseButton').innerHTML=(s.base==='none'?'Empty slot':safe(E.ITEMS[s.base].name))+' <span>⌄</span>';{const bl=$('baseLabel');if(bl)bl.innerHTML=`YOUR SLOT ${s.swapSlot+1} <button type="button" class="slot-link" data-action="inventory">change</button>`;}$('testButton').innerHTML=safe(E.ITEMS[s.test].name)+' <span>⌄</span>';
  const m=E.getSupport(s);
  const chip=document.querySelector('.model-chip');chip.innerHTML=m.ready?`<span></span> ${m.kind==='generic'?'AUTOS + YOUR NUMBERS':m.kind==='focused'?'FOCUSED SIMULATION':'BASE STATS + ITEMS'}`:'MODEL PENDING';
  chip.title=m.reason;
@@ -583,6 +584,31 @@ function comboHtml(){
  <p>${safe(buildLine())}</p><div class="disc-buttons"><button class="button-secondary" data-action="inventory">Change my items</button><button class="button-secondary" data-action="role-quests">Change my role quest</button></div>
  <p class="disc-caveat">◆ = item effect. ${a.executed||b.executed?'The Collector executes below 5% health. ':''}${safe(a.scope)}${a.approx?' * Some by-level values are estimates between the level 1 and 18 numbers.':''}</p>`;
 }
+// Item ideas stay folded away until you ask for them, so the site never pushes items on you.
+function syncIdeas(){const box=$('ideasBox'),btn=$('ideasToggle');if(!box||!btn)return;let open=false;try{open=localStorage.getItem('lbl:ideas')==='1'}catch{}
+ box.hidden=!open;btn.setAttribute('aria-expanded',String(open));btn.textContent=open?'Hide item ideas':'Show item ideas';}
+function duelVerdict(d){
+ const you=E.player(s).name,foe=E.encounter(s).name,t=d.time!==null?d.time.toFixed(1)+' s':'';
+ if(d.winner==='you')return {cls:'positive',head:'You win',line:`${foe} falls after ${t}. You have ${fmt(d.yourHp)} HP left (${Math.round(d.yourHp/d.yourMaxHp*100)}%).`};
+ if(d.winner==='enemy')return {cls:'danger',head:'You lose',line:`You fall after ${t}. ${foe} has ${fmt(d.foeHp)} HP left (${Math.round(d.foeHp/d.foeMaxHp*100)}%).`};
+ if(d.winner==='both')return {cls:'',head:'You trade kills',line:`Both fall at ${t}.`};
+ return {cls:'',head:'Nobody falls in 30 s',line:`You have ${fmt(d.yourHp)} HP left, ${foe} has ${fmt(d.foeHp)} HP left.`};
+}
+function viewDuel(){
+ const r=O&&O.duelCompare?O.duelCompare(s):{ready:false,reason:'Duel is not available.'};
+ if(!r.ready){popup('Duel',`<p class="disc-lead">${safe(r.reason||'This matchup cannot be simulated as a duel yet.')}</p>`,'Duel · patch '+E.PATCH);return}
+ const you=E.player(s).name,foe=E.encounter(s).name;
+ const card=(d,label)=>{const v=duelVerdict(d);return `<div class="duel-card"><small>${safe(label)}</small><strong class="${v.cls}">${safe(v.head)}</strong><span>${safe(v.line)}</span></div>`;};
+ const same=s.test==='none'||s.test===s.base||!r.alternative;
+ const cur=s.base==='none'?'Your build':`Your build (${E.ITEMS[s.base].name})`;
+ const cards=card(r.current,cur)+(same?'':card(r.alternative,`With ${E.ITEMS[s.test].name}`));
+ const rows=r.current.timeline.map(h=>`<div class="duel-row ${h.side}"><span class="duel-t">${h.time.toFixed(1)} s</span><span class="duel-who">${h.side==='you'?safe(you):safe(foe)}</span><span class="duel-hit">${safe(h.title)}${h.item?' ◆':''}</span><span class="duel-dmg">${fmt(h.damage)}</span><span class="duel-hp">${h.side==='you'?safe(foe):'You'}: ${fmt(h.hpLeft)}</span></div>`).join('');
+ const body=`<p class="disc-lead">Both champions start their full combo at the same moment. Then both keep using basic attacks until one falls (up to 30 seconds).</p>
+ <div class="duel-cards">${cards}</div>
+ <h3 class="duel-h">Hit by hit${same?'':' · your build'}</h3><div class="duel-list">${rows||'<p>No hits.</p>'}</div>
+ <p class="disc-caveat">Uses the same numbers as the rest of the site: your combo with your items and passives against the enemy's defenses, and the enemy's combo (the spells you set to land) against your defenses. When one champion falls, their later hits are cancelled. Not counted: dodging, movement and range, crowd control delaying the other side's casts, and ability cooldowns coming back. ◆ marks an item effect.</p>`;
+ popup('Duel: '+you+' vs '+foe,body,'Duel · patch '+E.PATCH+' · an estimate, not a full game');
+}
 function viewOffense(){
  if(!E.getSupport(s).ready)return showModelCoverage();
  const report=O.compare(s);
@@ -696,6 +722,8 @@ function handleAction(b){const action=b.dataset.action;
  if(action==='view-threat'){viewThreat();return}
  if(action==='view-decision'){viewDecision();return}
  if(action==='view-offense'){viewOffense();return}
+ if(action==='duel'){viewDuel();return}
+ if(action==='toggle-ideas'){const open=$('ideasBox').hidden;try{localStorage.setItem('lbl:ideas',open?'1':'0')}catch{}syncIdeas();return}
  if(action==='view-tradeoffs'){viewTradeoffs();return}
  if(action==='view-reliability'){viewReliability();return}
  if(action==='view-response'){viewResponse();return}
@@ -726,11 +754,36 @@ function handleAction(b){const action=b.dataset.action;
   closeModal();update();toast(s.opponentPicked===false?'You: '+E.player(s).name+'. Now choose the enemy.':'Now playing '+E.player(s).name+'.');return;
  }
  if(action==='share'){shareExperiment();return}
+ if(action==='tour'){closeModal();if(window.LabTour)window.LabTour.start();return}
+ if(action==='feedback'){viewFeedback();return}
+ if(action==='feedback-copy'||action==='feedback-github'){const text=feedbackText();if(!$('feedbackText').value.trim()){toast('Write a few words first.');return}
+  if(action==='feedback-copy'){const done=()=>toast('Copied. Paste it in your chat with the site owner.');
+   if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(text).then(done,()=>{fallbackCopy(text);done();});else{fallbackCopy(text);done();}return}
+  const title='Feedback: '+$('feedbackText').value.trim().split('\n')[0].slice(0,70);
+  window.open(FEEDBACK_URL+'?title='+encodeURIComponent(title)+'&body='+encodeURIComponent(text),'_blank','noopener');return}
  if(action==='load-note'){let n=getNotes().find(x=>x.id===b.dataset.id);if(n){adopt(n.state||{});update();navigate('lab');toast('Loaded saved experiment.')}return}
  if(action==='delete-note'){const notes=getNotes().filter(x=>x.id!==b.dataset.id);localStorage.setItem('lbl:notes',JSON.stringify(notes));noteView();toast('Removed from notebook.');return}
 }
 function copyText(v,success){if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(v).then(()=>toast(success)).catch(()=>fallbackCopy(v));}else fallbackCopy(v)}
 function importExperiment(){$('modalRoot').hidden=false;$('modalRoot').innerHTML=`<div class="modal" role="dialog" aria-modal="true"><div class="modal-head"><h2>Import a shared experiment</h2><button data-action="close-modal">✕</button></div><div style="padding:22px 24px"><p style="color:#aebccb;font-size:12px">Paste the code someone shared with you.</p><textarea id="importInput" style="width:100%;min-height:130px;resize:vertical;background:#202a3a;color:#eee;border:1px solid #536078;border-radius:9px;padding:12px" placeholder="LBL:..."></textarea><button data-action="import-submit" class="button-primary" style="margin-top:14px">Load experiment →</button></div></div>`;}
+const FEEDBACK_URL='https://github.com/FluffyNote/lbl-29pva4mq0w/issues/new';
+function fallbackCopy(text){const t=document.createElement('textarea');t.value=text;t.style.position='fixed';t.style.opacity='0';document.body.appendChild(t);t.select();try{document.execCommand('copy')}catch{}t.remove();}
+function feedbackText(){
+ const msg=($('feedbackText')?.value||'').trim();if(!$('feedbackSetup')?.checked)return msg;
+ const PN=window.LabPatchNotes,names=ids=>ids.filter(x=>x&&x!=='none').map(x=>I.isBoot(x)?Q.BOOTS[I.bootId(x)].name:(E.ITEMS[x]?.name||x)).join(', ')||'none';
+ const picked=s.playerPicked!==false&&s.opponentPicked!==false;
+ const setup=picked?[`${E.player(s).name} (level ${s.level}) vs ${E.encounter(s).name} (level ${E.enemyLevel?E.enemyLevel(s):s.veigarLevel})`,`My build: ${names(s.build||[])}`,`Comparing slot ${s.swapSlot+1}: ${E.ITEMS[s.base]?.name||'empty'} vs ${E.ITEMS[s.test]?.name||'no item'}`,`Enemy items: ${names(E.enemyItems(s))}`,`Open this setup: ${location.href.split('#')[0]}#experiment=${encodeState(modelState())}`]:['No champions picked yet.'];
+ return `${msg}\n\n---\nSite version ${PN?PN.current:'?'} · League patch ${E.PATCH} · ${innerWidth<=700?'phone':'computer'}\n${setup.join('\n')}`;
+}
+function viewFeedback(){
+ const body=`<p class="disc-lead">Found a bug, a wrong number, or have an idea? Write it here.</p>
+ <textarea id="feedbackText" class="feedback-text" rows="6" maxlength="2000" placeholder="What happened, or what would make the site better?"></textarea>
+ <label class="feedback-check"><input type="checkbox" id="feedbackSetup" checked> Include my current setup (champions, levels and items), so the problem can be reproduced</label>
+ <div class="disc-buttons"><button class="button-primary" data-action="feedback-copy">Copy to send in chat</button><button class="button-secondary" data-action="feedback-github">Post it on GitHub</button></div>
+ <p class="disc-caveat">“Copy” puts your message on the clipboard, so you can paste it to the site owner in your usual chat. “Post it on GitHub” opens a public form and needs a GitHub account. Nothing is sent until you do one of these.</p>`;
+ popup('Send feedback',body,'League Build Lab '+(window.LabPatchNotes?window.LabPatchNotes.current:''));
+ setTimeout(()=>$('feedbackText')?.focus(),50);
+}
 function shareExperiment(){
  const code='LBL:'+encodeState(modelState());let framed=false;try{framed=window.top!==window.self}catch{framed=true}const hosted=!framed&&(location.protocol==='https:'||location.hostname==='localhost'||location.hostname==='127.0.0.1');
  const link=location.href.split('#')[0]+'#experiment='+encodeState(modelState());
@@ -848,5 +901,5 @@ async function checkLivePatch(){
  }catch(err){ /* Offline: the bundled, versioned model is used. */ }
 }
 if(location.protocol!=='file:'||navigator.onLine)checkLivePatch();
-window.__LAB_TEST__={getState:()=>({...s,sharedItems:[...(s.sharedItems||[]) ]}),getResult:()=>result?E.evaluate(s):null,setState:p=>{s={...s,...p};if(!('build' in p)&&('sharedItems' in p||'base' in p)){s.build=[s.base||'none',...(s.sharedItems||[])].slice(0,6);while(s.build.length<6)s.build.push('none');s.swapSlot=0;}update()},getNotes,getSupport:()=>E.getSupport(s),getRoster:()=>E.ROSTER_LIST};
+window.__LAB_TEST__={feedbackText:()=>feedbackText(),getState:()=>({...s,sharedItems:[...(s.sharedItems||[]) ]}),getResult:()=>result?E.evaluate(s):null,setState:p=>{s={...s,...p};if(!('build' in p)&&('sharedItems' in p||'base' in p)){s.build=[s.base||'none',...(s.sharedItems||[])].slice(0,6);while(s.build.length<6)s.build.push('none');s.swapSlot=0;}update()},getNotes,getSupport:()=>E.getSupport(s),getRoster:()=>E.ROSTER_LIST};
 })();
