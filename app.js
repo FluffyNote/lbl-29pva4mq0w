@@ -284,7 +284,7 @@ function viewEnemyItems(){
  const cur=E.enemyItems(s),sum=E.enemyItemStats(s),name=E.encounter(s).name;
  const bootOptions=Object.entries(Q.BOOTS).filter(([id])=>id!=='none').map(([id,b])=>({id:'boot:'+id,name:b.name}));
  const options=[{id:'none',name:'Empty slot'},...Object.values(E.ITEMS).filter(x=>x.id!=='none').map(x=>({id:x.id,name:x.name})).sort((a,b)=>a.name.localeCompare(b.name)),...bootOptions];
- const row=i=>`<label class="inventory-slot"><strong>Slot ${i+1}</strong><select data-enemy-slot="${i}" aria-label="${safe(name)} item slot ${i+1}">${options.map(o=>{const taken=o.id!=='none'&&o.id!==cur[i]&&(cur.includes(o.id)||(I.isBoot(o.id)&&cur.some((x,j)=>j!==i&&I.isBoot(x))));return `<option value="${safe(o.id)}" ${o.id===cur[i]?'selected':''} ${taken?'disabled':''}>${safe(o.name)}</option>`;}).join('')}</select></label>`;
+ const row=i=>`<label class="inventory-slot"><strong>Slot ${i+1}</strong><select data-enemy-slot="${i}" aria-label="${safe(name)} item slot ${i+1}">${options.map(o=>{const taken=o.id!=='none'&&o.id!==cur[i]&&cur.some((x,j)=>j!==i&&I.conflicts(o.id,x,E.ITEMS));return `<option value="${safe(o.id)}" ${o.id===cur[i]?'selected':''} ${taken?'disabled':''}>${safe(o.name)}</option>`;}).join('')}</select></label>`;
  const pct=v=>Math.round(v*100);
  const body=`<p class="disc-lead">Give <strong>${safe(name)}</strong> their build. Their items count in <strong>both directions</strong>: their health, armor and magic resist make them harder for you to damage (My damage), and their AP, AD and penetration make their combo hit you harder.</p>
  <div class="inventory-list">${Array.from({length:E.ENEMY_SLOTS},(_,i)=>row(i)).join('')}</div>

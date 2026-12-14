@@ -26,13 +26,16 @@ function canBotSlot(s){return Q.status(s,'player').role==='bot'&&Q.status(s,'pla
 function midBoot(s){return Q.status(s,'player').role==='mid'?Q.status(s,'player').bootId:'none';}
 function maxShared(s){return midBoot(s)==='none'?5:4;}
 const repeatable=id=>DATA.REPEATABLE.has(id);
+// Basic and epic components (Amplifying Tome, Sapphire Crystal, Kindlegem…) can be bought any number
+// of times. Only legendary items, boots and starters are limited to one.
+const canRepeat=(id,items)=>repeatable(id)||((items&&items[id])||DATA.ITEMS[id]||{}).kind==='component';
 const limitOf=(id,items)=>(items&&items[id]&&items[id].limit)||null;
 const isStarter=id=>DATA.STARTERS.has(id);
 // Would adding `key` conflict with an already-selected item `other`?
 function conflicts(key,other,items){
  if(key==='none'||other==='none'||!key||!other)return false;
  if(isBoot(key)||isBoot(other))return isBoot(key)&&isBoot(other);
- if(key===other)return !repeatable(key);
+ if(key===other)return !canRepeat(key,items);
  const a=limitOf(key,items),b=limitOf(other,items);
  if(a&&b&&a===b)return true;
  if(isStarter(key)&&isStarter(other))return true;
@@ -98,7 +101,7 @@ function conflictReason(a,b,items){
  return 'Not allowed together.';
 }
 function validateSelection(s,slot,id,items){return selectionProblem(s,slot,id,items)===null;}
-const API={EMPTY,STAT_KEYS,isBoot,bootId,canBotSlot,midBoot,maxShared,normalized,installed,summary,validateSelection,selectionProblem,conflicts,conflictReason};
+const API={EMPTY,STAT_KEYS,isBoot,bootId,canBotSlot,midBoot,maxShared,normalized,installed,summary,validateSelection,selectionProblem,conflicts,conflictReason,canRepeat};
 root.LabInventory=API;
 if(typeof module!=='undefined')module.exports=API;
 })(typeof window!=='undefined'?window:globalThis);

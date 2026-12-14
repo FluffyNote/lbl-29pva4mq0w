@@ -175,7 +175,7 @@ function enemyItems(s){const raw=Array.isArray(s?.enemyItems)?s.enemyItems:[];co
  for(let i=0;i<ENEMY_SLOTS;i++){const k=raw[i];let v='none';
   if(typeof k==='string'&&k!=='none'){
    if(INVENTORY.isBoot(k)){if(!boots){boots=true;v=k;}}
-   else if(ITEMS[k]&&!out.includes(k))v=k;}
+   else if(ITEMS[k]&&!out.some(o=>INVENTORY.conflicts(k,o,ITEMS)))v=k;}
   out.push(v);}
  return out;}
 function enemyItemStats(s){const sum={hp:0,mr:0,armor:0,ad:0,ap:0,mana:0,lethality:0,armorPenPct:0,magicPenFlat:0,magicPenPct:0,cost:0};

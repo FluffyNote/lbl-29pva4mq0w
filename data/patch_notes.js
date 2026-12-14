@@ -3,6 +3,8 @@
  * shown next to it. */
 (function(root){
 const NOTES=[
+ {version:'0.9',date:'2026-12-14',title:'Repeat components',notes:[
+  'Fixed: you can now put the same component in several slots, for example two Amplifying Tomes or two Sapphire Crystals, in your build and in the enemy\'s items. Only legendary items, boots and starters stay one of each.']},
  {version:'0.8',date:'2026-12-14',title:'Duel, tutorial and the last passives',notes:[
   'New: Duel. Both champions start their full combo at the same moment, then keep using basic attacks until one falls. You see who wins, when, and with how much HP, hit by hit.',
   'New: a step-by-step tutorial. It starts by itself the first time you pick both champions. Replay it anytime with Help.',

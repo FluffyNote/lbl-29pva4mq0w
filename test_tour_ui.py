@@ -39,6 +39,18 @@ with sync_playwright() as p:
         # Duel popup shows a verdict and the hits; item ideas start folded away.
         pg.locator('#duelBtn').click();assert pg.locator('.duel-card').count()>=1 and pg.locator('.duel-row').count()>0
         pg.locator('[data-action="close-modal"]').first.click()
+        # Components can repeat (two Amplifying Tomes, two Sapphire Crystals), on both sides.
+        pg.locator('#inventoryStatus').click()
+        for i,v in enumerate(['tome','tome','i1027','i1027']):pg.locator(f'[data-inventory-slot="{i}"]').select_option(v)
+        assert pg.evaluate('window.__LAB_TEST__.getState().build')[:4]==['tome','tome','i1027','i1027']
+        pg.locator('[data-action="close-modal"]').first.click()
+        pg.locator('#enemyItemsStatus').click()
+        for i,v in enumerate(['tome','tome','i1027']):pg.locator(f'[data-enemy-slot="{i}"]').select_option(v)
+        assert pg.evaluate('window.__LAB_TEST__.getState().enemyItems')[:3]==['tome','tome','i1027']
+        assert pg.locator('[data-enemy-slot="3"] option[value="kaenic"]').get_attribute('disabled') is None
+        pg.locator('[data-enemy-slot="3"]').select_option('kaenic')
+        assert pg.locator('[data-enemy-slot="4"] option[value="kaenic"]').get_attribute('disabled') is not None,'legendaries stay unique'
+        pg.locator('[data-action="close-modal"]').first.click()
         assert pg.locator('#ideasBox').is_hidden();pg.locator('#ideasToggle').click();assert pg.locator('#ideasBox').is_visible()
         assert not errs,errs
         ctx.close()
