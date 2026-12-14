@@ -38,6 +38,13 @@ with sync_playwright() as p:
         pg.locator('[data-action="close-modal"]').first.click()
         # Duel popup shows a verdict and the hits; item ideas start folded away.
         pg.locator('#duelBtn').click();assert pg.locator('.duel-card').count()>=1 and pg.locator('.duel-row').count()>0
+        # Runes for both sides, picked inside the duel.
+        pg.locator('select[data-duel-rune="keystone"]').select_option('electrocute')
+        assert pg.locator('select[data-duel-rune="keystone"]').input_value()=='electrocute'
+        assert pg.evaluate('window.__LAB_TEST__.getState().runes.keystone')=='electrocute'
+        pg.locator('select[data-duel-rune="enemyKeystone"]').select_option('darkharvest')
+        assert pg.locator('select[data-duel-rune="enemyHarvestSouls"]').count()==1
+        pg.locator('select[data-duel-rune="enemyKeystone"]').select_option('none')
         pg.locator('[data-action="close-modal"]').first.click()
         # Components can repeat (two Amplifying Tomes, two Sapphire Crystals), on both sides.
         pg.locator('#inventoryStatus').click()

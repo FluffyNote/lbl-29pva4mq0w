@@ -248,3 +248,9 @@ body.focus .hero-section{display:none}body.focus .encounter-bar{min-height:70px}
 .share-link{width:100%;background:#202a3a;color:#e9e4da;border:1px solid #536078;border-radius:9px;padding:10px;font-size:11px;margin-top:4px}
 .duel-row.duel-note{opacity:.85;font-style:italic}
 .duel-row.duel-note .duel-hit{color:#e8c46a}
+.duel-runes{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 14px}
+.duel-rune-side{background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.08);border-radius:10px;padding:10px 12px;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:flex-end}
+.duel-rune-side>b{width:100%;font-size:.85rem}
+.duel-rune-side label{display:flex;flex-direction:column;gap:3px;font-size:.72rem;opacity:.9}
+.duel-rune-side select{min-width:130px}
+@media (max-width:700px){.duel-runes{grid-template-columns:1fr}}

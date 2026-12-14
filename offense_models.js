@@ -142,6 +142,7 @@ function combo(s,itemId){
    if(st.onHitPhysical){const d=E.physical(st.onHitPhysical,armor);dealt+=d;extras.push('item on-hit');}
    if(st.onHit){const d=E.magic(st.onHit,magicMR);dealt+=d;extras.push('item magic on-hit');}
   }
+  if(ev.runeAmp){const m=ev.runeAmp(hp,maxHp);if(m!==1){dealt*=m;extras.push('+'+Math.round((m-1)*100)+'% from runes');}}
   if(T){const m=T.amp(ev,ev.time,hp,maxHp,target.itemHp||0,t0);if(m!==1){dealt*=m;extras.push('+'+Math.round((m-1)*100)+'% from items');}}
   if(ownAbyssal&&type==='magic'){dealt*=1.12;extras.push('Abyssal Mask +12%');}
   if(D){const after=D.absorb(ev,dealt,ev.time,hp,t0);if(after<dealt)extras.push('−'+Math.round(dealt-after)+' by their items');dealt=after;}
@@ -191,7 +192,7 @@ function cooldownOf(portrait,letter,rank,ah,bonusAsPct){
  else cd=cd*100/(100+Math.max(0,ah||0));
  return Number.isFinite(cd)&&cd>=(letter==='Q'&&AS_SCALED_Q[portrait]?1.3:2)?cd:null;
 }
-function extendFight(model,s,base,{ah,as,bonusAsPct,critAvg}){
+function extendFight(model,s,base,{ah,as,bonusAsPct,critAvg,keystone,melee}){
  const portrait=model.portrait,out=[...base];
  if(!base.length||model.generic)return {events:base,recasts:0,autos:0};
  const groups={};for(const ev of base)(groups[ev.stateKey]=groups[ev.stateKey]||[]).push(ev);
@@ -216,9 +217,19 @@ function extendFight(model,s,base,{ah,as,bonusAsPct,critAvg}){
  if(as>0){
   const casts=out.filter(e=>e.ability!==false&&!e.basicAttack).map(e=>e.time);
   const own=out.filter(e=>e.basicAttack).map(e=>e.time);
-  for(let t=base[0].time;t<DUEL_LIMIT;t+=1/as){
-   if(casts.some(c=>Math.abs(c-t)<.25)||own.some(c=>Math.abs(c-t)<.2))continue;
-   out.push({id:'AUTO'+(++autos),stateKey:'q',time:+t.toFixed(3),title:'Basic attack',damageType:'physical',raw:(hp,maxHp,c)=>(Number(c&&c.totalAd)||0)*critAvg,ability:false,basicAttack:true,weave:true});
+  // Lethal Tempo: +6% bonus attack speed per attack, up to 6 (ranged 4.8%). Hail of Blades: +90% (ranged 60%)
+  // bonus attack speed for 2 attacks, above the cap, then 10 s cooldown (League Wiki rune data).
+  const asBase=as/(1+Math.max(0,bonusAsPct)/100);let lt=0,hobLeft=0,hobReady=0;
+  const rate=extra=>Math.min(2.5,asBase*(1+(bonusAsPct+extra)/100));
+  for(let t=base[0].time;t<DUEL_LIMIT;){
+   let step=1/as,flags={};
+   if(keystone==='hailofblades'&&t>=hobReady&&hobLeft===0){hobLeft=2;}
+   if(hobLeft>0){flags.hob=true;hobLeft--;step=1/(asBase*(1+(bonusAsPct+(melee?90:60))/100));if(hobLeft===0)hobReady=t+step+10;}
+   else if(keystone==='lethaltempo'){flags.ltStacks=lt;step=1/rate(lt*(melee?6:4.8));}
+   if(casts.some(c=>Math.abs(c-t)<.25)||own.some(c=>Math.abs(c-t)<.2)){t+=1/as;continue;}
+   out.push({id:'AUTO'+(++autos),stateKey:'q',time:+t.toFixed(3),title:'Basic attack',damageType:'physical',raw:(hp,maxHp,c)=>(Number(c&&c.totalAd)||0)*critAvg,ability:false,basicAttack:true,weave:true,...flags});
+   if(keystone==='lethaltempo')lt=Math.min(6,lt+1);
+   t+=step;
   }
  }
  return {events:out.sort((a,b)=>a.time-b.time),recasts,autos};
@@ -315,8 +326,54 @@ function resolveFight(sides){
   }
  }
  const out={};
- for(const k of ['you','enemy'])out[k]=S[k].pending.filter(p=>!p.blocked&&p.time<DUEL_LIMIT).map(p=>({...p.ev,time:+p.time.toFixed(3),title:p.ccText?`${p.ev.title} · ${p.ccText}`:p.ev.title})).sort((a,b)=>a.time-b.time);
+ for(const k of ['you','enemy'])out[k]=S[k].pending.filter(p=>!p.blocked&&p.time<DUEL_LIMIT).map(p=>({...p.ev,castKey:p.cast,castFirst:p.first,time:+p.time.toFixed(3),title:p.ccText?`${p.ev.title} · ${p.ccText}`:p.ev.title})).sort((a,b)=>a.time-b.time);
  return {events:out,notes:notes.sort((a,b)=>a.time-b.time)};
+}
+/* Damage runes in the duel (League Wiki rune data, patch 26.24). Numbers "a to b" by level grow evenly
+ * from level 1 to 18. Adaptive damage is physical when bonus AD is higher than AP, otherwise magic.
+ * Not counted: rune healing (Conqueror, Grasp, Fleet Footwork), Arcane Comet's longer-range bonus,
+ * cooldown cuts from Comet hits, First Strike after its first use, and Summon Aery. */
+const KEYSTONES={conqueror:'Conqueror',electrocute:'Electrocute',lethaltempo:'Lethal Tempo',presstheattack:'Press the Attack',hailofblades:'Hail of Blades',darkharvest:'Dark Harvest',firststrike:'First Strike',arcanecomet:'Arcane Comet',grasp:'Grasp of the Undying'};
+const DAMAGE_RUNES={cutdown:'Cut Down',coupdegrace:'Coup de Grace',suddenimpact:'Sudden Impact',scorch:'Scorch'};
+const byLvl=(a,b,l)=>a+(b-a)*(Math.max(1,Math.min(18,l))-1)/17;
+function runeSetup(s,side){const r=s&&s.runes&&typeof s.runes==='object'?s.runes:{};const pre=side==='you'?'':'enemy';
+ const key=k=>pre?pre+k[0].toUpperCase()+k.slice(1):k;
+ const ks=r[key('keystone')],dr=r[key('damageRune')];
+ return {keystone:KEYSTONES[ks]?ks:'none',damageRune:DAMAGE_RUNES[dr]?dr:'none',souls:Math.max(0,Math.min(100,Number(r[key('harvestSouls')])||0))};}
+function applyRunes(events,cfg,me,firstFoe){
+ if(cfg.keystone==='none'&&cfg.damageRune==='none')return {events,procs:0};
+ const L=me.level,adType=me.bonusAd>me.ap?'physical':'magic',varType=.1*me.bonusAd>.05*me.ap?'physical':'magic';
+ const add=[],out=events.map(e=>({...e}));let procs=0;
+ const dmg=e=>e.ability!==false||e.basicAttack;
+ const casts=out.filter(e=>dmg(e)&&(e.basicAttack||e.castFirst!==false)).sort((a,b)=>a.time-b.time);
+ const proc=(time,title,type,raw)=>{add.push({id:'RUNE'+(++procs),stateKey:'q',time:+time.toFixed(3),title,damageType:type,raw,ability:false,runeProc:true});};
+ const ks=cfg.keystone,dr=cfg.damageRune;
+ if(ks==='electrocute'){let ready=0,win=[];for(const e of casts){if(e.time<ready)continue;win=win.filter(x=>x>e.time-3);win.push(e.time);
+  if(win.length>=3){proc(e.time+.25,'Electrocute',varType,(h,m,c)=>byLvl(70,240,L)+.1*(c.bonusAd||0)+.05*(c.ap||0));ready=e.time+20;win=[];}}}
+ if(ks==='arcanecomet'){let ready=0;for(const e of casts){if(e.basicAttack||e.time<ready)continue;proc(e.time+.8,'Arcane Comet',varType,(h,m,c)=>byLvl(15,100,L)+.1*(c.bonusAd||0)+.05*(c.ap||0));ready=e.time+byLvl(20,8,L);}}
+ if(ks==='presstheattack'){let n=0,ready=0;const autos=out.filter(e=>e.basicAttack).sort((a,b)=>a.time-b.time);
+  for(const e of autos){if(e.time<ready)continue;if(++n===3){proc(e.time+.01,'Press the Attack',adType,()=>byLvl(40,160,L));if(me.ptaFrom===undefined)me.ptaFrom=e.time;n=0;ready=e.time+6;}}}
+ if(ks==='hailofblades')for(const e of out)if(e.hob)proc(e.time+.01,'Hail of Blades','true',(h,m,c)=>byLvl(2,20,L)+.12*(c.bonusAd||0)+.1*(c.ap||0));
+ if(ks==='lethaltempo')for(const e of out)if(e.basicAttack&&e.ltStacks>=6)proc(e.time+.01,'Lethal Tempo bolt',adType,()=>byLvl(9,30,L)*(me.melee?1:.667)*(1+Math.max(0,me.bonusAsPct)/100));
+ if(ks==='grasp'){let next=(casts[0]?casts[0].time:0)+3;for(const e of out.filter(e=>e.basicAttack).sort((a,b)=>a.time-b.time))if(e.time>=next){proc(e.time+.01,'Grasp of the Undying','magic',()=>(me.melee?.035:.014)*me.maxHp);next=e.time+4;}}
+ if(ks==='darkharvest'){const st={next:0,last:-1};for(const e of casts)proc(e.time+.005,'Dark Harvest',adType,(h,m,c)=>{const tt=e.time;if(tt<st.last){st.next=0;}st.last=tt;
+   if(h<.5*m&&tt>=st.next){st.next=tt+35;return 30+11*cfg.souls+.1*(c.bonusAd||0)+.05*(c.ap||0);}return 0;});}
+ if(ks==='conqueror'){let stacks=0,last=-9;const per=byLvl(1.8,4,L),useAd=me.bonusAd>=me.ap;
+  for(const e of out.sort((a,b)=>a.time-b.time)){if(!dmg(e))continue;if(e.time-last>5)stacks=0;
+   const sNow=stacks;if(sNow>0){const orig=e.raw;e.raw=(h,m,c)=>orig(h,m,useAd?{...c,bonusAd:(c.bonusAd||0)+.6*per*sNow,totalAd:(c.totalAd||0)+.6*per*sNow}:{...c,ap:(c.ap||0)+per*sNow});}
+   if(e.basicAttack)stacks=Math.min(12,stacks+(me.melee?2:1));else if(e.castFirst!==false)stacks=Math.min(12,stacks+2);last=e.time;}}
+ if(dr==='suddenimpact'){const dashes=new Set(me.dashLetters||[]);let armed=-1,ready=0;
+  for(const e of out.filter(dmg).sort((a,b)=>a.time-b.time)){const letter=me.letterOf(e);if(dashes.has(letter)&&e.castFirst!==false&&e.time>=ready)armed=e.time;
+   if(armed>=0&&e.time>=armed&&e.time<=armed+4){proc(e.time+.01,'Sudden Impact','true',()=>byLvl(20,80,L));ready=e.time+10;armed=-1;}}}
+ if(dr==='scorch'){let ready=0;for(const e of casts){if(e.basicAttack||e.time<ready)continue;proc(e.time+1,'Scorch','magic',()=>byLvl(20,40,L));ready=e.time+10;}}
+ // Damage multipliers (after resistances): Press the Attack +8% after its first burst, First Strike +7% for 3 s
+ // if you hit first, Cut Down +8% above 60% health, Coup de Grace +8% below 40% health.
+ const first=casts.length?casts[0].time:Infinity,fsUntil=ks==='firststrike'&&first<=firstFoe?first+3:-1;
+ const all=[...out,...add].sort((a,b)=>a.time-b.time);
+ if(ks==='presstheattack'||ks==='firststrike'||dr==='cutdown'||dr==='coupdegrace')for(const e of all){const tt=e.time;
+  e.runeAmp=(h,m)=>{let k=1;if(me.ptaFrom!==undefined&&tt>me.ptaFrom)k*=1.08;if(tt>=first&&tt<=fsUntil)k*=1.07;
+   if(dr==='cutdown'&&h>.6*m)k*=1.08;if(dr==='coupdegrace'&&h<.4*m)k*=1.08;return k;};}
+ return {events:all,procs};
 }
 function withFight(make,fn){
  const orig=AB.getEvents;
@@ -334,7 +391,8 @@ function duel(s,itemId){
  const foeAs=t&&t.as?Math.min(2.5,t.as*(1+foeBonusAs/100)):0;
  const info={you:null,enemy:null},cap={you:null,enemy:null};
  const foeItems=E.enemyItems(s),mine0=E.INVENTORY.installed(s,itemId,E.ITEMS);
- const myOpts={ah:myAh,as:myAs,bonusAsPct:myBonusAs,critAvg:1+(st.crit||0)/100*.75},foeOpts={ah:foeAh,as:foeAs,bonusAsPct:foeBonusAs,critAvg:1};
+ const myRunes=runeSetup(s,'you'),foeRunes=runeSetup(s,'enemy'),off=E.enemyOffense(s),foeMelee=(E.threatStats(E.encounter(s).id)||{}).melee!==false;
+ const myOpts={ah:myAh,as:myAs,bonusAsPct:myBonusAs,critAvg:1+(st.crit||0)/100*.75,keystone:myRunes.keystone,melee:hero.melee!==false},foeOpts={ah:foeAh,as:foeAs,bonusAsPct:foeBonusAs,critAvg:1,keystone:foeRunes.keystone,melee:foeMelee};
  // Pass 1: each side's full fight plan (recasts and basic attacks).
  const plan=(k,opts)=>(m,sp,base)=>{info[k]=extendFight(m,sp,base,opts);cap[k]={model:m,ranks:sp,events:info[k].events};return info[k];};
  const first=withFight(plan('you',myOpts),()=>combo(s,itemId));
@@ -348,6 +406,13 @@ function duel(s,itemId){
    you:{...cap.you,level:st.level||s.level,name:hero.name,ah:myAh,ranged:hero.melee===false,tenacity:mine0.includes('boot:mercs')?.3:0},
    enemy:{...cap.enemy,level:E.enemyLevel(s),name:E.encounter(s).name,ah:foeAh,ranged:foeStats.melee===false,tenacity:foeItems.includes('boot:mercs')?.3:0}});
  }
+ // Runes add their hits and multipliers on the final timing.
+ const castKeys=(k)=>{if(!fight.events[k])return;for(const e of fight.events[k])if(!e.castKey){e.castKey=e.stateKey+'#'+(String(e.id).split('#')[1]||'0');}};castKeys('you');castKeys('enemy');
+ const firstOf=k=>{const ev=(fight.events[k]||[]).filter(e=>e.ability!==false||e.basicAttack);return ev.length?ev[0].time:Infinity;};
+ const sideInfo=(k,m)=>{const cc=(CCD&&m&&CCD[m.portrait])||{};const keys=(m&&m.spellKeys)||{};return {dashLetters:Object.keys(cc).filter(L=>cc[L].dash),letterOf:e=>keys[e.stateKey]||''};};
+ const runeCount={you:0,enemy:0};
+ if(cap.you&&fight.events.you){const r=applyRunes(fight.events.you,myRunes,{level:st.level||s.level,bonusAd:st.bonusAd||0,ap:st.ap||0,melee:hero.melee!==false,maxHp:st.maxHp,bonusAsPct:myBonusAs,...sideInfo('you',cap.you.model)},firstOf('enemy'));fight.events.you=r.events;runeCount.you=r.procs;}
+ if(cap.enemy&&fight.events.enemy){const r=applyRunes(fight.events.enemy,foeRunes,{level:E.enemyLevel(s),bonusAd:off.bonusAd||0,ap:off.ap||0,melee:foeMelee,maxHp:first.target.maxHp,bonusAsPct:foeBonusAs,...sideInfo('enemy',cap.enemy.model)},firstOf('you'));fight.events.enemy=r.events;runeCount.enemy=r.procs;}
  const use=k=>()=>({events:fight.events[k]||[]});
  const mine=cap.you?withFight(use('you'),()=>combo(s,itemId)):first;
  if(!mine.ready)return {ready:false,reason:mine.reason};
@@ -367,17 +432,17 @@ function duel(s,itemId){
  const foeHp=youLanded.length?youLanded[youLanded.length-1].after:mine.startHp;
  const winner=tie?'both':youDie<foeDie?'enemy':foeDie<youDie?'you':'none';
  const label=h=>(h.id&&/^AUTO\d/.test(h.id))||h.title==='Basic attack'?'Basic attack':h.title;
- const timeline=[...youLanded.map(h=>({side:'you',time:h.time,title:label(h),damage:h.damage,hpLeft:h.after,item:!!h.item,recast:/#\d/.test(h.id||'')})),
+ const timeline=[...youLanded.filter(h=>!(/^RUNE\d/.test(h.id||'')&&!(h.damage>0))).map(h=>({side:'you',time:h.time,title:label(h),damage:h.damage,hpLeft:h.after,item:!!h.item,recast:/#\d/.test(h.id||'')})),
   ...theyLanded.filter(e=>(e.damage||0)>0).map(e=>({side:'enemy',time:e.time,title:label(e)||e.id,damage:e.damage,hpLeft:Math.max(0,e.after),recast:/#\d/.test(e.id||'')}))].sort((a,b)=>a.time-b.time);
  for(const n of fight.notes)if(n.time<=end+1e-9)timeline.push({side:n.side,time:n.time,title:n.title,damage:0,hpLeft:null,note:true});
  timeline.sort((a,b)=>a.time-b.time);
  const autoCount=timeline.filter(x=>x.title==='Basic attack').length;
  return {ready:true,winner,time:Number.isFinite(end)?end:null,yourHp,yourMaxHp:theirs.maxHp,foeHp,foeMaxHp:mine.target.maxHp,timeline,
   cancelledYou:out.length-youLanded.length,cancelledThem:inc.filter(e=>(e.damage||0)>0).length-theyLanded.filter(e=>(e.damage||0)>0).length,autoCount,approx:!!mine.approx,
-  haste:{you:myAh,enemy:foeAh},ccNotes:fight.notes.length,ccHits:timeline.filter(x=>/ · (stuns|knocks up|suppresses|charms|fears|puts to sleep|polymorphs|silences|taunts|berserks|roots|grounds|blinds) /.test(x.title)).length,recasts:{you:info.you?info.you.recasts:0,enemy:info.enemy?info.enemy.recasts:0},limit:DUEL_LIMIT};
+  haste:{you:myAh,enemy:foeAh},runes:{you:myRunes,enemy:foeRunes,procs:runeCount},ccNotes:fight.notes.length,ccHits:timeline.filter(x=>/ · (stuns|knocks up|suppresses|charms|fears|puts to sleep|polymorphs|silences|taunts|berserks|roots|grounds|blinds) /.test(x.title)).length,recasts:{you:info.you?info.you.recasts:0,enemy:info.enemy?info.enemy.recasts:0},limit:DUEL_LIMIT};
 }
 function duelCompare(s){const current=duel(s,s.base),alternative=duel(s,s.test);
  if(!current.ready)return {ready:false,reason:current.reason};return {ready:true,current,alternative:alternative.ready?alternative:null};}
-const API={TARGETS,enemyStats,rankQ,rankR,inspect,compare,combo,comboCompare,duel,duelCompare};
+const API={KEYSTONES,DAMAGE_RUNES,TARGETS,enemyStats,rankQ,rankR,inspect,compare,combo,comboCompare,duel,duelCompare};
 root.LabOffense=API;if(typeof module!=='undefined')module.exports=API;
 })(typeof window!=='undefined'?window:globalThis);

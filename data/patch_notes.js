@@ -3,6 +3,11 @@
  * shown next to it. */
 (function(root){
 const NOTES=[
+ {version:'0.1.7',date:'2026-12-15',title:'Runes in duels',notes:[
+  'Pick a keystone and a damage rune for you and for the enemy, right inside Duel: Conqueror, Electrocute, Lethal Tempo, Press the Attack, Hail of Blades, Dark Harvest (with souls), First Strike, Arcane Comet and Grasp of the Undying, plus Cut Down, Coup de Grace, Sudden Impact and Scorch.',
+  'Each rune works the way the League Wiki describes it, scaling with level: Electrocute after 3 separate hits, Lethal Tempo and Hail of Blades speed up basic attacks, Conqueror adds stacks of AD or AP, Press the Attack adds 8% damage after its burst, and so on. Rune hits show up in the hit list.',
+  'Not counted: rune healing, Summon Aery, and Arcane Comet\'s long-range bonus.',
+  'Your keystone choice in Advanced assumptions now lists the damage keystones too.']},
  {version:'0.1.6',date:'2026-12-15',title:'Crowd control in duels',notes:[
   'Stuns, knock-ups, suppression, charm, fear and sleep now stop the other champion: spells they would cast wait until it ends, and their basic attacks during it are lost. Silences stop spells, roots stop dashes, and blinds make basic attacks miss. Durations come from the League Wiki ability data.',
   'Counters: Poppy W stops the first dash into her (the dash deals nothing, and the dasher is knocked up and cannot dash for 2 seconds). Yasuo W and Samira W block projectiles, including ranged basic attacks.',

@@ -434,6 +434,7 @@ function simulate(s,itemId,options={}){
   for(const f of flats){if(event.kind==='hit'&&[].concat(f.types).includes(damageType)){const cut=Math.min(f.amount,f.cap*rawIn);rawIn-=cut;if(cut>0)notes.push(f.label+' −'+Math.round(cut)+' before resists');}}
   let mitigated=damageType==='true'?rawIn:damageType==='physical'?physical(rawIn,effArmor):magic(rawIn,effMr)*(1+off.magicAmp);
   if(foeT&&event.kind==='hit'){const m=foeT.amp(event,time,hp,maxHp,stats.bonusHp,allEvents.length?allEvents[0].time:0);if(m!==1){mitigated*=m;notes.push('Enemy items +'+Math.round((m-1)*100)+'%');}}
+  if(event.runeAmp&&event.kind==='hit'){const m=event.runeAmp(hp,maxHp);if(m!==1){mitigated*=m;notes.push('Enemy runes +'+Math.round((m-1)*100)+'%');}}
   if(plating&&event.basicAttack){mitigated*=1-plating;notes.push('Plating −10%');}
   if(has('i3082')&&event.basicAttack&&event.kind==='hit'){const cut=Math.min(15,.2*mitigated);mitigated-=cut;reduceAmount+=cut;notes.push("Warden's Mail −"+Math.round(cut));}
   const meditate=hero.id==='yi'&&s.meditate===String(stateKey||'').toUpperCase()&&event.meditateEligible!==false&&event.kind==='hit';

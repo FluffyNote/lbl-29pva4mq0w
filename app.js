@@ -134,7 +134,7 @@ function runesHtml(enemy){const r=s.runes||{};const cur=(k,d='none')=>typeof r[k
  const sel=(key,label,opts,note='')=>`<label for="rune_${key}">${label}</label><select id="rune_${key}" data-adv="runes" data-key="${key}">${opts.map(([v,t])=>`<option value="${safe(v)}" ${cur(key)===v?'selected':''}>${safe(t)}</option>`).join('')}</select>${note?`<div class="small-note">${note}</div>`:''}`;
  const yn=(key,label,note)=>sel(key,label,[['none','Not taken'],['yes','Taken']],note);
  const timing=[['none','Not used'],['start','At fight start'],...(enemy.slots||[]).map(sl=>[enemy.spellKeys[sl],'Just before '+enemy.spellKeys[sl]+' lands'])];
- let h=sel('keystone','Keystone',[['none','Other / none'],['aftershock','Aftershock'],['guardian','Guardian']],'Damage keystones do not change how much you survive, so only these two are listed.');
+ let h=sel('keystone','Keystone',[['none','Other / none'],['aftershock','Aftershock'],['guardian','Guardian'],...Object.entries((window.LabOffense&&window.LabOffense.KEYSTONES)||{})],'Aftershock and Guardian change how much you survive. Damage keystones count in Duel.');
  if(cur('keystone')==='aftershock')h+=sel('aftershockAt','When you immobilize the enemy (Aftershock)',timing,'+45 (+75% bonus) armor and MR for 2.5 s, each capped at 80–150 by level.');
  if(cur('keystone')==='guardian')h+=`<div class="small-note">Guardian: after taking 50–165 damage in 2.5 s (or a lethal hit), a 40–150 (+20% AP, +6% bonus health) shield for 2 s.</div>`;
  h+=yn('bonePlating','Bone Plating','After the first hit, the next 3 hits within 1.5 s deal 30–60 less damage.');
@@ -698,6 +698,14 @@ function duelVerdict(d){
  if(d.winner==='both')return {cls:'',head:'You trade kills',line:`Both fall at ${t}.`};
  return {cls:'',head:'Nobody falls in 30 s',line:`You have ${fmt(d.yourHp)} HP left, ${foe} has ${fmt(d.foeHp)} HP left.`};
 }
+function duelRunesHtml(you,foe){const r=s.runes||{},O2=window.LabOffense;if(!O2||!O2.KEYSTONES)return '';
+ const opt=(map,cur,none)=>[['none',none],...Object.entries(map)].map(([v,t])=>`<option value="${safe(v)}" ${cur===v?'selected':''}>${safe(t)}</option>`).join('');
+ const ks=v=>typeof v==='string'?v:'none';
+ const side=(pre,name)=>{const k=x=>pre?pre+x[0].toUpperCase()+x.slice(1):x;const cur=ks(r[k('keystone')]);
+  return `<div class="duel-rune-side"><b>${safe(name)}</b><label><span>Keystone</span><select data-duel-rune="${k('keystone')}">${opt(O2.KEYSTONES,cur,'None / other')}</select></label>
+  <label><span>Damage rune</span><select data-duel-rune="${k('damageRune')}">${opt(O2.DAMAGE_RUNES,ks(r[k('damageRune')]),'None')}</select></label>
+  ${cur==='darkharvest'?`<label><span>Souls</span><select data-duel-rune="${k('harvestSouls')}">${[0,5,10,15,20,30,40,50].map(n=>`<option value="${n}" ${Number(r[k('harvestSouls')]||0)===n?'selected':''}>${n}</option>`).join('')}</select></label>`:''}</div>`;};
+ return `<div class="duel-runes">${side('',you)}${side('enemy',foe)}</div>`;}
 function hasteLine(d){const h=d&&d.haste;if(!h)return '';const foe=E.encounter(s).name;
  return `<p class="duel-haste">Ability haste: you ${fmt(h.you)} · ${safe(foe)} ${fmt(h.enemy)}. Cast again: you ${d.recasts.you}× · ${safe(foe)} ${d.recasts.enemy}×.</p>`;}
 function viewDuel(){
@@ -709,10 +717,10 @@ function viewDuel(){
  const cur=s.base==='none'?'Your build':`Your build (${E.ITEMS[s.base].name})`;
  const cards=card(r.current,cur)+(same?'':card(r.alternative,`With ${E.ITEMS[s.test].name}`));
  const rows=r.current.timeline.map(h=>h.note?`<div class="duel-row ${h.side} duel-note"><span class="duel-t">${h.time.toFixed(1)} s</span><span class="duel-who">${h.side==='you'?safe(you):safe(foe)}</span><span class="duel-hit">${safe(h.title)}</span><span class="duel-dmg">—</span><span class="duel-hp"></span></div>`:`<div class="duel-row ${h.side}"><span class="duel-t">${h.time.toFixed(1)} s</span><span class="duel-who">${h.side==='you'?safe(you):safe(foe)}</span><span class="duel-hit">${safe(h.title)}${h.item?' ◆':''}${h.recast?' <small class="duel-again">again</small>':''}</span><span class="duel-dmg">${fmt(h.damage)}</span><span class="duel-hp">${h.side==='you'?safe(foe):'You'}: ${fmt(h.hpLeft)}</span></div>`).join('');
- const body=`<p class="disc-lead">Both champions start their combo at the same moment. Each ability is cast again as soon as its real cooldown is back (ability haste from items counts), with basic attacks in between, until one falls (up to 30 seconds). Stuns, knock-ups, silences and roots delay the other side, Poppy W stops dashes, and Yasuo and Samira W block projectiles.</p>${hasteLine(r.current)}
+ const body=`${duelRunesHtml(you,foe)}<p class="disc-lead">Both champions start their combo at the same moment. Each ability is cast again as soon as its real cooldown is back (ability haste from items counts), with basic attacks in between, until one falls (up to 30 seconds). Stuns, knock-ups, silences and roots delay the other side, Poppy W stops dashes, and Yasuo and Samira W block projectiles.</p>${hasteLine(r.current)}
  <div class="duel-cards">${cards}</div>
  <h3 class="duel-h">Hit by hit${same?'':' · your build'}</h3><div class="duel-list">${rows||'<p>No hits.</p>'}</div>
- <p class="disc-caveat">Uses the same numbers as the rest of the site: your combo with your items and passives against the enemy's defenses, and the enemy's combo (the spells you set to land) against your defenses. When one champion falls, their later hits are cancelled. Crowd control durations come from the League Wiki ability data; wall stuns and effects without a listed duration are left out. Not counted yet: dodging, movement and range, slows, cleanses and runes. Abilities with charges or cooldowns under 2 seconds are cast once. ◆ marks an item effect.</p>`;
+ <p class="disc-caveat">Uses the same numbers as the rest of the site: your combo with your items and passives against the enemy's defenses, and the enemy's combo (the spells you set to land) against your defenses. When one champion falls, their later hits are cancelled. Crowd control durations come from the League Wiki ability data; wall stuns and effects without a listed duration are left out. Runes: the keystone and damage rune you pick for each side above (rune healing, Summon Aery and Arcane Comet's long-range bonus are not counted). Not counted yet: dodging, movement and range, slows and cleanses. Abilities with charges or cooldowns under 2 seconds are cast once. ◆ marks an item effect.</p>`;
  popup('Duel: '+you+' vs '+foe,body,'Duel · patch '+E.PATCH+' · an estimate, not a full game');
 }
 function viewOffense(){
@@ -906,6 +914,7 @@ function wire(){
  document.addEventListener('change',e=>{
   const el=e.target;
   if(el?.dataset?.jungle){if(el.dataset.jungle==='pet')setPet(el.value,s.jungle.pet==='none'?0:s.jungle.stage);else setPet(s.jungle.pet,Number(el.value));update();viewInventory();return;}
+  if(el?.dataset?.duelRune){s.runes={...(s.runes||{}),[el.dataset.duelRune]:el.value};update();viewDuel();return;}
   if(el?.hasAttribute?.('data-enemy-slot')){
    const cur=E.enemyItems(s);cur[Number(el.dataset.enemySlot)]=el.value;s.enemyItems=cur;s.enemyItems=E.enemyItems(s);update();viewEnemyItems();return;
   }
@@ -922,7 +931,6 @@ function wire(){
  });
  document.addEventListener('change',e=>{
   const el=e.target;
-  if(el?.dataset?.jungle){if(el.dataset.jungle==='pet')setPet(el.value,s.jungle.pet==='none'?0:s.jungle.stage);else setPet(s.jungle.pet,Number(el.value));update();viewInventory();return;}
   if(el?.dataset?.rank){const key=el.dataset.rank+'Rank',prev=s[key];s[key]=E.clamp(el.value,0,5);if(!validRanks(s)){s[key]=prev;el.value=prev;toast('That spell rank is not possible at this level.');return;}update();return;}
   const adv=el?.dataset?.adv;if(!adv)return;
   if(adv==='enemyLevel'){if(el.value==='linked'){s.enemyLevelLinked=true;s.veigarLevel=s.level;}else{s.enemyLevelLinked=false;s.veigarLevel=E.clamp(el.value,1,20);}Object.assign(s,autoRanks());}
@@ -940,7 +948,7 @@ function wire(){
  });
  document.addEventListener('change',e=>{
   const el=e.target;
-  if(el?.dataset?.jungle){if(el.dataset.jungle==='pet')setPet(el.value,s.jungle.pet==='none'?0:s.jungle.stage);else setPet(s.jungle.pet,Number(el.value));update();viewInventory();return;}if(!el?.dataset?.questField)return;
+  if(!el?.dataset?.questField)return;
   const side=el.dataset.questSide,field=el.dataset.questField;
   const prefix=side==='player'?'player':'enemy';
   if(field==='role'){
