@@ -89,4 +89,15 @@ console.log('test_duel 0.1.6: ok');
  assert(O.duel(mk('annie','garen',{keystone:'nonsense',damageRune:'x'}),'none').runes.you.keystone==='none');
 }
 console.log('test_duel 0.1.7: ok');
+// 0.1.9: choose your skill order.
+{
+ assert.equal(A.skillOrderFor('ahri','EQ'),'EQWEEREEQQRQQWWRWW');
+ for(const o of ['QW','QE','WQ','WE','EQ','EW']){const seq=A.skillOrderFor('garen',o);assert.equal(seq.length,18);
+  const c=L=>[...seq].filter(x=>x===L).length;assert(c('Q')===5&&c('W')===5&&c('E')===5&&c('R')===3,o);assert.equal(A.maxOrderOf(seq),o+'QWE'.replace(o[0],'').replace(o[1],''));}
+ assert.equal(A.skillOrderFor('ahri','QQ'),A.MODELS.ahri.skillOrder,'bad choices fall back');
+ const s={...E.DEFAULT,player:'ahri',opponent:'garen',level:9,veigarLevel:9,ap:0,enemyBonusAd:0,base:'none',test:'none',hpPct:100,enemyHpPct:100};Object.assign(s,A.autoRanks('garen',9));
+ const q=O.combo({...s,skillOrder:'QW'},'none'),e=O.combo({...s,skillOrder:'EQ'},'none');
+ assert(/Q 5/.test(q.ranks)&&/E 5/.test(e.ranks),q.ranks+' | '+e.ranks);assert(Math.abs(q.total-e.total)>1,'skill order changes damage');
+}
+console.log('test_duel 0.1.9: ok');
 console.log('test_duel: all ok');

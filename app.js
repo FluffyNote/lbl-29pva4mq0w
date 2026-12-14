@@ -40,7 +40,7 @@ const MODEL_BADGE={full:['Modeled','Every combat effect of this item that matter
 function badge(id){const mk=E.itemModel(id),m=MODEL_BADGE[mk];return `<span class="model-badge ${safe(mk)}" title="${safe(m[1])}">${safe(m[0])}</span>`;}
 function itemVisual(id){const item=E.ITEMS[id]||E.ITEMS.none;return `<div class="item-symbol ${item.kind}"><span>${icons[id]||KIND_GLYPH[item.kind]||'✦'}</span>${item.dd?`<img src="${img('item',item.dd)}" loading="lazy" alt="" onerror="window.__labImgFallback(this,'item','${item.dd}')">`:''}</div>`;}
 function toast(msg){let el=$('toast');el.textContent=msg;el.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),3000)}
-const STATE_KEYS=['playerPicked','opponentPicked','enemyItems','build','swapSlot','jungle','player','opponent','level','veigarLevel','enemyLevelLinked','ap','enemyBonusAd','hpPct','q','w','r','eSpell','pSpell','meditate','base','test','qRank','wRank','rRank','eSpellRank','gold','window','ult','e','enemyHpPct','tab','enemyGear','modelOptions','garenW','defUse','zhonyaAt','locketAt','runes','summoners','consumables','inCombat','forceStacks'];
+const STATE_KEYS=['playerPicked','opponentPicked','enemyItems','build','swapSlot','jungle','player','opponent','level','veigarLevel','enemyLevelLinked','ap','enemyBonusAd','hpPct','q','w','r','eSpell','pSpell','meditate','base','test','qRank','wRank','rRank','eSpellRank','gold','window','ult','e','enemyHpPct','tab','enemyGear','modelOptions','garenW','defUse','zhonyaAt','locketAt','runes','summoners','consumables','inCombat','forceStacks','skillOrder'];
 function modelState(){const out={patch:E.PATCH};for(const k of STATE_KEYS)out[k]=s[k];
  return {...out,shieldState:S.shieldState(s.shieldState),physicalFollowUp:S.followUpValue(s.physicalFollowUp),playerRole:Q.normalizeRole(s.playerRole),enemyRole:Q.normalizeRole(s.enemyRole),playerQuest:!!s.playerQuest,enemyQuest:!!s.enemyQuest,playerBoot:Q.normalizeBoot(s.playerBoot),enemyBoot:Q.normalizeBoot(s.enemyBoot),playerTeleportShield:!!s.playerTeleportShield,sharedItems:[...I.normalized(s,E.ITEMS).shared],botBoot:I.normalized(s,E.ITEMS).botBoot};}
 // Normalises any saved/shared/imported state, including v1 (patch 26.21) codes.
@@ -168,6 +168,7 @@ function renderAdvancedExtra(enemy,hero){
  if(installedAny('jaksho'))extras.push(`<label class="gear-check"><input type="checkbox" data-adv="inCombat" ${s.inCombat?'checked':''}> Already in combat for 5+ seconds (Jak'Sho Voidborn Resilience)</label>`);
  if(kitHtml)html+=`<div class="adv-group"><div class="adv-title">${safe(hero.name)}'s defenses</div>${kitHtml}<div class="small-note">Ranks follow your level. Pick when you use each one; untargetable moves make the enemy hold their spells.</div></div>`;
  if(extras.length)html+=`<div class="adv-group"><div class="adv-title">Your timing</div>${extras.join('')}</div>`;
+ {const so=skillOrderSelect('id="skillOrderSel" data-skill-order');if(so)html+=`<div class="adv-group"><div class="adv-title">${safe(hero.name)}'s skill order</div><label for="skillOrderSel">Which ability you max first and second (R at 6, 11 and 16)</label>${so}<div class="small-note">Changes your ability ranks in My damage and Duel.</div></div>`;}
  html+=summonersHtml(enemy);
  html+=consumablesHtml(enemy);
  html+=runesHtml(enemy);
@@ -698,12 +699,17 @@ function duelVerdict(d){
  if(d.winner==='both')return {cls:'',head:'You trade kills',line:`Both fall at ${t}.`};
  return {cls:'',head:'Nobody falls in 30 s',line:`You have ${fmt(d.yourHp)} HP left, ${foe} has ${fmt(d.foeHp)} HP left.`};
 }
+function skillOrderSelect(attr){const hero=E.player(s);if(!A.canChooseOrder||!A.canChooseOrder(hero.id))return '';
+ const usual=A.maxOrderOf(A.skillOrderFor(hero.id,'auto'));const cur=/^[QWE]{2}$/.test(s.skillOrder||'')?s.skillOrder:'auto';
+ const opts=[['auto',`Usual (${usual.split('').join(' > ')})`],...['QW','QE','WQ','WE','EQ','EW'].map(o=>[o,`Max ${o[0]}, then ${o[1]}`])];
+ return `<select ${attr}>${opts.map(([v,t])=>`<option value="${v}" ${cur===v?'selected':''}>${safe(t)}</option>`).join('')}</select>`;}
 function duelRunesHtml(you,foe){const r=s.runes||{},O2=window.LabOffense;if(!O2||!O2.KEYSTONES)return '';
  const opt=(map,cur,none)=>[['none',none],...Object.entries(map)].map(([v,t])=>`<option value="${safe(v)}" ${cur===v?'selected':''}>${safe(t)}</option>`).join('');
  const ks=v=>typeof v==='string'?v:'none';
  const side=(pre,name)=>{const k=x=>pre?pre+x[0].toUpperCase()+x.slice(1):x;const cur=ks(r[k('keystone')]);
   return `<div class="duel-rune-side"><b>${safe(name)}</b><label><span>Keystone</span><select data-duel-rune="${k('keystone')}">${opt(O2.KEYSTONES,cur,'None / other')}</select></label>
   <label><span>Damage rune</span><select data-duel-rune="${k('damageRune')}">${opt(O2.DAMAGE_RUNES,ks(r[k('damageRune')]),'None')}</select></label>
+  ${!pre&&skillOrderSelect('data-skill-order')?`<label><span>Skill order</span>${skillOrderSelect('data-skill-order')}</label>`:''}
   ${cur==='darkharvest'?`<label><span>Souls</span><select data-duel-rune="${k('harvestSouls')}">${[0,5,10,15,20,30,40,50].map(n=>`<option value="${n}" ${Number(r[k('harvestSouls')]||0)===n?'selected':''}>${n}</option>`).join('')}</select></label>`:''}</div>`;};
  return `<div class="duel-runes">${side('',you)}${side('enemy',foe)}</div>`;}
 // Duel at every level, both champions at the same level, with your current items and runes.
@@ -934,6 +940,7 @@ function wire(){
  document.addEventListener('change',e=>{
   const el=e.target;
   if(el?.dataset?.jungle){if(el.dataset.jungle==='pet')setPet(el.value,s.jungle.pet==='none'?0:s.jungle.stage);else setPet(s.jungle.pet,Number(el.value));update();viewInventory();return;}
+  if(el?.hasAttribute?.('data-skill-order')){s.skillOrder=/^[QWE]{2}$/.test(el.value)?el.value:'auto';update();if(document.querySelector('.duel-runes'))viewDuel();return;}
   if(el?.dataset?.duelRune){s.runes={...(s.runes||{}),[el.dataset.duelRune]:el.value};update();viewDuel();return;}
   if(el?.hasAttribute?.('data-enemy-slot')){
    const cur=E.enemyItems(s);cur[Number(el.dataset.enemySlot)]=el.value;s.enemyItems=cur;s.enemyItems=E.enemyItems(s);update();viewEnemyItems();return;

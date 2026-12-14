@@ -149,7 +149,7 @@ function getSupport(s){
 /* ---------------- State ---------------- */
 function apValue(v,fallback=0){const n=Number(v);return Number.isFinite(n)&&n>=0?Math.floor(n):fallback;}
 const DEFAULT={player:'yi',opponent:'veigar',level:11,veigarLevel:11,ap:610,hpPct:82,q:true,w:true,r:true,eSpell:true,pSpell:false,meditate:'none',base:'wits',test:'maw',qRank:5,wRank:3,rRank:2,eSpellRank:1,gold:3200,window:4,ult:true,e:true,enemyHpPct:100,activeEvent:'R',tab:'survive',shieldState:'prepared',physicalFollowUp:0,playerRole:'none',enemyRole:'none',playerQuest:false,enemyQuest:false,playerBoot:'none',enemyBoot:'none',playerTeleportShield:false,sharedItems:INVENTORY.EMPTY(),botBoot:'none',
- enemyBonusAd:0,enemyGear:[],modelOptions:{},garenW:'none',defUse:{},zhonyaAt:'none',locketAt:'none',runes:{},summoners:{},consumables:{},inCombat:false,forceStacks:0,enemyItems:[]};
+ enemyBonusAd:0,enemyGear:[],modelOptions:{},garenW:'none',defUse:{},zhonyaAt:'none',locketAt:'none',runes:{},summoners:{},consumables:{},inCombat:false,forceStacks:0,enemyItems:[],skillOrder:'auto'};
 function clamp(v,lo,hi){return Math.max(lo,Math.min(hi,Number(v)||0))}
 function lv(base,growth,level){const n=clamp(level,1,20)-1;return base+growth*n*(0.7025+0.0175*n)}
 function magic(raw,mr){return raw*(mr>=0?100/(100+mr):2-100/(100-mr))}

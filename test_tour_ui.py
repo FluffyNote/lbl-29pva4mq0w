@@ -45,6 +45,10 @@ with sync_playwright() as p:
         pg.locator('select[data-duel-rune="enemyKeystone"]').select_option('darkharvest')
         assert pg.locator('select[data-duel-rune="enemyHarvestSouls"]').count()==1
         pg.locator('select[data-duel-rune="enemyKeystone"]').select_option('none')
+        if pg.locator('select[data-skill-order]').count():
+            pg.locator('.duel-runes select[data-skill-order]').select_option('EQ')
+            assert pg.evaluate('window.__LAB_TEST__.getState().skillOrder')=='EQ'
+            pg.locator('.duel-runes select[data-skill-order]').select_option('auto')
         # Level chart: 18 columns and a one-line summary.
         assert pg.locator('.lvl-col').count()==18 and pg.locator('.duel-lvl-sum').inner_text().strip()!=''
         pg.locator('[data-action="close-modal"]').first.click()

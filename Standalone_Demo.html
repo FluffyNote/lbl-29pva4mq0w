@@ -700,6 +700,10 @@ if(typeof module!=='undefined'&&module.exports)module.exports=api;
  * shown next to it. */
 (function(root){
 const NOTES=[
+ {version:'0.1.9',date:'2026-12-15',title:'Choose your skill order',notes:[
+  'Pick which ability you max first and second (for example "Max E, then Q"), in Duel or in Advanced assumptions. Your ult still levels at 6, 11 and 16, and levels 1 to 3 take one point in each ability.',
+  'Your ability ranks, My damage, Duel and the Every level chart all follow the order you pick. "Usual" keeps the common order for your champion.',
+  'Champions whose ult works differently (such as Jayce, Elise, Nidalee and Karma) keep their usual order.']},
  {version:'0.1.8',date:'2026-12-15',title:'Duel at every level',notes:[
   'New in Duel: an Every level chart. It runs the same duel at levels 1 to 18, with both champions at the same level and your current items and runes, and shows who wins at each level and by how much.',
   'A one-line summary says where you win, for example "You win at levels 1–3. Poppy wins at levels 4–18." Tap or hover a bar for the details.']},
@@ -2660,8 +2664,18 @@ function generic(entry,stats){
   }};
 }
 // Legal default ranks for a model's skill order at a given level.
-function autoRanks(id,level){
- const model=get(id)||MODELS.veigar,order=(model.skillOrder||'QWEQQRQWQWRWWEERER').slice(0,Math.max(1,Math.min(18,Number(level)||1)));
+/* A chosen skill order: "QE" means max Q first, then E (the third ability last), ultimate at 6, 11 and 16.
+ * Levels 1-3 take one point in each basic ability, first the one maxed first. */
+const RLEVELS=new Set([6,11,16]);
+function canChooseOrder(id){const m=get(id);const o=m&&m.skillOrder||'';return o.length>=16&&[...o].filter(x=>x==='R').length===3&&o[5]==='R'&&o[10]==='R'&&o[15]==='R';}
+function skillOrderFor(id,choice){const m=get(id)||MODELS.veigar;
+ if(typeof choice!=='string'||!/^[QWE]{2}$/.test(choice)||choice[0]===choice[1]||!canChooseOrder(id))return m.skillOrder||'QWEQQRQWQWRWWEERER';
+ const third='QWE'.replace(choice[0],'').replace(choice[1],''),seq=[choice[0],choice[1],third],n={Q:0,W:0,E:0};let out='';
+ for(let lv=1;lv<=18;lv++){if(RLEVELS.has(lv)){out+='R';continue;}let pick;if(lv<=3)pick=seq[lv-1];else pick=seq.find(x=>n[x]<5);n[pick]++;out+=pick;}
+ return out;}
+function maxOrderOf(order){const n={Q:0,W:0,E:0},done=[];for(const x of order){if(!(x in n))continue;if(++n[x]===5)done.push(x);}return done.join('');}
+function autoRanks(id,level,choice){
+ const model=get(id)||MODELS.veigar,order=skillOrderFor(id,choice).slice(0,Math.max(1,Math.min(18,Number(level)||1)));
  const inv={};for(const [k,v] of Object.entries(model.spellKeys))inv[v]=k;
  const out={qRank:0,wRank:0,eSpellRank:0,rRank:0};
  for(const letter of order){const key=inv[letter];if(key&&key!=='pSpell'){out[key+'Rank']=(out[key+'Rank']||0)+1;}}
@@ -2825,7 +2839,7 @@ const DEFENSES={
 function defensesFor(id){return DEFENSES[id]||[];}
 function defenseContext(tool,stats,hpNow,foe){const lv=stats.level;return {r:toolRank(tool,lv),level:lv,ap:stats.ap||0,ad:stats.ad||0,bonusAd:stats.bonusAd||0,baseAd:stats.baseAd||0,
  maxHp:stats.maxHp,bonusHp:stats.bonusHp||0,baseHp:stats.baseHp||0,armor:stats.armor||0,bonusArmor:stats.bonusArmor||0,mr:stats.mr||0,bonusMr:stats.bonusMr||0,hp:hpNow,missing:Math.max(0,stats.maxHp-hpNow),foeHp:foe?foe.maxHp+(foe.bonusHp||0):0,foeArmor:foe?foe.armor:0,foeMr:foe?foe.mr:0};}
-const API={MODELS,get,getEvents,generic,autoRanks,byLevel,VERIFIED,RANK_CAP,DEFENSES,defensesFor,defenseContext,toolRank,defenseValue:val};
+const API={MODELS,get,getEvents,generic,autoRanks,skillOrderFor,canChooseOrder,maxOrderOf,byLevel,VERIFIED,RANK_CAP,DEFENSES,defensesFor,defenseContext,toolRank,defenseValue:val};
 root.LabAbilities=API;
 if(typeof module!=='undefined')module.exports=API;
 })(typeof window!=='undefined'?window:globalThis);
@@ -3481,7 +3495,7 @@ function getSupport(s){
 /* ---------------- State ---------------- */
 function apValue(v,fallback=0){const n=Number(v);return Number.isFinite(n)&&n>=0?Math.floor(n):fallback;}
 const DEFAULT={player:'yi',opponent:'veigar',level:11,veigarLevel:11,ap:610,hpPct:82,q:true,w:true,r:true,eSpell:true,pSpell:false,meditate:'none',base:'wits',test:'maw',qRank:5,wRank:3,rRank:2,eSpellRank:1,gold:3200,window:4,ult:true,e:true,enemyHpPct:100,activeEvent:'R',tab:'survive',shieldState:'prepared',physicalFollowUp:0,playerRole:'none',enemyRole:'none',playerQuest:false,enemyQuest:false,playerBoot:'none',enemyBoot:'none',playerTeleportShield:false,sharedItems:INVENTORY.EMPTY(),botBoot:'none',
- enemyBonusAd:0,enemyGear:[],modelOptions:{},garenW:'none',defUse:{},zhonyaAt:'none',locketAt:'none',runes:{},summoners:{},consumables:{},inCombat:false,forceStacks:0,enemyItems:[]};
+ enemyBonusAd:0,enemyGear:[],modelOptions:{},garenW:'none',defUse:{},zhonyaAt:'none',locketAt:'none',runes:{},summoners:{},consumables:{},inCombat:false,forceStacks:0,enemyItems:[],skillOrder:'auto'};
 function clamp(v,lo,hi){return Math.max(lo,Math.min(hi,Number(v)||0))}
 function lv(base,growth,level){const n=clamp(level,1,20)-1;return base+growth*n*(0.7025+0.0175*n)}
 function magic(raw,mr){return raw*(mr>=0?100/(100+mr):2-100/(100-mr))}
@@ -4130,7 +4144,8 @@ function combo(s,itemId){
  if(!target)return {ready:false,reason:'Combo damage needs a modeled opponent as the target.'};
  const st=E.simulate(s,itemId).stats,level=E.clamp(Number(st.level)||Number(s.level)||1,1,18);
  if(!st.adGrowthKnown)return {ready:false,reason:`${hero.name}'s AD growth is not verified in this bundle, so no combo damage is shown.`};
- const sp={level,modelOptions:{},...AB.autoRanks(hero.id,level)};
+ const myOrder=AB.skillOrderFor?AB.skillOrderFor(hero.id,s.skillOrder):model.skillOrder;
+ const sp={level,modelOptions:{},...AB.autoRanks(hero.id,level,s.skillOrder)};
  for(const sl of model.slots||[])sp[sl]=sl!=='pSpell'||!!model.pDefault;
  const ap=st.ap||0;
  const ctx0={level,ap,baseAd:st.baseAd,bonusAd:st.bonusAd,totalAd:st.ad,lethality:st.lethality||0,armorPenPct:st.armorPenPct||0,magicPenFlat:st.magicPenFlat||0,magicPenPct:st.magicPenPct||0,magicAmp:0,targetBonusHp:0,casterBonusHp:st.bonusHp||0,casterArmor:st.armor||0,casterMr:st.mr||0};
@@ -4184,7 +4199,7 @@ function combo(s,itemId){
  const total=hits.reduce((a,h)=>a+h.damage,0);
  const by={physical:0,magic:0,true:0};for(const h of hits)by[h.type]=(by[h.type]||0)+h.damage;
  // Shown ranks count every skill point, including abilities that deal no modeled damage.
- const order=(model.skillOrder||'QWEQQRQWQWRWWEERER').slice(0,level),cap={Q:5,W:5,E:5,R:3};
+ const order=(myOrder||'QWEQQRQWQWRWWEERER').slice(0,level),cap={Q:5,W:5,E:5,R:3};
  const ranks=['Q','W','E','R'].map(L=>L+' '+Math.min(cap[L],[...order].filter(x=>x===L).length)).join(' · ');
  return {ready:true,player:hero.name,item:(E.ITEMS[itemId]||E.ITEMS.none).name,target,level,ap,ad:st.ad,hits,total,byType:by,
   executed,revivedHp,defenseNotes:D?D.notes:[],itemHits:hits.filter(h=>h.item).length,startHp,targetPctLeft:Math.max(0,hp/maxHp*100),coversTarget:hp<=0,approx,ranks,notes:model.notes||'',
@@ -4291,7 +4306,7 @@ function resolveFight(sides){
   for(const p of S[k].pending)p.first=firsts[p.cast]===p;
  }
  const rankOf=(k,L)=>{const m=S[k].model,key=Object.keys(m.spellKeys||{}).find(x=>m.spellKeys[x]===L);if(key&&Number(S[k].ranks[key+'Rank'])>0)return Number(S[k].ranks[key+'Rank']);
-  const lvl=Math.max(1,Math.min(18,Number(S[k].level)||1));return Math.min(L==='R'?3:5,[...(m.skillOrder||'QWEQQRQWQWRWWEERER').slice(0,lvl)].filter(x=>x===L).length);};
+  const lvl=Math.max(1,Math.min(18,Number(S[k].level)||1));return Math.min(L==='R'?3:5,[...(S[k].order||m.skillOrder||'QWEQQRQWQWRWWEERER').slice(0,lvl)].filter(x=>x===L).length);};
  // A counter's own hits (Poppy W damage, Samira W) happen only when the counter is used.
  for(const k of ['you','enemy']){const C=COUNTERS[S[k].model.portrait]||{};S[k].pool={};
   for(const CL of Object.keys(C)){S[k].pool[CL]=S[k].pending.filter(p=>p.letter===CL&&p.first).sort((a,b)=>a.time-b.time);
@@ -4430,7 +4445,7 @@ function duel(s,itemId){
  if(cap.you&&cap.enemy&&CCD){
   const foeStats=E.threatStats(E.encounter(s).id)||{};
   fight=resolveFight({
-   you:{...cap.you,level:st.level||s.level,name:hero.name,ah:myAh,ranged:hero.melee===false,tenacity:mine0.includes('boot:mercs')?.3:0},
+   you:{...cap.you,order:AB.skillOrderFor?AB.skillOrderFor(hero.id,s.skillOrder):undefined,level:st.level||s.level,name:hero.name,ah:myAh,ranged:hero.melee===false,tenacity:mine0.includes('boot:mercs')?.3:0},
    enemy:{...cap.enemy,level:E.enemyLevel(s),name:E.encounter(s).name,ah:foeAh,ranged:foeStats.melee===false,tenacity:foeItems.includes('boot:mercs')?.3:0}});
  }
  // Runes add their hits and multipliers on the final timing.
@@ -4848,7 +4863,7 @@ const MODEL_BADGE={full:['Modeled','Every combat effect of this item that matter
 function badge(id){const mk=E.itemModel(id),m=MODEL_BADGE[mk];return `<span class="model-badge ${safe(mk)}" title="${safe(m[1])}">${safe(m[0])}</span>`;}
 function itemVisual(id){const item=E.ITEMS[id]||E.ITEMS.none;return `<div class="item-symbol ${item.kind}"><span>${icons[id]||KIND_GLYPH[item.kind]||'✦'}</span>${item.dd?`<img src="${img('item',item.dd)}" loading="lazy" alt="" onerror="window.__labImgFallback(this,'item','${item.dd}')">`:''}</div>`;}
 function toast(msg){let el=$('toast');el.textContent=msg;el.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),3000)}
-const STATE_KEYS=['playerPicked','opponentPicked','enemyItems','build','swapSlot','jungle','player','opponent','level','veigarLevel','enemyLevelLinked','ap','enemyBonusAd','hpPct','q','w','r','eSpell','pSpell','meditate','base','test','qRank','wRank','rRank','eSpellRank','gold','window','ult','e','enemyHpPct','tab','enemyGear','modelOptions','garenW','defUse','zhonyaAt','locketAt','runes','summoners','consumables','inCombat','forceStacks'];
+const STATE_KEYS=['playerPicked','opponentPicked','enemyItems','build','swapSlot','jungle','player','opponent','level','veigarLevel','enemyLevelLinked','ap','enemyBonusAd','hpPct','q','w','r','eSpell','pSpell','meditate','base','test','qRank','wRank','rRank','eSpellRank','gold','window','ult','e','enemyHpPct','tab','enemyGear','modelOptions','garenW','defUse','zhonyaAt','locketAt','runes','summoners','consumables','inCombat','forceStacks','skillOrder'];
 function modelState(){const out={patch:E.PATCH};for(const k of STATE_KEYS)out[k]=s[k];
  return {...out,shieldState:S.shieldState(s.shieldState),physicalFollowUp:S.followUpValue(s.physicalFollowUp),playerRole:Q.normalizeRole(s.playerRole),enemyRole:Q.normalizeRole(s.enemyRole),playerQuest:!!s.playerQuest,enemyQuest:!!s.enemyQuest,playerBoot:Q.normalizeBoot(s.playerBoot),enemyBoot:Q.normalizeBoot(s.enemyBoot),playerTeleportShield:!!s.playerTeleportShield,sharedItems:[...I.normalized(s,E.ITEMS).shared],botBoot:I.normalized(s,E.ITEMS).botBoot};}
 // Normalises any saved/shared/imported state, including v1 (patch 26.21) codes.
@@ -4976,6 +4991,7 @@ function renderAdvancedExtra(enemy,hero){
  if(installedAny('jaksho'))extras.push(`<label class="gear-check"><input type="checkbox" data-adv="inCombat" ${s.inCombat?'checked':''}> Already in combat for 5+ seconds (Jak'Sho Voidborn Resilience)</label>`);
  if(kitHtml)html+=`<div class="adv-group"><div class="adv-title">${safe(hero.name)}'s defenses</div>${kitHtml}<div class="small-note">Ranks follow your level. Pick when you use each one; untargetable moves make the enemy hold their spells.</div></div>`;
  if(extras.length)html+=`<div class="adv-group"><div class="adv-title">Your timing</div>${extras.join('')}</div>`;
+ {const so=skillOrderSelect('id="skillOrderSel" data-skill-order');if(so)html+=`<div class="adv-group"><div class="adv-title">${safe(hero.name)}'s skill order</div><label for="skillOrderSel">Which ability you max first and second (R at 6, 11 and 16)</label>${so}<div class="small-note">Changes your ability ranks in My damage and Duel.</div></div>`;}
  html+=summonersHtml(enemy);
  html+=consumablesHtml(enemy);
  html+=runesHtml(enemy);
@@ -5506,12 +5522,17 @@ function duelVerdict(d){
  if(d.winner==='both')return {cls:'',head:'You trade kills',line:`Both fall at ${t}.`};
  return {cls:'',head:'Nobody falls in 30 s',line:`You have ${fmt(d.yourHp)} HP left, ${foe} has ${fmt(d.foeHp)} HP left.`};
 }
+function skillOrderSelect(attr){const hero=E.player(s);if(!A.canChooseOrder||!A.canChooseOrder(hero.id))return '';
+ const usual=A.maxOrderOf(A.skillOrderFor(hero.id,'auto'));const cur=/^[QWE]{2}$/.test(s.skillOrder||'')?s.skillOrder:'auto';
+ const opts=[['auto',`Usual (${usual.split('').join(' > ')})`],...['QW','QE','WQ','WE','EQ','EW'].map(o=>[o,`Max ${o[0]}, then ${o[1]}`])];
+ return `<select ${attr}>${opts.map(([v,t])=>`<option value="${v}" ${cur===v?'selected':''}>${safe(t)}</option>`).join('')}</select>`;}
 function duelRunesHtml(you,foe){const r=s.runes||{},O2=window.LabOffense;if(!O2||!O2.KEYSTONES)return '';
  const opt=(map,cur,none)=>[['none',none],...Object.entries(map)].map(([v,t])=>`<option value="${safe(v)}" ${cur===v?'selected':''}>${safe(t)}</option>`).join('');
  const ks=v=>typeof v==='string'?v:'none';
  const side=(pre,name)=>{const k=x=>pre?pre+x[0].toUpperCase()+x.slice(1):x;const cur=ks(r[k('keystone')]);
   return `<div class="duel-rune-side"><b>${safe(name)}</b><label><span>Keystone</span><select data-duel-rune="${k('keystone')}">${opt(O2.KEYSTONES,cur,'None / other')}</select></label>
   <label><span>Damage rune</span><select data-duel-rune="${k('damageRune')}">${opt(O2.DAMAGE_RUNES,ks(r[k('damageRune')]),'None')}</select></label>
+  ${!pre&&skillOrderSelect('data-skill-order')?`<label><span>Skill order</span>${skillOrderSelect('data-skill-order')}</label>`:''}
   ${cur==='darkharvest'?`<label><span>Souls</span><select data-duel-rune="${k('harvestSouls')}">${[0,5,10,15,20,30,40,50].map(n=>`<option value="${n}" ${Number(r[k('harvestSouls')]||0)===n?'selected':''}>${n}</option>`).join('')}</select></label>`:''}</div>`;};
  return `<div class="duel-runes">${side('',you)}${side('enemy',foe)}</div>`;}
 // Duel at every level, both champions at the same level, with your current items and runes.
@@ -5742,6 +5763,7 @@ function wire(){
  document.addEventListener('change',e=>{
   const el=e.target;
   if(el?.dataset?.jungle){if(el.dataset.jungle==='pet')setPet(el.value,s.jungle.pet==='none'?0:s.jungle.stage);else setPet(s.jungle.pet,Number(el.value));update();viewInventory();return;}
+  if(el?.hasAttribute?.('data-skill-order')){s.skillOrder=/^[QWE]{2}$/.test(el.value)?el.value:'auto';update();if(document.querySelector('.duel-runes'))viewDuel();return;}
   if(el?.dataset?.duelRune){s.runes={...(s.runes||{}),[el.dataset.duelRune]:el.value};update();viewDuel();return;}
   if(el?.hasAttribute?.('data-enemy-slot')){
    const cur=E.enemyItems(s);cur[Number(el.dataset.enemySlot)]=el.value;s.enemyItems=cur;s.enemyItems=E.enemyItems(s);update();viewEnemyItems();return;

@@ -1872,8 +1872,18 @@ function generic(entry,stats){
   }};
 }
 // Legal default ranks for a model's skill order at a given level.
-function autoRanks(id,level){
- const model=get(id)||MODELS.veigar,order=(model.skillOrder||'QWEQQRQWQWRWWEERER').slice(0,Math.max(1,Math.min(18,Number(level)||1)));
+/* A chosen skill order: "QE" means max Q first, then E (the third ability last), ultimate at 6, 11 and 16.
+ * Levels 1-3 take one point in each basic ability, first the one maxed first. */
+const RLEVELS=new Set([6,11,16]);
+function canChooseOrder(id){const m=get(id);const o=m&&m.skillOrder||'';return o.length>=16&&[...o].filter(x=>x==='R').length===3&&o[5]==='R'&&o[10]==='R'&&o[15]==='R';}
+function skillOrderFor(id,choice){const m=get(id)||MODELS.veigar;
+ if(typeof choice!=='string'||!/^[QWE]{2}$/.test(choice)||choice[0]===choice[1]||!canChooseOrder(id))return m.skillOrder||'QWEQQRQWQWRWWEERER';
+ const third='QWE'.replace(choice[0],'').replace(choice[1],''),seq=[choice[0],choice[1],third],n={Q:0,W:0,E:0};let out='';
+ for(let lv=1;lv<=18;lv++){if(RLEVELS.has(lv)){out+='R';continue;}let pick;if(lv<=3)pick=seq[lv-1];else pick=seq.find(x=>n[x]<5);n[pick]++;out+=pick;}
+ return out;}
+function maxOrderOf(order){const n={Q:0,W:0,E:0},done=[];for(const x of order){if(!(x in n))continue;if(++n[x]===5)done.push(x);}return done.join('');}
+function autoRanks(id,level,choice){
+ const model=get(id)||MODELS.veigar,order=skillOrderFor(id,choice).slice(0,Math.max(1,Math.min(18,Number(level)||1)));
  const inv={};for(const [k,v] of Object.entries(model.spellKeys))inv[v]=k;
  const out={qRank:0,wRank:0,eSpellRank:0,rRank:0};
  for(const letter of order){const key=inv[letter];if(key&&key!=='pSpell'){out[key+'Rank']=(out[key+'Rank']||0)+1;}}
@@ -2037,7 +2047,7 @@ const DEFENSES={
 function defensesFor(id){return DEFENSES[id]||[];}
 function defenseContext(tool,stats,hpNow,foe){const lv=stats.level;return {r:toolRank(tool,lv),level:lv,ap:stats.ap||0,ad:stats.ad||0,bonusAd:stats.bonusAd||0,baseAd:stats.baseAd||0,
  maxHp:stats.maxHp,bonusHp:stats.bonusHp||0,baseHp:stats.baseHp||0,armor:stats.armor||0,bonusArmor:stats.bonusArmor||0,mr:stats.mr||0,bonusMr:stats.bonusMr||0,hp:hpNow,missing:Math.max(0,stats.maxHp-hpNow),foeHp:foe?foe.maxHp+(foe.bonusHp||0):0,foeArmor:foe?foe.armor:0,foeMr:foe?foe.mr:0};}
-const API={MODELS,get,getEvents,generic,autoRanks,byLevel,VERIFIED,RANK_CAP,DEFENSES,defensesFor,defenseContext,toolRank,defenseValue:val};
+const API={MODELS,get,getEvents,generic,autoRanks,skillOrderFor,canChooseOrder,maxOrderOf,byLevel,VERIFIED,RANK_CAP,DEFENSES,defensesFor,defenseContext,toolRank,defenseValue:val};
 root.LabAbilities=API;
 if(typeof module!=='undefined')module.exports=API;
 })(typeof window!=='undefined'?window:globalThis);

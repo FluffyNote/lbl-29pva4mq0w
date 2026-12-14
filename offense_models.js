@@ -103,7 +103,8 @@ function combo(s,itemId){
  if(!target)return {ready:false,reason:'Combo damage needs a modeled opponent as the target.'};
  const st=E.simulate(s,itemId).stats,level=E.clamp(Number(st.level)||Number(s.level)||1,1,18);
  if(!st.adGrowthKnown)return {ready:false,reason:`${hero.name}'s AD growth is not verified in this bundle, so no combo damage is shown.`};
- const sp={level,modelOptions:{},...AB.autoRanks(hero.id,level)};
+ const myOrder=AB.skillOrderFor?AB.skillOrderFor(hero.id,s.skillOrder):model.skillOrder;
+ const sp={level,modelOptions:{},...AB.autoRanks(hero.id,level,s.skillOrder)};
  for(const sl of model.slots||[])sp[sl]=sl!=='pSpell'||!!model.pDefault;
  const ap=st.ap||0;
  const ctx0={level,ap,baseAd:st.baseAd,bonusAd:st.bonusAd,totalAd:st.ad,lethality:st.lethality||0,armorPenPct:st.armorPenPct||0,magicPenFlat:st.magicPenFlat||0,magicPenPct:st.magicPenPct||0,magicAmp:0,targetBonusHp:0,casterBonusHp:st.bonusHp||0,casterArmor:st.armor||0,casterMr:st.mr||0};
@@ -157,7 +158,7 @@ function combo(s,itemId){
  const total=hits.reduce((a,h)=>a+h.damage,0);
  const by={physical:0,magic:0,true:0};for(const h of hits)by[h.type]=(by[h.type]||0)+h.damage;
  // Shown ranks count every skill point, including abilities that deal no modeled damage.
- const order=(model.skillOrder||'QWEQQRQWQWRWWEERER').slice(0,level),cap={Q:5,W:5,E:5,R:3};
+ const order=(myOrder||'QWEQQRQWQWRWWEERER').slice(0,level),cap={Q:5,W:5,E:5,R:3};
  const ranks=['Q','W','E','R'].map(L=>L+' '+Math.min(cap[L],[...order].filter(x=>x===L).length)).join(' · ');
  return {ready:true,player:hero.name,item:(E.ITEMS[itemId]||E.ITEMS.none).name,target,level,ap,ad:st.ad,hits,total,byType:by,
   executed,revivedHp,defenseNotes:D?D.notes:[],itemHits:hits.filter(h=>h.item).length,startHp,targetPctLeft:Math.max(0,hp/maxHp*100),coversTarget:hp<=0,approx,ranks,notes:model.notes||'',
@@ -264,7 +265,7 @@ function resolveFight(sides){
   for(const p of S[k].pending)p.first=firsts[p.cast]===p;
  }
  const rankOf=(k,L)=>{const m=S[k].model,key=Object.keys(m.spellKeys||{}).find(x=>m.spellKeys[x]===L);if(key&&Number(S[k].ranks[key+'Rank'])>0)return Number(S[k].ranks[key+'Rank']);
-  const lvl=Math.max(1,Math.min(18,Number(S[k].level)||1));return Math.min(L==='R'?3:5,[...(m.skillOrder||'QWEQQRQWQWRWWEERER').slice(0,lvl)].filter(x=>x===L).length);};
+  const lvl=Math.max(1,Math.min(18,Number(S[k].level)||1));return Math.min(L==='R'?3:5,[...(S[k].order||m.skillOrder||'QWEQQRQWQWRWWEERER').slice(0,lvl)].filter(x=>x===L).length);};
  // A counter's own hits (Poppy W damage, Samira W) happen only when the counter is used.
  for(const k of ['you','enemy']){const C=COUNTERS[S[k].model.portrait]||{};S[k].pool={};
   for(const CL of Object.keys(C)){S[k].pool[CL]=S[k].pending.filter(p=>p.letter===CL&&p.first).sort((a,b)=>a.time-b.time);
@@ -403,7 +404,7 @@ function duel(s,itemId){
  if(cap.you&&cap.enemy&&CCD){
   const foeStats=E.threatStats(E.encounter(s).id)||{};
   fight=resolveFight({
-   you:{...cap.you,level:st.level||s.level,name:hero.name,ah:myAh,ranged:hero.melee===false,tenacity:mine0.includes('boot:mercs')?.3:0},
+   you:{...cap.you,order:AB.skillOrderFor?AB.skillOrderFor(hero.id,s.skillOrder):undefined,level:st.level||s.level,name:hero.name,ah:myAh,ranged:hero.melee===false,tenacity:mine0.includes('boot:mercs')?.3:0},
    enemy:{...cap.enemy,level:E.enemyLevel(s),name:E.encounter(s).name,ah:foeAh,ranged:foeStats.melee===false,tenacity:foeItems.includes('boot:mercs')?.3:0}});
  }
  // Runes add their hits and multipliers on the final timing.
