@@ -5,8 +5,7 @@
 const NOTES=[
  {version:'0.1.9',date:'2026-12-15',title:'Choose your skill order',notes:[
   'Pick which ability you max first and second (for example "Max E, then Q"), in Duel or in Advanced assumptions. Your ult still levels at 6, 11 and 16, and levels 1 to 3 take one point in each ability.',
-  'Your ability ranks, My damage, Duel and the Every level chart all follow the order you pick. "Usual" keeps the common order for your champion.',
-  'Champions whose ult works differently (such as Jayce, Elise, Nidalee and Karma) keep their usual order.']},
+  'Your ability ranks, My damage, Duel and the Every level chart all follow the order you pick. "Usual" keeps the common order for your champion.']},
  {version:'0.1.8',date:'2026-12-15',title:'Duel at every level',notes:[
   'New in Duel: an Every level chart. It runs the same duel at levels 1 to 18, with both champions at the same level and your current items and runes, and shows who wins at each level and by how much.',
   'A one-line summary says where you win, for example "You win at levels 1–3. Poppy wins at levels 4–18." Tap or hover a bar for the details.']},
