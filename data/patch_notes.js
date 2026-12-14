@@ -3,6 +3,12 @@
  * shown next to it. */
 (function(root){
 const NOTES=[
+ {version:'0.1.6',date:'2026-12-15',title:'Crowd control in duels',notes:[
+  'Stuns, knock-ups, suppression, charm, fear and sleep now stop the other champion: spells they would cast wait until it ends, and their basic attacks during it are lost. Silences stop spells, roots stop dashes, and blinds make basic attacks miss. Durations come from the League Wiki ability data.',
+  'Counters: Poppy W stops the first dash into her (the dash deals nothing, and the dasher is knocked up and cannot dash for 2 seconds). Yasuo W and Samira W block projectiles, including ranged basic attacks.',
+  'Yasuo R now waits for a knock-up, like in the game. Mercury\'s Treads shorten stuns, roots, silences and similar effects by 30%.',
+  'The hit list shows each effect, for example "Shield of Daybreak · stuns 1 s" or "Steadfast Presence stops Yasuo\'s Sweeping Blade".',
+  'Not used: wall stuns (the duel has no terrain) and effects the wiki lists without a duration.']},
  {version:'0.1.5',date:'2026-12-15',title:'Less clutter',notes:[
   'Removed the enemy penetration tick boxes under Advanced assumptions. The enemy\'s items do the same job and more (stats, passives and penetration together). Ticks saved in old links move into the enemy\'s items automatically.',
   'Removed the "4s autos" number from Find your trade-off. Duel now shows real basic attacks between abilities, which tells you much more.',
@@ -11,7 +17,7 @@ const NOTES=[
   'Duel now lasts the whole fight: every ability is cast again as soon as its real cooldown is back (from Riot\'s patch data, at the rank your skill order gives), with basic attacks in between, up to 30 seconds.',
   'Ability haste from items shortens cooldowns for both sides. Yasuo and Yone Q get faster with attack speed, like in the game (down to 1.33 s). Yasuo E waits for its per-target timer before hitting the same champion again.',
   'Hits that come from a second or later cast are marked "again" in the hit list.',
-  'Coming next: crowd control and counters, such as Poppy W stopping dashes and Yasuo Wind Wall blocking projectiles.']},
+  'Crowd control and counters followed in 0.1.6.']},
  {version:'0.1.3',date:'2026-12-14',title:'Ideas you can understand',notes:[
   'Every item idea is numbered 1 to 3 and says why: the enemy\'s damage type and how the item answers it, the extra damage you deal, revives and shields, and whether it matches your build.',
   'Spend smarter now shows only finished items, ranked by what they do in this fight per 1,000 gold, and compares them with the best expensive option (for example: about 89% of what Infinity Edge does here, for 500 g less).',

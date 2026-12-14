@@ -246,3 +246,5 @@ body.focus .hero-section{display:none}body.focus .encounter-bar{min-height:70px}
 .duel-again{font-size:.7em;opacity:.65;margin-left:.35em;text-transform:uppercase;letter-spacing:.04em}
 .duel-haste{font-size:.85rem;opacity:.8;margin:.25rem 0 .75rem}
 .share-link{width:100%;background:#202a3a;color:#e9e4da;border:1px solid #536078;border-radius:9px;padding:10px;font-size:11px;margin-top:4px}
+.duel-row.duel-note{opacity:.85;font-style:italic}
+.duel-row.duel-note .duel-hit{color:#e8c46a}

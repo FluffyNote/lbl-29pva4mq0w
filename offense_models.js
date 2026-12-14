@@ -223,6 +223,101 @@ function extendFight(model,s,base,{ah,as,bonusAsPct,critAvg}){
  }
  return {events:out.sort((a,b)=>a.time-b.time),recasts,autos};
 }
+/* Crowd control and counters (League Wiki ability data, data/ability_cc.js).
+ * Stuns, knock-ups, suppression, charm, fear and sleep stop the target from casting and attacking:
+ * a spell that would start during the effect waits until it ends (and its later casts move with it),
+ * and basic attacks during it are lost. Silence, taunt and berserk stop spells only. Roots and grounding
+ * stop dashes. Blind makes basic attacks miss. Mercury's Treads (30% tenacity) shortens everything except
+ * knock-ups and suppression. Counters: Poppy W stops the first dash in her aura (the dash deals nothing,
+ * the dasher is knocked up 0.5 s and grounded 2 s); Yasuo W and Samira W block projectiles. Crowd control
+ * that needs terrain (wall stuns) is not used, and neither are effects the wiki gives no duration for. */
+const CCD=root.LabCC||(typeof require==='function'?require('./data/ability_cc.js'):null);
+const HARD=new Set(['stun','airborne','suppress','charm','fear','sleep','polymorph']),NOCAST=new Set(['silence','taunt','berserk']);
+const NO_TENACITY=new Set(['airborne','suppress']);
+const CC_WORD={stun:'stuns',airborne:'knocks up',suppress:'suppresses',charm:'charms',fear:'fears',sleep:'puts to sleep',polymorph:'polymorphs',silence:'silences',taunt:'taunts',berserk:'berserks',root:'roots',ground:'grounds',blind:'blinds'};
+// Reactive counters: used when the other side does the thing they stop, if off cooldown.
+const COUNTERS={Poppy:{W:{kind:'dashStop',dur:2,knock:.5,ground:2,name:'Steadfast Presence'}},Yasuo:{W:{kind:'wall',dur:4,name:'Wind Wall'}},Samira:{W:{kind:'wall',dur:.75,name:'Blade Whirl'}}};
+// Steel Tempest / Mortal Steel: only the third cast knocks up.
+const THIRD_ONLY={Yasuo:/tornado|third/i,Yone:/third|knock/i};
+function resolveFight(sides){
+ const names={you:sides.you.name,enemy:sides.enemy.name},notes=[];
+ const S={};
+ for(const k of ['you','enemy']){const d=sides[k],cc=(CCD&&CCD[d.model.portrait])||{};
+  S[k]={...d,cc,hard:0,nocast:0,ground:0,blind:0,wallUntil:-1,counterReady:{},pending:d.events.map((ev,i)=>{
+   const letter=ev.basicAttack&&ev.weave?'A':ev.ability===false&&!ev.basicAttack?'':(d.model.spellKeys&&d.model.spellKeys[ev.stateKey])||'';
+   const recast=(String(ev.id).split('#')[1])||'0';
+   const cast=letter==='Q'&&AS_SCALED_Q[d.model.portrait]?ev.id:letter+'#'+recast;
+   return {ev,time:ev.time,letter,cast,i,blocked:false,done:false};})};
+  // First event of each cast: that is when the cast happens.
+  const firsts={};for(const p of S[k].pending)if(!firsts[p.cast]||p.time<firsts[p.cast].time)firsts[p.cast]=p;
+  for(const p of S[k].pending)p.first=firsts[p.cast]===p;
+ }
+ const rankOf=(k,L)=>{const m=S[k].model,key=Object.keys(m.spellKeys||{}).find(x=>m.spellKeys[x]===L);if(key&&Number(S[k].ranks[key+'Rank'])>0)return Number(S[k].ranks[key+'Rank']);
+  const lvl=Math.max(1,Math.min(18,Number(S[k].level)||1));return Math.min(L==='R'?3:5,[...(m.skillOrder||'QWEQQRQWQWRWWEERER').slice(0,lvl)].filter(x=>x===L).length);};
+ // A counter's own hits (Poppy W damage, Samira W) happen only when the counter is used.
+ for(const k of ['you','enemy']){const C=COUNTERS[S[k].model.portrait]||{};S[k].pool={};
+  for(const CL of Object.keys(C)){S[k].pool[CL]=S[k].pending.filter(p=>p.letter===CL&&p.first).sort((a,b)=>a.time-b.time);
+   for(const p of S[k].pending)if(p.letter===CL){p.done=true;p.blocked=true;}}}
+ const useCounter=(k,CL,t)=>{const p=(S[k].pool[CL]||[]).shift();if(!p)return;for(const q of S[k].pending)if(q.cast===p.cast){q.blocked=false;q.time=t+(q.time-p.time);}};
+ const shift=(k,from,delta,pred)=>{for(const p of S[k].pending)if(!p.done&&p.time>=from-1e-9&&pred(p))p.time+=delta;};
+ let guard=0;
+ while(guard++<2000){
+  let next=null,side=null;
+  for(const k of ['you','enemy'])for(const p of S[k].pending)if(!p.done&&(!next||p.time<next.time))next=p,side=k;
+  if(!next||next.time>=DUEL_LIMIT)break;
+  const X=S[side],o=side==='you'?'enemy':'you',Y=S[o],t=next.time,L=next.letter,isAuto=!!next.ev.basicAttack,isSpell='QWER'.includes(L)&&L!=='';
+  if(isSpell||isAuto){
+   if(t<X.hard-1e-9){if(isAuto){next.done=true;next.blocked=true;continue;}const d=X.hard-t;shift(side,t,d,p=>p.letter===L);continue;}
+   if(isSpell&&t<X.nocast-1e-9){const d=X.nocast-t;shift(side,t,d,p=>p.letter===L);continue;}
+   // Last Breath can only be cast on a knocked-up target: wait for the next own tornado, or skip it.
+   if(X.model.portrait==='Yasuo'&&L==='R'&&next.first&&!(t<=(Y.air||0)+1e-9)){
+    const nextUp=X.pending.filter(p=>!p.done&&p.letter==='Q'&&p.time>=t&&THIRD_ONLY.Yasuo.test(p.ev.title||'')).sort((a,b)=>a.time-b.time)[0];
+    if(nextUp){shift(side,t,nextUp.time+.05-t,p=>p.letter==='R');continue;}
+    for(const p of X.pending)if(p.cast===next.cast&&!p.done){p.done=true;p.blocked=true;}continue;}
+   const dash=isSpell&&X.cc[L]&&X.cc[L].dash;
+   if(dash&&next.first&&t<X.ground-1e-9){const d=X.ground-t;shift(side,t,d,p=>p.letter===L);continue;}
+   // The other side's counters.
+   const C=COUNTERS[Y.model.portrait];
+   if(C){for(const [CL,c] of Object.entries(C)){
+    const rank=rankOf(o,CL);if(!(rank>0)||t<(Y.counterReady[CL]||0)||t<Y.hard)continue;
+    const cd=cooldownOf(Y.model.portrait,CL,rank,Y.ah,0)||20;
+    if(c.kind==='dashStop'&&dash&&next.first){
+     for(const p of X.pending)if(p.cast===next.cast&&!p.done){p.done=true;p.blocked=true;}
+     Y.counterReady[CL]=t+cd;useCounter(o,CL,t);X.hard=Math.max(X.hard,t+c.knock);X.air=Math.max(X.air||0,t+c.knock);X.ground=Math.max(X.ground,t+c.ground);
+     notes.push({side:o,time:t,title:`${c.name} stops ${names[side]}'s ${next.ev.title.split(/ [—·(]/)[0]}: knocked up ${c.knock} s, no dashes for ${c.ground} s`});
+     break;}
+    const proj=isAuto?!!X.ranged:isSpell&&X.cc[L]&&X.cc[L].projectile;
+    if(c.kind==='wall'&&proj&&t>=Y.wallUntil){Y.wallUntil=t+c.dur;Y.counterReady[CL]=t+cd;Y.wallName=c.name;useCounter(o,CL,t);
+     notes.push({side:o,time:t,title:`${c.name} raised (blocks projectiles for ${c.dur} s)`});}
+   }}
+   if(next.done)continue;
+   const proj=isAuto?!!X.ranged:isSpell&&X.cc[L]&&X.cc[L].projectile;
+   if(proj&&t<=Y.wallUntil+1e-9){next.done=true;next.blocked=true;
+    notes.push({side,time:t,title:`${isAuto?'Basic attack':next.ev.title} blocked by ${Y.wallName}`});
+    if(next.first)for(const p of X.pending)if(p.cast===next.cast&&!p.done){p.done=true;p.blocked=true;}
+    continue;}
+   if(isAuto&&t<X.blind-1e-9){next.done=true;next.blocked=true;notes.push({side,time:t,title:'Basic attack misses (blinded)'});continue;}
+  }
+  next.done=true;
+  // Crowd control lands with the first hit of the cast.
+  const data=isSpell&&X.cc[L]&&X.cc[L].cc;
+  const counterOnly=COUNTERS[X.model.portrait]&&COUNTERS[X.model.portrait][L];
+  const third=THIRD_ONLY[X.model.portrait];
+  if(data&&data.length&&next.first&&!counterOnly&&(!(third&&L==='Q')||third.test(next.ev.title||''))){
+   const rank=Math.max(1,rankOf(side,L)),words=[];
+   for(const c of data){let d=Number(c.dur[Math.min(rank,c.dur.length)-1])||0;if(!(d>0))continue;
+    if(Y.tenacity&&!NO_TENACITY.has(c.type))d*=1-Y.tenacity;
+    if(c.type==='airborne')Y.air=Math.max(Y.air||0,t+d);
+    if(HARD.has(c.type))Y.hard=Math.max(Y.hard,t+d);else if(NOCAST.has(c.type))Y.nocast=Math.max(Y.nocast,t+d);
+    else if(c.type==='root'||c.type==='ground')Y.ground=Math.max(Y.ground,t+d);else if(c.type==='blind')Y.blind=Math.max(Y.blind,t+d);else continue;
+    words.push(`${CC_WORD[c.type]||c.type} ${Math.round(d*100)/100} s`);}
+   if(words.length)next.ccText=words.join(', ');
+  }
+ }
+ const out={};
+ for(const k of ['you','enemy'])out[k]=S[k].pending.filter(p=>!p.blocked&&p.time<DUEL_LIMIT).map(p=>({...p.ev,time:+p.time.toFixed(3),title:p.ccText?`${p.ev.title} · ${p.ccText}`:p.ev.title})).sort((a,b)=>a.time-b.time);
+ return {events:out,notes:notes.sort((a,b)=>a.time-b.time)};
+}
 function withFight(make,fn){
  const orig=AB.getEvents;
  AB.getEvents=function(model,st,ap,ctx){const base=orig.call(AB,model,st,ap,ctx);return make(typeof model==='object'&&model?model:AB.get(model),st,base).events;};
@@ -237,11 +332,27 @@ function duel(s,itemId){
  const foeItemAs=E.enemyItems(s).reduce((a,x)=>a+(Number(E.ITEMS[x]&&E.ITEMS[x].as)||0),0);
  const foeBonusAs=t&&t.as?((t.asGrowth||0)*n*(0.7025+0.0175*n)+foeItemAs):0;
  const foeAs=t&&t.as?Math.min(2.5,t.as*(1+foeBonusAs/100)):0;
- const info={you:null,enemy:null};
- const mine=withFight((m,sp,base)=>info.you=extendFight(m,sp,base,{ah:myAh,as:myAs,bonusAsPct:myBonusAs,critAvg:1+(st.crit||0)/100*.75}),()=>combo(s,itemId));
+ const info={you:null,enemy:null},cap={you:null,enemy:null};
+ const foeItems=E.enemyItems(s),mine0=E.INVENTORY.installed(s,itemId,E.ITEMS);
+ const myOpts={ah:myAh,as:myAs,bonusAsPct:myBonusAs,critAvg:1+(st.crit||0)/100*.75},foeOpts={ah:foeAh,as:foeAs,bonusAsPct:foeBonusAs,critAvg:1};
+ // Pass 1: each side's full fight plan (recasts and basic attacks).
+ const plan=(k,opts)=>(m,sp,base)=>{info[k]=extendFight(m,sp,base,opts);cap[k]={model:m,ranks:sp,events:info[k].events};return info[k];};
+ const first=withFight(plan('you',myOpts),()=>combo(s,itemId));
+ if(!first.ready)return {ready:false,reason:first.reason};
+ try{withFight(plan('enemy',foeOpts),()=>E.simulate(s,itemId));}catch(e){}
+ // Pass 2: crowd control and counters move or cancel casts; both sims run again on the new timing.
+ let fight={events:{you:cap.you&&cap.you.events,enemy:cap.enemy&&cap.enemy.events},notes:[]};
+ if(cap.you&&cap.enemy&&CCD){
+  const foeStats=E.threatStats(E.encounter(s).id)||{};
+  fight=resolveFight({
+   you:{...cap.you,level:st.level||s.level,name:hero.name,ah:myAh,ranged:hero.melee===false,tenacity:mine0.includes('boot:mercs')?.3:0},
+   enemy:{...cap.enemy,level:E.enemyLevel(s),name:E.encounter(s).name,ah:foeAh,ranged:foeStats.melee===false,tenacity:foeItems.includes('boot:mercs')?.3:0}});
+ }
+ const use=k=>()=>({events:fight.events[k]||[]});
+ const mine=cap.you?withFight(use('you'),()=>combo(s,itemId)):first;
  if(!mine.ready)return {ready:false,reason:mine.reason};
  let theirs;
- try{theirs=withFight((m,sp,base)=>info.enemy=extendFight(m,sp,base,{ah:foeAh,as:foeAs,bonusAsPct:foeBonusAs,critAvg:1}),()=>E.simulate(s,itemId));}catch(e){theirs=null;}
+ try{theirs=withFight(cap.enemy?use('enemy'):plan('enemy',foeOpts),()=>E.simulate(s,itemId));}catch(e){theirs=null;}
  if(!theirs||!Array.isArray(theirs.events))return {ready:false,reason:'The enemy has no modeled combo for this matchup.'};
  const inc=theirs.events.filter(e=>!e.skipped&&(e.time>0||(e.damage||0)>0)&&Number.isFinite(e.after));
  let youDie=Infinity;
@@ -258,10 +369,12 @@ function duel(s,itemId){
  const label=h=>(h.id&&/^AUTO\d/.test(h.id))||h.title==='Basic attack'?'Basic attack':h.title;
  const timeline=[...youLanded.map(h=>({side:'you',time:h.time,title:label(h),damage:h.damage,hpLeft:h.after,item:!!h.item,recast:/#\d/.test(h.id||'')})),
   ...theyLanded.filter(e=>(e.damage||0)>0).map(e=>({side:'enemy',time:e.time,title:label(e)||e.id,damage:e.damage,hpLeft:Math.max(0,e.after),recast:/#\d/.test(e.id||'')}))].sort((a,b)=>a.time-b.time);
+ for(const n of fight.notes)if(n.time<=end+1e-9)timeline.push({side:n.side,time:n.time,title:n.title,damage:0,hpLeft:null,note:true});
+ timeline.sort((a,b)=>a.time-b.time);
  const autoCount=timeline.filter(x=>x.title==='Basic attack').length;
  return {ready:true,winner,time:Number.isFinite(end)?end:null,yourHp,yourMaxHp:theirs.maxHp,foeHp,foeMaxHp:mine.target.maxHp,timeline,
   cancelledYou:out.length-youLanded.length,cancelledThem:inc.filter(e=>(e.damage||0)>0).length-theyLanded.filter(e=>(e.damage||0)>0).length,autoCount,approx:!!mine.approx,
-  haste:{you:myAh,enemy:foeAh},recasts:{you:info.you?info.you.recasts:0,enemy:info.enemy?info.enemy.recasts:0},limit:DUEL_LIMIT};
+  haste:{you:myAh,enemy:foeAh},ccNotes:fight.notes.length,ccHits:timeline.filter(x=>/ · (stuns|knocks up|suppresses|charms|fears|puts to sleep|polymorphs|silences|taunts|berserks|roots|grounds|blinds) /.test(x.title)).length,recasts:{you:info.you?info.you.recasts:0,enemy:info.enemy?info.enemy.recasts:0},limit:DUEL_LIMIT};
 }
 function duelCompare(s){const current=duel(s,s.base),alternative=duel(s,s.test);
  if(!current.ready)return {ready:false,reason:current.reason};return {ready:true,current,alternative:alternative.ready?alternative:null};}

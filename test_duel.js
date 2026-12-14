@@ -43,3 +43,27 @@ console.log('test_duel: ok',ran,'duels',JSON.stringify(results));
  const C=require('./data/ability_cooldowns.js');assert(Object.keys(C).length>=170&&C.Ahri.Q.length===5);
 }
 console.log('test_duel 0.1.4: ok');
+// 0.1.6: crowd control and counters.
+{
+ const mk=(a,b,lvl=11)=>{const s={...E.DEFAULT,player:a,opponent:b,level:lvl,veigarLevel:lvl,ap:0,enemyBonusAd:0,base:'none',test:'none',hpPct:100,enemyHpPct:100};Object.assign(s,A.autoRanks(b,lvl));return s;};
+ const CC=require('./data/ability_cc.js');assert(Object.keys(CC).length>=150&&CC.Yasuo.E.dash&&CC.Lux.Q.cc[0].type==='root');
+ // Poppy W stops Yasuo's dash.
+ let d=O.duel(mk('yasuo','poppy'),'none');
+ assert(d.timeline.some(h=>h.note&&/Steadfast Presence stops Yasuo's Sweeping Blade/.test(h.title)),'Poppy W stops Yasuo E');
+ // Last Breath only after a knock-up.
+ const tl=d.timeline.filter(h=>h.side==='you');const r=tl.find(h=>/Last Breath/.test(h.title)),q3=tl.find(h=>/tornado/.test(h.title));
+ if(r)assert(q3&&q3.time<=r.time,'Yasuo R waits for a knock-up');
+ // Wind Wall blocks Ahri's projectiles.
+ d=O.duel(mk('ahri','yasuo'),'none');
+ assert(d.timeline.some(h=>h.note&&/blocked by Wind Wall/.test(h.title)),'Wind Wall blocks projectiles');
+ // Garen Q silences: Leona casts nothing during it.
+ d=O.duel(mk('garen','leona'),'none');const sil=d.timeline.find(h=>h.side==='you'&&/silences/.test(h.title));
+ assert(sil,'Garen Q silences');const m=/silences ([0-9.]+) s/.exec(sil.title);const until=sil.time+Number(m[1]);
+ assert(!d.timeline.some(h=>h.side==='enemy'&&!h.note&&h.title!=='Basic attack'&&h.time>sil.time+1e-6&&h.time<until-1e-6),'no Leona spells while silenced');
+ // Mercury's Treads shorten a stun by 30%.
+ const s1=mk('garen','leona');const plain=O.duel(s1,'none').timeline.find(h=>/Shield of Daybreak · stuns/.test(h.title));
+ const s2={...s1,build:['boot:mercs','none','none','none','none','none'],sharedItems:['boot:mercs','none','none','none','none'],swapSlot:1,base:'none'};
+ const merc=O.duel(s2,'none').timeline.find(h=>/Shield of Daybreak · stuns/.test(h.title));
+ if(plain&&merc)assert(/stuns 0.7 s/.test(merc.title)&&/stuns 1 s/.test(plain.title),merc.title+' | '+plain.title);
+}
+console.log('test_duel 0.1.6: ok');

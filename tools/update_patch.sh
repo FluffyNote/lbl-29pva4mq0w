@@ -35,6 +35,7 @@ python3 -I -c 'import json,sys;print("\n".join(sorted(json.load(open(sys.argv[1]
   curl -fsS "https://ddragon.leagueoflegends.com/cdn/$DD/data/en_US/champion/$C.json" -o "$WORK/champs/$C.json" || true
 done
 python3 -I tools/update_cooldowns.py "$WORK/champs" "$DD"
+python3 -I tools/update_cc.py "$WORK/champion.json" "$WORK" "$DD" || echo "Crowd-control data not refreshed; keeping the previous file."
 python3 -I tools/update_assets.py "$DD"
 
 # Version labels (only when the patch actually changed).
