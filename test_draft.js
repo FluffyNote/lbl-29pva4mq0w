@@ -56,6 +56,10 @@ assert.equal(D.rank({role:'top',allies:[],enemies:[]}).picks.length,0);
  const d=D.botDuo({you:['jinx','thresh'],foe:['caitlyn','lux'],minute:15});assert(d.ready&&['you','enemy','none'].includes(d.winner)&&d.left.length===4);
  assert(d.events.every((e,i,a)=>i===0||e.t>=a[i-1].t));
  assert.equal(D.botDuo({you:['jinx'],foe:['caitlyn','lux']}).ready,false);}
+// Rune pages from meta data.
+{const saved=global.LabMeta;require('./data/runes_catalog.js');global.LabMeta={patch:'16.24',games:100,builds:{Malphite:{top:{games:30,winRate:50,items:[],boots:[],runes:[['8400:8437,8446,8444,8242|8000:9111,8014|5008,5008,5011',60,18],['broken',10,3]]}}}};
+ const rp=D.runePages('malphite','top');assert.equal(rp.pages.length,1);assert.equal(rp.pages[0].keystone.name,'Grasp of the Undying');assert.equal(rp.pages[0].secondary.style.name,'Precision');assert.deepEqual(rp.pages[0].shards,['Adaptive Force','Adaptive Force','Health']);
+ assert.equal(D.runePages('garen','top'),null);global.LabMeta=saved;}
 // The real meta file, whatever it holds today.
 {global.LabMeta=REAL_META;assert(REAL_META&&typeof REAL_META.builds==='object');
  for(const [c,ps] of Object.entries(REAL_META.builds))for(const [p,r] of Object.entries(ps)){assert(['top','jungle','mid','bot','support'].includes(p),p);assert(r.games>0&&Array.isArray(r.items));}

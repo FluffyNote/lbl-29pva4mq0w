@@ -348,3 +348,7 @@ body.simple .lab-grid{grid-template-columns:minmax(237px,320px) minmax(0,1fr)}
 .draft-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 14px}
 .duo-events{margin:8px 0;padding-left:18px;font-size:13px}.duo-events li.win{color:#8fd6a3}.duo-events li.loss{color:#f09a9a}
 .duo-left{margin:8px 0}
+.draft-runes .rune-page{margin:8px 0;padding-top:6px;border-top:1px solid #2a3446}.draft-runes .rune-page:first-of-type{border-top:0}
+.rune-head{display:flex;gap:8px;align-items:center}.rune-head b{font-size:13px;color:#eef2f7;display:block}.rune-head small{font-size:11.5px;color:#8f9bb0}
+.rune-head .rune-ic{width:32px;height:32px}.rune-ic{width:16px;height:16px;vertical-align:-3px;margin-right:4px}
+.rune-tree{font-size:12.5px;color:#c9d2df;margin:3px 0}.rune-tree span{color:#e2c98f}

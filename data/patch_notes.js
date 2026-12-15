@@ -3,6 +3,10 @@
  * shown next to it. */
 (function(root){
 const NOTES=[
+ {version:'0.3.2',date:'2026-12-15',title:'Meta rune pages',notes:[
+  'New: "Rune page (high-rank)" under each draft pick: the two rune pages high-rank players use most with that champion in that position this patch, with keystone, both trees, stat shards and how often each page was used. From Riot\'s match data.',
+  'The pick\'s typical setup now shows the high-rank keystone when there is one.',
+  'Rune pages start appearing after the next daily update, once games with rune data are counted.']},
  {version:'0.3.1',date:'2026-12-15',title:'More realistic draft picks',notes:[
   'Fix: Find my best pick, Suggest bans and Suggest my whole team now only suggest champions in their main position or in a position high-rank players really play them in this patch (at least 20 games). Before, Yasuo could top the bot lane list just because he wins a standing 1v1 duel.',
   'Fix: boot upgrades such as Gunmetal Greaves now count as boots in the meta builds, so marksmen get their meta boots after the next daily update.']},

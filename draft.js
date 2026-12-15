@@ -217,6 +217,15 @@ function metaStrength(id,role,laneFoe){const C=byId(),c=C[id];if(!c)return null;
  let lane=null;if(laneFoe&&r&&r.vs){const f=C[laneFoe],v=f&&r.vs[metaKeyOf(f.portrait)];
   if(v&&v[0]>=10){lane={games:v[0],winRate:Math.round(v[1]/v[0]*1000)/10};const lwr=(v[1]+10)/(v[0]+20)*100;score=clamp(.6*score+.4*(50+(lwr-50)*5),0,100);reasons.push(`Meta: wins ${lane.winRate}% of ${v[0]} high-rank games against ${f.name}`);}}
  return {score,games:g,winRate:r?r.winRate:null,pickShare:share,lane,reasons};}
+// Meta rune pages: the two pages high-rank players use most with this champion in this position.
+const RUNES=()=>root.LabRunes||req('./data/runes_catalog.js')||{styles:{},perks:{},shards:{}};
+function runePages(id,role){const c=byId()[id];if(!c)return null;const r=metaRowAny(c.portrait,role),M=META()||{};
+ if(!r||r.games<META_MIN_GAMES||!Array.isArray(r.runes)||!r.runes.length)return null;const R=RUNES();
+ const pages=[];for(const [sig,pct,n] of r.runes){const m=/^(\d+):([\d,]+)\|(\d+):([\d,]+)\|([\d,]+)$/.exec(sig);if(!m)continue;
+  const perk=x=>R.perks[x]?{id:+x,name:R.perks[x].name,icon:R.perks[x].icon}:null,style=x=>R.styles[x]?{id:+x,name:R.styles[x].name,icon:R.styles[x].icon}:null;
+  const prim=m[2].split(',').map(perk),sec=m[4].split(',').map(perk);if(prim.some(x=>!x)||sec.some(x=>!x)||!style(m[1])||!style(m[3]))continue;
+  pages.push({pct,games:n,keystone:prim[0],primary:{style:style(m[1]),runes:prim.slice(1)},secondary:{style:style(m[3]),runes:sec},shards:m[5].split(',').map(x=>R.shards[x]||'Shard '+x)});}
+ return pages.length?{pages,games:r.games,patch:M.patch}:null;}
 /* opts: {role, allies:[ids], enemies:[ids], lane:id or '', exclude:[ids], limit}
  * Returns {picks:[{id,name,score,lane,team,vsTeam,laneRows,vsRows,reasons,setup}], considered, skipped} */
 function realPick(id,role){const d=info(id);if(!d)return false;if(d.pos[0]===POSITIONS[role])return true;const c=byId()[id],r=c&&metaRowAny(c.portrait,role);return !!(r&&r.games>=META_MIN_GAMES);}
@@ -247,7 +256,7 @@ function rank(opts){
   if(loses.length)reasons.push(`Loses 1v1 at minute ${TEAM_MINUTE} against ${loses.join(', ')}`);
   const c=C[id],typ=O.typicalSetup(c.portrait,(E.threatStats(id)||{}).melee,role),b=F.typicalBuild(c.portrait,(E.threatStats(id)||{}).melee,35,E.ITEMS);
   out.push({id,name:c.name,portrait:c.portrait,score,lane:laneRows.length?laneScore:null,team:allies.length?tf.score:null,vsTeam:vsRows.length?vsScore:null,meta:ms?ms.score:null,metaInfo:ms,laneRows,vsRows,reasons,
-   setup:{keystone:typ.keystone,damageRune:typ.damageRune,spells:typ.spells,why:typ.why,items:b.items,boots:b.boots},plan:itemPlan(id,role,allies,enemies)});}
+   runes:runePages(id,role),setup:{keystone:typ.keystone,damageRune:typ.damageRune,spells:typ.spells,why:typ.why,items:b.items,boots:b.boots},plan:itemPlan(id,role,allies,enemies)});}
  out.sort((a,b)=>b.score-a.score);
  return {picks:out.slice(0,opts.limit||5),all:out,lane,considered:pool.length,skipped,role,teamOnly:!enemies.length};
 }
@@ -336,6 +345,6 @@ function botDuo(opts){const C=byId(),you=opts.you||[],foe=opts.foe||[],minute=op
  return {ready:true,minute,level:F.levelAt(minute),winner,time:Math.round(t*10)/10,events,
   left:[...you,...foe].map(id=>({id,name:C[id].name,side:you.includes(id)?'you':'enemy',hpPct:Math.max(0,Math.round(hp[id]/max[id]*100))})),
   rates:Object.fromEntries(Object.entries(rate).map(([k,v])=>[k,Math.round(v)]))};}
-const API={matchup,suggestBans,botDuo,suggestTeam,metaStrength,rank,itemPlan,metaFor,META_MIN_GAMES,duelAt,teamFit,plays,POSITIONS,LANE_MINUTES,TEAM_MINUTE};
+const API={runePages,matchup,suggestBans,botDuo,suggestTeam,metaStrength,rank,itemPlan,metaFor,META_MIN_GAMES,duelAt,teamFit,plays,POSITIONS,LANE_MINUTES,TEAM_MINUTE};
 root.LabDraft=API;if(typeof module!=='undefined')module.exports=API;
 })(typeof window!=='undefined'?window:globalThis);
