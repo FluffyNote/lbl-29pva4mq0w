@@ -468,7 +468,7 @@ function makeTimeline(){const a=result;const svg=$('timeline');
  const tabs=[];const seen=new Set();for(const ev of [...a.current.events.slice(1),...a.test.events.slice(1)].sort((p,q)=>p.time-q.time)){if(seen.has(ev.id)||ev.kind==='tick')continue;seen.add(ev.id);tabs.push(ev);}
  const ticks=a.current.events.some(e=>e.kind==='tick')||a.test.events.some(e=>e.kind==='tick');
  $('eventTabs').innerHTML=tabs.map(ev=>{const c=a.current.events.find(z=>z.id===ev.id);return `<button class="event-tab ${s.activeEvent===ev.id?'active':''} ${ev.approx?'approx':''}" data-action="event" data-event="${safe(ev.id)}" title="${safe(ev.title)}${ev.approx?' (approximate model)':''}">${safe(eventLabel(ev.id))}${ev.approx?'*':''} <span style="opacity:.6;font-weight:400">${c?fmt(c.damage):'—'}</span></button>`}).join('')+(ticks?'<span class="tick-note">+ delayed Death’s Dance ticks</span>':'')||'<span style="font-size:11px;color:#8998aa">No abilities selected. Toggle a spell above.</span>';
- const active=tabs.find(ev=>ev.id===s.activeEvent)||tabs.at(-1);
+ const active=tabs.find(ev=>ev.id===s.activeEvent)||tabs[tabs.length-1];
  if(!active){$('eventDetail').innerHTML=`<span class="detail-icon">✧</span><div>Select an ability to inspect its damage calculation.</div>`;return;}
  const cur=a.current.events.find(ev=>ev.id===active.id),alt=a.test.events.find(ev=>ev.id===active.id);
  const side=(label,e)=>e?`<div class="detail-side"><b>${label}:</b> ${safe(e.detail||'')} <b>${fmt(e.damage)}</b> HP damage.</div>`:`<div class="detail-side"><b>${label}:</b> this hit did not happen in this build.</div>`;
@@ -1621,7 +1621,7 @@ function maybeWhatsNew(){const PN=window.LabPatchNotes;if(!PN)return;const retur
  if(navigator.webdriver&&!localStorage.getItem('lbl:whatsnewTest'))return;
  const list=whatsNewEntries();if(!list.length)return;
  if((window.LabTour&&window.LabTour.active())||!$('modalRoot').hidden){setTimeout(maybeWhatsNew,1500);return;}
- const short=n=>(n.brief&&n.brief.length?n.brief:n.notes.map(x=>x.split(/(?<=\.)\s/)[0]));
+ const short=n=>(n.brief&&n.brief.length?n.brief:n.notes.map(x=>x.replace(/\.\s[\s\S]*$/,'.')));
  $('modalRoot').hidden=false;
  $('modalRoot').innerHTML=`<div class="modal whats-new" role="dialog" aria-modal="true" aria-labelledby="wnTitle"><div class="modal-head"><div><div class="section-label">WHAT'S NEW</div><h2 id="wnTitle">Version ${safe(list[0].version)}</h2></div><button data-action="wn-ok" aria-label="Close">✕</button></div>
  <div class="wn-body">${list.map(n=>`<h3>${safe(n.title)}</h3><ul>${short(n).map(x=>`<li>${safe(x)}</li>`).join('')}</ul>`).join('')}</div>

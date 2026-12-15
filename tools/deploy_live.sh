@@ -24,6 +24,13 @@ if [ -n "$URL" ]; then
     case "$ANSWER" in *'"inGame":'*) break;; esac
   done
   case "$ANSWER" in *'"inGame":'*) ;; *) echo "Live server: the check lookup failed; the site keeps Find my game hidden."; URL="";; esac
+  if [ -n "$URL" ]; then
+    # The server must refuse other websites and bad input, and answer the site's browser pre-check.
+    A="$(curl -s -o /dev/null -w '%{http_code}' -H 'Origin: https://example.com' "$URL/game?id=Hide%20on%20bush%23KR1&region=kr")"
+    B="$(curl -s -o /dev/null -w '%{http_code}' -H 'Origin: https://fluffynote.github.io' "$URL/game?id=bad&region=kr")"
+    C="$(curl -s -o /dev/null -w '%{http_code}' -X OPTIONS -H 'Origin: https://fluffynote.github.io' "$URL/game")"
+    echo "Live server checks: other website $A (want 403), bad Riot ID $B (want 400), browser pre-check $C (want 204)"
+  fi
 fi
 if [ -n "$URL" ]; then
   printf '%s\n%s\n' "/* Live game lookup server address. Written by the \"Publish site\" workflow after it deploys the server; empty until then. */" \

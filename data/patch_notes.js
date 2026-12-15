@@ -3,6 +3,8 @@
  * shown next to it. */
 (function(root){
 const NOTES=[
+ {version:'0.4.1',date:'2026-12-15',quiet:true,title:'Health check',notes:[
+  'Behind the scenes: the site update uses the newest GitHub tools (no more old-version warnings), the live game server is checked for refusing other websites and bad input on every update, and the browser tests allow more time so a slow day can\'t block an update.']},
  {version:'0.4.0',date:'2026-12-15',title:'Enemy ranks and counter picks in Find my game',
   brief:['Find my game now shows each enemy\'s solo queue rank, win rate and top mastery champions.','Counter picks for your lane: the best picks against your lane opponent with these teams.'],notes:[
   'New in Find my game: each enemy player\'s solo queue rank, LP and win rate, and their three highest mastery champions, under their champion. Player names are never shown.',
