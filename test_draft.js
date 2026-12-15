@@ -73,6 +73,17 @@ assert.equal(D.rank({role:'top',allies:[],enemies:[]}).picks.length,0);
  assert(a.alerts.some(x=>x.name==='Garen'&&/Now played/.test(x.notes[0])));
  global.LabMetaPrev={patch:null,builds:{}};assert.equal(D.patchAlerts().ready,false);
  global.LabMeta=savedM;global.LabMetaPrev=savedP;}
+// Smart search phrases.
+{const S=require('./smart_search.js');const t=(q,me,foe,role)=>{const r=S.parse(q);assert.equal(r.me,me,q+' me');assert.equal(r.foe,foe,q+' foe');if(role!==undefined)assert.equal(r.role||r.foeRole,role,q+' role');};
+ t('Ahri mid vs Zed','ahri','zed','mid');t('Zed against Ahri','zed','ahri');t("I'm Ahri, he's Zed",'ahri','zed');t("Im zed she's ahri",'zed','ahri');
+ t('mf bot against jinx','missfortune','jinx','bot');t('Yasou vs yone','yasuo','yone');t('what counters yasuo',null,'yasuo');t('j4 jungle into lee sin','jarvaniv','leesin','jungle');
+ t('playing jinx, enemy is caitlyn','jinx','caitlyn');t('how do i beat zed as ahri','ahri','zed');t('cait vs ez adc','caitlyn','ezreal','bot');t('tf mid','twistedfate',null,'mid');
+ assert(S.parse('xqzzy').unknown[0].closest.length>0);assert.equal(S.parse('Yasou vs yone').typos[0].id,'yasuo');}
+// Matchup items, plain labels, counters and builds by minute.
+{const m=D.matchupItems('malphite','darius','top');assert(m.core&&m.alt&&m.core.id!==m.alt.id);
+ assert.deepEqual(D.plainLabels({points:[{minute:3,score:30},{minute:6,score:30},{minute:9,score:30},{minute:25,score:60},{minute:30,score:62},{minute:35,score:64}],spikes:[]}).slice(0,1),['Scales late']);
+ const c=D.counters('darius','top');assert(c.checked>5&&c.trouble.every(x=>x.score<0)&&c.easy.every(x=>x.score>0));
+ const b5=D.buildAt('darius','top',5),b25=D.buildAt('darius','top',25);assert(b25.items.length>b5.items.length&&b25.level>b5.level);}
 // The real meta file, whatever it holds today.
 {global.LabMeta=REAL_META;assert(REAL_META&&typeof REAL_META.builds==='object');
  for(const [c,ps] of Object.entries(REAL_META.builds))for(const [p,r] of Object.entries(ps)){assert(['top','jungle','mid','bot','support'].includes(p),p);assert(r.games>0&&Array.isArray(r.items));}

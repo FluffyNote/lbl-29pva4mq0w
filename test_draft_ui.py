@@ -8,7 +8,7 @@ with sync_playwright() as p:
     b=p.chromium.launch(headless=True,executable_path=(os.environ.get('CHROMIUM_PATH') or None),args=['--no-sandbox','--disable-gpu'])
     for vp in [{'width':1280,'height':900},{'width':390,'height':844}]:
         ctx=b.new_context(viewport=vp,service_workers='block');pg=ctx.new_page();errors=[];pg.on('pageerror',lambda e:errors.append(str(e)))
-        pg.add_init_script("localStorage.setItem('lbl:mode','full');localStorage.setItem('lbl:tour','1');")
+        pg.add_init_script("localStorage.setItem('lbl:mode','full');localStorage.setItem('lbl:tour','1');localStorage.setItem('lbl:draftMode','draft');")
         pg.goto(URL);pg.wait_for_function('!!window.__LAB_TEST__',timeout=30000)
         pg.locator('.rail-link[data-view="draft"]').click()
         pg.wait_for_selector('#draftPanel',state='visible',timeout=15000)

@@ -40,7 +40,7 @@ const MODEL_BADGE={full:['Modeled','Every combat effect of this item that matter
 function badge(id){const mk=E.itemModel(id),m=MODEL_BADGE[mk];return `<span class="model-badge ${safe(mk)}" title="${safe(m[1])}">${safe(m[0])}</span>`;}
 function itemVisual(id){const item=E.ITEMS[id]||E.ITEMS.none;return `<div class="item-symbol ${item.kind}"><span>${icons[id]||KIND_GLYPH[item.kind]||'✦'}</span>${item.dd?`<img src="${img('item',item.dd)}" loading="lazy" alt="" onerror="window.__labImgFallback(this,'item','${item.dd}')">`:''}</div>`;}
 function toast(msg){let el=$('toast');el.textContent=msg;el.classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove('show'),3000)}
-const STATE_KEYS=['playerPicked','opponentPicked','enemyItems','build','swapSlot','jungle','player','opponent','level','veigarLevel','enemyLevelLinked','ap','enemyBonusAd','hpPct','q','w','r','eSpell','pSpell','meditate','base','test','qRank','wRank','rRank','eSpellRank','gold','window','ult','e','enemyHpPct','tab','enemyGear','modelOptions','garenW','defUse','zhonyaAt','locketAt','runes','summoners','consumables','inCombat','forceStacks','skillOrder'];
+const STATE_KEYS=['autoSig','autoInfo','playerPicked','opponentPicked','enemyItems','build','swapSlot','jungle','player','opponent','level','veigarLevel','enemyLevelLinked','ap','enemyBonusAd','hpPct','q','w','r','eSpell','pSpell','meditate','base','test','qRank','wRank','rRank','eSpellRank','gold','window','ult','e','enemyHpPct','tab','enemyGear','modelOptions','garenW','defUse','zhonyaAt','locketAt','runes','summoners','consumables','inCombat','forceStacks','skillOrder'];
 function modelState(){const out={patch:E.PATCH};for(const k of STATE_KEYS)out[k]=s[k];
  return {...out,shieldState:S.shieldState(s.shieldState),physicalFollowUp:S.followUpValue(s.physicalFollowUp),playerRole:Q.normalizeRole(s.playerRole),enemyRole:Q.normalizeRole(s.enemyRole),playerQuest:!!s.playerQuest,enemyQuest:!!s.enemyQuest,playerBoot:Q.normalizeBoot(s.playerBoot),enemyBoot:Q.normalizeBoot(s.enemyBoot),playerTeleportShield:!!s.playerTeleportShield,sharedItems:[...I.normalized(s,E.ITEMS).shared],botBoot:I.normalized(s,E.ITEMS).botBoot};}
 // Normalises any saved/shared/imported state, including v1 (patch 26.21) codes.
@@ -72,7 +72,7 @@ function fixState(raw){
 function adopt(data){s={...E.DEFAULT,sharedItems:I.EMPTY()};for(const k of Object.keys(E.DEFAULT))if(Object.hasOwn(data,k))s[k]=data[k];for(const k of ['playerPicked','opponentPicked'])if(Object.hasOwn(data,k))s[k]=data[k]!==false;for(const k of ['build','swapSlot','jungle'])if(Object.hasOwn(data,k))s[k]=data[k];fixState(data);}
 function encodeState(a){return btoa(unescape(encodeURIComponent(JSON.stringify(a)))).replace(/=/g,'').replace(/\+/g,'-').replace(/\//g,'_');}
 function decodeState(st){try{return JSON.parse(decodeURIComponent(escape(atob(st.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-st.length%4)%4)))))}catch{return null}}
-function restoreState(){try{let hash=location.hash;let v=hash.startsWith('#experiment=')?decodeState(hash.slice(12)):null;if(!v){v=JSON.parse(localStorage.getItem('lbl:last')||'null');if(v&&typeof v==='object'&&!Object.hasOwn(v,'playerPicked'))v=null;}if(v&&typeof v==='object')adopt(v);}catch{}}
+function restoreState(){try{let hash=location.hash;let v=hash.startsWith('#experiment=')?decodeState(hash.slice(12)):null;if(!v){v=JSON.parse(localStorage.getItem('lbl:last')||'null');if(v&&typeof v==='object'&&!Object.hasOwn(v,'playerPicked'))v=null;}if(v&&typeof v==='object'){adopt(v);if(hash.startsWith('#experiment='))s.autoSig=autoSigNow();}}catch{}}
 // Your build never changes when you compare: the compared slot's item is "current", the
 // experiment replaces only that slot, and the other slots count for both results.
 function midReserved(slot){return I.midBoot(s)!=='none'&&slot===5;}
@@ -368,22 +368,44 @@ function viewMode(){let m=null;try{m=localStorage.getItem('lbl:mode');}catch{}
 function applyMode(m){document.body.classList.toggle('simple',m==='simple');const b=$('modeToggle');if(b)b.innerHTML=m==='simple'?'Full lab <span>↗</span>':'Simple view <span>↙</span>';}
 let simpleTimer=null;
 function scheduleSimple(){if(!document.body.classList.contains('simple'))return;clearTimeout(simpleTimer);simpleTimer=setTimeout(renderSimple,60);}
+// Simple view: only the two champions are needed. Items, levels and roles fill in for the chosen game
+// minute from high-rank builds (or the class rule of thumb), once per change of champion, position or
+// minute; "Customize everything" opens the full editor with all of it still editable.
+function simplePrefs(){return loadJson('lbl:simple',{minute:15,role:'',auto:true});}
+function guessRole(id){const DR=window.LabDraft;if(!DR)return 'mid';const d=(window.LabDraftData||{})[(E.ROSTER_LIST.find(c=>c.id===id)||{}).portrait];const m={Top:'top',Jungle:'jungle',Middle:'mid',Bottom:'bot',Support:'support'};return d&&m[d.pos[0]]||'mid';}
+// A shared link or favorite keeps its own items and levels: mark it as already filled in.
+function autoSigNow(){const p=simplePrefs();return [s.player,s.opponent,p.minute,p.role||guessRole(s.player)].join('|');}
+function maybeAutoFill(){if(!document.body.classList.contains('simple'))return;if(s.playerPicked===false||s.opponentPicked===false)return;
+ const p=simplePrefs();if(!p.auto)return;const DR=window.LabDraft;if(!DR||!DR.buildAt)return;
+ const role=p.role||guessRole(s.player),sig=autoSigNow();if(s.autoSig===sig)return;
+ const a=DR.buildAt(s.player,role,p.minute),b=DR.buildAt(s.opponent,role,p.minute);if(!a||!b)return;
+ const build=[...a.items,...(a.boots?['boot:'+a.boots]:[])];while(build.length<6)build.push('none');
+ s.base=build[0];s.sharedItems=build.slice(1);s.build=build.slice(0,6);s.swapSlot=0;
+ const foe=[...b.items,...(b.boots?['boot:'+b.boots]:[])];while(foe.length<E.ENEMY_SLOTS)foe.push('none');s.enemyItems=foe.slice(0,E.ENEMY_SLOTS);
+ const L=Math.min(a.level,Q.status(s,'player').maxLevel||18);s.level=L;s.veigarLevel=L;s.enemyLevelLinked=true;s.playerRole=role;s.enemyRole=role;
+ s.runes={...(s.runes||{}),keystone:'auto'};s.summoners={};
+ Object.assign(s,autoRanks());s.autoSig=sig;s.autoInfo={minute:p.minute,role,you:a.source,foe:b.source,games:a.games||0,patch:a.patch||b.patch||''};}
 function renderSimple(){const box=$('simplePanel');if(!box||!document.body.classList.contains('simple'))return;
  if(s.playerPicked===false||s.opponentPicked===false){box.innerHTML='';return;}
  const you=E.player(s).name,foe=E.encounter(s).name;let burst='',duel=null;
  try{const a=E.getSupport(s).ready?E.evaluate(s):null;if(a)burst=a.current.dead?`You fall to ${foe}'s full burst.`:`You survive ${foe}'s full burst with ${fmt(Math.max(0,a.current.hp))} HP.`;}catch{}
  try{duel=O.duelCompare(s);}catch{duel=null;}
  const v=duel&&duel.ready?duelVerdict(duel.current):null;
- box.innerHTML=`<div class="section-label">THE VERDICT</div>
+ const sp=simplePrefs(),RN={top:'Top',jungle:'Jungle',mid:'Mid',bot:'Bot',support:'Support'},role=sp.role||guessRole(s.player),info=s.autoInfo;
+ const setup=`<div class="simple-setup"><label>Position <select data-simple="role" aria-label="Your position"><option value="">Auto (${RN[guessRole(s.player)]})</option>${Object.entries(RN).map(([k,v])=>`<option value="${k}" ${sp.role===k?'selected':''}>${v}</option>`).join('')}</select></label>
+  <label>Game minute <select data-simple="minute" aria-label="Game minute">${[5,8,10,12,15,20,25,30,35].map(m=>`<option value="${m}" ${Number(sp.minute)===m?'selected':''}>Minute ${m}</option>`).join('')}</select></label>
+  <label class="simple-auto"><input type="checkbox" data-simple="auto" ${sp.auto?'checked':''}> Fill in items and levels for me</label></div>
+  ${sp.auto&&info?`<p class="simple-note">Filled in for minute ${info.minute} (level ${s.level}, ${RN[info.role]}): ${safe(you)} with ${info.you==='meta'?`the high-rank build (patch ${safe(info.patch)})`:'the usual build for its class'}, ${safe(foe)} with ${info.foe==='meta'?'the high-rank build':'the usual build for its class'}. Change any of it under Your items and Enemy items.</p>`:''}`;
+ box.innerHTML=setup+`<div class="section-label">THE VERDICT</div>
  <h2 class="simple-title">${safe(you)} vs ${safe(foe)} <small>level ${s.level}${E.enemyLevel(s)!==s.level?' vs '+E.enemyLevel(s):''}</small></h2>
  ${v?`<div class="duel-card simple-card"><small>1 v 1 DUEL · YOUR BUILD</small><strong class="${v.cls}">${safe(v.head)}</strong><span>${safe(v.line)}</span></div>`:`<p class="disc-lead">${safe((duel&&duel.reason)||'A duel is not available for this matchup yet.')}</p>`}
  ${burst?`<p class="simple-burst">${safe(burst)}</p>`:''}
  <div class="simple-actions"><button class="button-primary" data-action="duel">See the fight hit by hit</button><button class="button-secondary" data-action="share-image">Share as image</button><button class="button-secondary" data-action="fav-save">★ Save matchup</button><button class="button-secondary" data-action="inventory">Your items</button><button class="button-secondary" data-action="enemy-items">Enemy items</button></div>
  <div id="simpleLevels"></div>
- <button class="simple-more" data-action="toggle-mode">More: compare items, item ideas, survival details →</button>`;
+ <button class="simple-more" data-action="toggle-mode">Customize everything: items, runes, levels, compare items →</button>`;
  setTimeout(()=>{const l=$('simpleLevels');if(l&&document.body.classList.contains('simple'))l.innerHTML=levelChartHtml();},0);}
 function update(){
- sanitizeQuestState();persist();setInputs();
+ maybeAutoFill();sanitizeQuestState();persist();setInputs();
  {const ready=s.playerPicked!==false&&s.opponentPicked!==false;
   $('pickFirst').hidden=ready;document.querySelector('.lab-grid').hidden=!ready;document.querySelector('.intent').hidden=!ready;{const bb=document.querySelector('.bottom-band');if(bb)bb.hidden=!ready;}
   const pb=$('pickPlayerBtn'),ob=$('pickOpponentBtn');
@@ -563,13 +585,98 @@ const DRAFT_KEY='lbl:draft';let draftResult=null;
 function loadDraft(){let d={};try{d=JSON.parse(localStorage.getItem(DRAFT_KEY)||'{}')||{};}catch{}const ids=new Set(E.ROSTER_LIST.map(c=>c.id));const fix=(a,n)=>Array.from({length:n},(_,i)=>ids.has(a&&a[i])?a[i]:'');
  return {role:['top','jungle','mid','bot','support'].includes(d.role)?d.role:'mid',allies:fix(d.allies,4),enemies:fix(d.enemies,5),lane:ids.has(d.lane)?d.lane:''};}
 function saveDraft(d){try{localStorage.setItem(DRAFT_KEY,JSON.stringify(d));}catch{}}
-const DRAFT_MODES={draft:'Draft',matchup:'Matchup',duo:'Bot lane 2v2',spikes:'Power spikes',alerts:'Patch alerts'};
-function draftMode(){try{const m=localStorage.getItem('lbl:draftMode');return DRAFT_MODES[m]?m:'draft';}catch{return 'draft';}}
+const DRAFT_MODES={quick:'Quick pick',draft:'Full draft',duo:'Bot lane 2v2',alerts:'Patch alerts'};
+function draftMode(){try{const m=localStorage.getItem('lbl:draftMode');return DRAFT_MODES[m]?m:m===null?'quick':'draft';}catch{return 'draft';}}
 function draftTabs(){const m=draftMode();return `<div class="draft-tabs" role="tablist">${Object.entries(DRAFT_MODES).map(([k,v])=>`<button role="tab" aria-selected="${m===k}" class="draft-role ${m===k?'active':''}" data-action="draft-mode" data-mode="${k}">${v}</button>`).join('')}</div>`;}
 const champOptions=(cur,label)=>`<option value="">${safe(label)}</option>${[...E.ROSTER_LIST].sort((a,b)=>a.name.localeCompare(b.name)).map(c=>`<option value="${safe(c.id)}" ${cur===c.id?'selected':''}>${safe(c.name)}</option>`).join('')}`;
 function loadJson(k,def){try{return {...def,...(JSON.parse(localStorage.getItem(k)||'{}')||{})};}catch{return def;}}
 function saveJson(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch{}}
 let muResult=null,duoResult=null;
+// ---- Quick pick: your position and the enemy, one clear answer. ----
+let quickResult=null;
+function quickView(P){const q=loadJson('lbl:quick',{role:'mid',foe:''}),RN=POOL_ROLES;
+ P.innerHTML=`<div class="section-label">DRAFT HELPER / QUICK PICK</div>${draftTabs()}<h1>What should I pick<br><em>against them?</em></h1>
+ <p class="disc-lead">Two choices: your position and the enemy you'll face. You get one pick with its runes and items. Everything else is one tap away under "More".</p>
+ <div class="draft-form"><div class="draft-col"><b>Your position</b><div class="draft-roles">${Object.entries(RN).map(([k,v])=>`<button class="draft-role ${q.role===k?'active':''}" data-action="quick-role" data-role="${k}">${v}</button>`).join('')}</div>
+ <b>The enemy</b><select data-quick="foe" aria-label="The enemy champion">${champOptions(q.foe,'Enemy champion')}</select></div></div>
+ <div class="disc-buttons"><button class="button-primary" data-action="quick-run" ${q.foe?'':'disabled'}>Show my pick</button></div><div id="draftResults">${quickResult?quickHtml(quickResult):''}</div>`;}
+function runQuick(){const q=loadJson('lbl:quick',{role:'mid',foe:''}),DR=window.LabDraft;if(!DR||!q.foe)return;const box=$('draftResults');if(box)box.innerHTML='<p class="disc-lead">Checking every champion for this position…</p>';
+ setTimeout(()=>{try{quickResult=DR.rank({role:q.role,allies:[],enemies:[q.foe],lane:q.foe,limit:3,pool:poolFor(q.role)});quickResult.foe=q.foe;}catch(e){quickResult={picks:[],foe:q.foe};}if($('draftResults'))$('draftResults').innerHTML=quickHtml(quickResult);},30);}
+function quickHtml(r){if(!r.picks.length)return '<p class="disc-caveat">No pick could be scored against this champion in this position.</p>';const C={};for(const c of E.ROSTER_LIST)C[c.id]=c;
+ const p=r.picks[0],items=(p.plan&&p.plan.slots||[]).map(x=>safe(x.name)).join(' → '),ks=p.runes?p.runes.pages[0].keystone.name:(window.LabOffense.KEYSTONES[p.setup.keystone]||'');
+ draftResult=r;
+ return `<div class="quick-card"><img class="roster-face" src="${img('champion',p.portrait)}" alt=""><div><small>YOUR PICK</small><strong>${safe(p.name)}</strong><span>${safe(p.reasons[0]||'')}</span></div></div>
+ <p class="draft-setup"><b>Runes:</b> ${safe(ks)} · ${safe(p.setup.spells.map(x=>window.LabOffense.SPELLS[x]).join(' + '))}<br><b>Items:</b> ${items}</p>
+ ${r.picks.length>1?`<p class="draft-setup"><b>Also good:</b> ${r.picks.slice(1).map(x=>safe(x.name)).join(', ')}</p>`:''}
+ <div class="disc-buttons"><button class="button-secondary" data-action="draft-open" data-id="${safe(p.id)}">Open in the lab vs ${safe(C[r.foe].name)}</button><button class="button-secondary" data-action="champ-open" data-id="${safe(p.id)}">${safe(p.name)}'s page</button></div>
+ <details class="quick-more"><summary>More: why, scores, items and runes in detail</summary>${draftResultsHtml(r)}</details>`;}
+
+// ---- Smart search: plain phrases, nicknames and typos; matchups show the two items to compare right away. ----
+const smartState={};
+function renderSmart(boxId){const box=$(boxId);if(!box||!window.LabSmartSearch)return;if(box.dataset.ready)return;box.dataset.ready='1';
+ box.innerHTML=`<label class="smart-label" for="${boxId}Input">Ask in your own words</label><div class="smart-row"><input id="${boxId}Input" class="smart-input" data-smart="${boxId}" type="search" autocomplete="off" spellcheck="false" placeholder="Try: Ahri mid vs Zed · I'm Garen, he's Darius · counter Yasuo"></div><div class="smart-out" id="${boxId}Out" aria-live="polite"></div>`;}
+let smartTimer=null;
+function smartInput(el){clearTimeout(smartTimer);smartTimer=setTimeout(()=>smartRun(el.dataset.smart,el.value),250);}
+function smartRun(boxId,text){const out=$(boxId+'Out');if(!out)return;const t=String(text||'').trim();if(!t){out.innerHTML='';return;}
+ const SS=window.LabSmartSearch,DR=window.LabDraft,C={};for(const c of E.ROSTER_LIST)C[c.id]=c;const r=SS.parse(t);smartState[boxId]=r;
+ const RN=POOL_ROLES,role=r.role||r.foeRole||(r.me?guessRole(r.me):r.foe?guessRole(r.foe):'mid');
+ const typo=r.typos.length?`<p class="smart-note">Read ${r.typos.map(x=>`"${safe(x.word)}" as ${safe(C[x.id].name)}`).join(', ')}.</p>`:'';
+ const unk=r.unknown.length&&r.intent!=='matchup'?`<p class="smart-note">Didn't recognise ${r.unknown.slice(0,2).map(u=>`"${safe(u.word)}" (closest: ${u.closest.map(c=>`<button class="link-btn" data-action="smart-fix" data-box="${boxId}" data-word="${safe(u.word)}" data-id="${safe(c.id)}">${safe(c.name)}</button>`).join(', ')})`).join('; ')}.</p>`:'';
+ if(r.intent==='none'){out.innerHTML=typo+(unk||'<p class="smart-note">Name a champion, for example "Jinx bot vs Caitlyn".</p>');return;}
+ if(r.intent==='champion'){out.innerHTML=typo+unk+`<div class="smart-card"><img class="roster-face" src="${img('champion',C[r.me].portrait)}" alt=""><div><strong>${safe(C[r.me].name)}</strong><span>Add who you're facing for a matchup, like "${safe(C[r.me].name)} vs Zed".</span></div></div><div class="disc-buttons"><button class="button-secondary" data-action="champ-open" data-id="${safe(r.me)}">${safe(C[r.me].name)}'s page</button></div>`;return;}
+ if(r.intent==='counter'){out.innerHTML=typo+unk+'<p class="smart-note">Finding picks against '+safe(C[r.foe].name)+'…</p>';
+  setTimeout(()=>{let q;try{q=DR.rank({role,allies:[],enemies:[r.foe],lane:r.foe,limit:3,pool:poolFor(role)});}catch(e){q=null;}
+   out.innerHTML=typo+unk+(q&&q.picks.length?`<p class="smart-head">Best ${RN[role]} picks against <b>${safe(C[r.foe].name)}</b></p><div class="team-rows">${q.picks.map(p=>`<div class="team-row"><img class="roster-face" src="${img('champion',p.portrait)}" alt=""><div class="team-main"><strong>${safe(p.name)}</strong><span>${safe(p.reasons[0]||'')}</span></div></div>`).join('')}</div>
+    <div class="disc-buttons"><button class="button-secondary" data-action="smart-quick" data-role="${role}" data-foe="${safe(r.foe)}">Open in Quick pick</button></div>`:'<p class="smart-note">No pick could be scored here.</p>');},20);return;}
+ // Matchup: the two items to compare, decided by the engine where the fight is modeled.
+ out.innerHTML=typo+'<p class="smart-note">Comparing items…</p>';
+ setTimeout(()=>{out.innerHTML=typo+smartMatchupHtml(r.me,r.foe,role);},20);}
+function compareInEngine(me,foe,role,a,b,minute){const DR=window.LabDraft;const ba=DR.buildAt(me,role,minute),bb=DR.buildAt(foe,role,minute);
+ const rest=[...ba.items.filter(x=>x!==a&&x!==b),...(ba.boots?['boot:'+ba.boots]:[])];const build=[a,...rest];while(build.length<6)build.push('none');
+ const foeItems=[...bb.items,...(bb.boots?['boot:'+bb.boots]:[])];while(foeItems.length<E.ENEMY_SLOTS)foeItems.push('none');
+ const st={...s,player:me,opponent:foe,playerPicked:true,opponentPicked:true,level:ba.level,veigarLevel:ba.level,enemyLevelLinked:true,playerRole:role,enemyRole:role,base:a,test:b,build:build.slice(0,6),sharedItems:build.slice(1,6),swapSlot:0,enemyItems:foeItems.slice(0,E.ENEMY_SLOTS),hpPct:100,enemyHpPct:100,runes:{keystone:'auto'},summoners:{},enemyGear:[],modelOptions:{},defUse:{},zhonyaAt:'none',locketAt:'none',garenW:'none',autoSig:'x'};
+ Object.assign(st,A.autoRanks(foe,ba.level));
+ let burst=null,duel=null;try{if(E.getSupport(st).ready){const ev=E.evaluate(st);burst={a:ev.current,b:ev.test};}}catch(e){burst=null;}
+ try{const d=O.duelCompare(st);if(d&&d.ready)duel={a:d.current,b:d.alternative};}catch(e){duel=null;}
+ return {st,burst,duel,level:ba.level};}
+function smartMatchupHtml(me,foe,role){const DR=window.LabDraft,C={};for(const c of E.ROSTER_LIST)C[c.id]=c;const RN=POOL_ROLES;
+ const mi=DR.matchupItems(me,foe,role);if(!mi)return '<p class="smart-note">No items could be suggested for this matchup.</p>';
+ const minute=15,head=`<p class="smart-head"><b>${safe(C[me].name)}</b> (${RN[role]}) vs <b>${safe(C[foe].name)}</b>: compare these two items at minute ${minute}</p>`;
+ if(!mi.alt)return head+`<p class="smart-note">${safe(mi.core.name)} is the clear first item here: ${safe(mi.core.why)}.</p>`;
+ const res=compareInEngine(me,foe,role,mi.core.id,mi.alt.id,minute);smartState.last={me,foe,role,a:mi.core.id,b:mi.alt.id,st:res.st};
+ const verdict=(d,b)=>{const out=[];if(d)out.push(d.winner==='you'?`wins the 1v1 (${Math.round(d.yourHp/d.yourMaxHp*100)}% health left)`:d.winner==='enemy'?`loses the 1v1 (${safe(C[foe].name)} keeps ${Math.round(d.foeHp/d.foeMaxHp*100)}%)`:'the 1v1 is even');
+  if(b)out.push(b.dead?`dies to ${safe(C[foe].name)}'s full burst`:`survives the full burst with ${fmt(Math.max(0,b.hp))} HP`);return out.length?out.join(', '):'not modeled for this pair';};
+ const card=(x,d,b,tag)=>`<div class="smart-item">${itemVisual(x.id)}<div><small>${tag}</small><strong>${safe(x.name)}</strong><span>${safe(x.why)}</span><em>With it: ${verdict(d,b)}.</em></div></div>`;
+ return head+`<div class="smart-items">${card(mi.core,res.duel&&res.duel.a,res.burst&&res.burst.a,'USUAL FIRST ITEM')}${card(mi.alt,res.duel&&res.duel.b,res.burst&&res.burst.b,'AGAINST '+C[foe].name.toUpperCase())}</div>
+ <p class="smart-note">Both at level ${res.level} with the rest of the usual build for minute ${minute}. Results come from this site's duel and burst models; "not modeled" means that part isn't simulated for this pair.</p>
+ <div class="disc-buttons"><button class="button-primary" data-action="smart-lab">Open this comparison in the lab</button><button class="button-secondary" data-action="smart-quick" data-role="${role}" data-foe="${safe(foe)}">Quick pick vs ${safe(C[foe].name)}</button><button class="button-secondary" data-action="champ-open" data-id="${safe(me)}">${safe(C[me].name)}'s page</button></div>`;}
+
+// ---- Champion pages: build, runes, power, counters and matchups for one champion. ----
+let champSpike=null;
+function champView(){const P=$('champPanel');if(!P)return;const c=loadJson('lbl:champ',{id:'',role:''}),DR=window.LabDraft,C={};for(const x of E.ROSTER_LIST)C[x.id]=x;
+ P.innerHTML=`<div class="section-label">CHAMPIONS</div><h1>Look up<br><em>any champion.</em></h1><section class="smart-search panel" id="smartChamp"></section>
+ <div class="draft-form"><div class="draft-col"><b>Champion</b><select data-champ="id" aria-label="Champion">${champOptions(c.id,'Choose a champion')}</select></div></div><div id="champBody"></div>`;
+ renderSmart('smartChamp');if(c.id&&C[c.id])champBody(c.id,c.role);}
+function champBody(id,roleIn){const DR=window.LabDraft,C={};for(const x of E.ROSTER_LIST)C[x.id]=x;const ch=C[id],RN=POOL_ROLES,box=$('champBody');if(!box||!ch)return;
+ const d=(window.LabDraftData||{})[ch.portrait]||{pos:[]},map={Top:'top',Jungle:'jungle',Middle:'mid',Bottom:'bot',Support:'support'};
+ const roles=[...new Set([...d.pos.map(p=>map[p]).filter(Boolean)])];const role=roles.includes(roleIn)?roleIn:roles[0]||'mid';
+ box.innerHTML=`<div class="champ-head"><img class="roster-face" src="${img('champion',ch.portrait)}" alt=""><div><h2>${safe(ch.name)}</h2><div class="draft-roles">${roles.map(r=>`<button class="draft-role ${r===role?'active':''}" data-action="champ-role" data-id="${safe(id)}" data-role="${r}">${RN[r]}</button>`).join('')}</div><div class="champ-labels" id="champLabels"><span class="chip">Working out its strengths…</span></div></div></div>
+ <div id="champMain"><p class="disc-lead">Loading ${safe(ch.name)}…</p></div>`;
+ setTimeout(()=>{let sp=null,ct=null,plan=null,runes=null;try{sp=DR.powerSpikes(id,role);}catch(e){}try{ct=DR.counters(id,role);}catch(e){}try{plan=DR.itemPlan(id,role,[],[]);runes=DR.runePages(id,role);}catch(e){}
+  const ms=DR.metaStrength(id,role,'');const labels=DR.plainLabels(sp);if(ms&&ms.games>=DR.META_MIN_GAMES)labels.push(`High-rank win rate ${ms.winRate}% (${ms.games} games)`);
+  const lb=$('champLabels');if(lb)lb.innerHTML=labels.map(l=>`<span class="chip">${safe(l)}</span>`).join('')||'<span class="chip">Not enough data yet</span>';
+  const row=(x)=>`<div class="team-row"><img class="roster-face" src="${img('champion',x.portrait)}" alt=""><div class="team-main"><strong>${safe(x.name)}</strong>${x.why.slice(0,2).map(w=>`<span>${safe(w)}</span>`).join('')}</div><button class="button-secondary small" data-action="champ-vs" data-id="${safe(id)}" data-foe="${safe(x.id)}" data-role="${role}">Compare</button></div>`;
+  const p={name:ch.name,plan,runes,setup:{}};
+  $('champMain').innerHTML=`${plan?`<details class="draft-items" open><summary>Build (${plan.source==='meta'?'high-rank':'usual for its class'})</summary><ol>${plan.slots.map(x=>`<li>${x.id?itemVisual(x.id):'<div class="item-symbol boots"><span>👢</span></div>'}<div><b>${x.slot}. ${safe(x.name)}</b>${x.what?`<small>${safe(x.what)}</small>`:''}<span>${safe(x.why)}</span></div></li>`).join('')}</ol></details>`:''}
+  ${runes?runeBox({...p,runes}):''}
+  <h3 class="champ-h">Who gives ${safe(ch.name)} trouble</h3>${ct&&ct.trouble.length?`<div class="team-rows">${ct.trouble.map(row).join('')}</div>`:'<p class="disc-caveat">No clear counter found in this position.</p>'}
+  <h3 class="champ-h">Good matchups</h3>${ct&&ct.easy.length?`<div class="team-rows">${ct.easy.map(row).join('')}</div>`:'<p class="disc-caveat">No clearly easy matchup found.</p>'}
+  <h3 class="champ-h">Matchup lookup</h3><div class="draft-form"><div class="draft-col"><select data-champ="vs" data-id="${safe(id)}" data-role="${role}" aria-label="Compare against">${champOptions('','Pick an enemy to compare')}</select></div></div><div id="champVs"></div>
+  <h3 class="champ-h">Power through the game</h3>${sp?spikesHtml(sp):'<p class="disc-caveat">Not modeled.</p>'}
+  <div class="disc-buttons"><button class="button-secondary" data-action="champ-pool" data-id="${safe(id)}" data-role="${role}">Add to my ${RN[role]} pool</button><button class="button-secondary" data-action="nav" data-view="method">How the numbers work</button></div>`;},30);}
+function champVs(id,foe,role){const box=$('champVs');if(!box)return;box.innerHTML='<p class="smart-note">Comparing…</p>';
+ setTimeout(()=>{let m=null;try{m=window.LabDraft.matchup(id,foe,role);}catch(e){}box.innerHTML=(m?matchupHtml(m).replace('data-action="mu-open"',`data-action="champ-lab" data-id="${safe(id)}" data-foe="${safe(foe)}" data-role="${role}"`):'')+smartMatchupHtml(id,foe,role);},20);}
+
 // My champion pool: the champions you play in each position; draft suggestions can stick to them.
 const POOL_ROLES={top:'Top',jungle:'Jungle',mid:'Mid',bot:'Bot',support:'Support'};
 function loadPool(){const ids=new Set(E.ROSTER_LIST.map(c=>c.id)),d=loadJson('lbl:pool',{});const out={use:d.use!==false};
@@ -634,7 +741,7 @@ function duoHtml(r){if(!r.ready)return `<p class="disc-caveat">${safe(r.reason)}
  <ol class="duo-events">${r.events.map(e=>`<li class="${e.side==='you'?'loss':'win'}">${e.t} s: ${safe(e.name)} dies</li>`).join('')}</ol>
  <div class="duo-left">${r.left.map(x=>`<div class="draft-bar"><span>${safe(x.name)}${x.side==='you'?'':' (them)'}</span><i><em style="width:${Math.max(0,x.hpPct)}%"></em></i><b>${x.hpPct}%</b></div>`).join('')}</div>
  <p class="disc-caveat">How this works: it runs the four 1v1 duels between the duos (the same duel as the Duel screen) to get how fast each champion takes health off each enemy, after healing. Then both sides focus whichever enemy they can kill fastest. It does not model crowd control between the four, peel, shields or heals on an ally, or positioning, so a support's real value is usually higher than shown.</p>`;}
-function draftView(){if(draftMode()==='matchup')return matchupView($('draftPanel'));if(draftMode()==='spikes')return spikesView($('draftPanel'));if(draftMode()==='alerts')return alertsView($('draftPanel'));if(draftMode()==='duo')return duoView($('draftPanel'));
+function draftView(){if(draftMode()==='quick')return quickView($('draftPanel'));if(draftMode()==='alerts')return alertsView($('draftPanel'));if(draftMode()==='duo')return duoView($('draftPanel'));
  const d=loadDraft(),DR=window.LabDraft;const P=$('draftPanel');if(!DR){P.innerHTML='<p>The draft helper could not load.</p>';return;}
  const champs=[...E.ROSTER_LIST].sort((a,b)=>a.name.localeCompare(b.name));
  const sel=(attr,i,cur,label)=>`<select data-draft="${attr}" data-i="${i}" aria-label="${safe(label)}"><option value="">${safe(label)}</option>${champs.map(c=>`<option value="${safe(c.id)}" ${cur===c.id?'selected':''}>${safe(c.name)}</option>`).join('')}</select>`;
@@ -703,7 +810,7 @@ function methodView(){const enemy=E.encounter(s),hero=E.player(s);const support=
  <div class="method-card"><div class="section-label">03 / THREAT MODELS</div><h3>What each threat does here</h3><ul class="threat-list">${threats}</ul></div>
  <div class="method-card"><div class="section-label">04 / INTERPRET RESULTS</div><h3>What the outcome actually says</h3><p>“Survives” means ${safe(hero.name)} finishes the selected, deterministic sequence above 0 HP under the entered assumptions. It does <strong>not</strong> mean you win the fight. If a matchup is not modeled, no verdict is shown at all.</p></div>
  <div class="method-card"><div class="section-label">05 / SOURCES & VERSION</div><h3>Model ledger — patch ${safe(E.PATCH)}</h3><p>Data is versioned: champion stats ${safe(E.STATS.PATCH)} (Data Dragon ${safe(E.STATS.DD_VERSION)}), abilities verified for ${safe(A.VERIFIED)}. When Riot publishes a newer patch, the app tells you instead of silently mixing versions.</p><div class="source-list">${links}</div></div></div>`;}
-function navigate(v){view=v;document.querySelectorAll('.rail-link').forEach(b=>b.classList.toggle('active',b.dataset.view===v));$('labPanel').hidden=v!=='lab';$('notebookPanel').hidden=v!=='notebook';if($('draftPanel'))$('draftPanel').hidden=v!=='draft';$('methodPanel').hidden=v!=='method';$('breadcrumb').textContent=v==='lab'?'/ THE EXPERIMENT':v==='notebook'?'/ NOTEBOOK':v==='draft'?'/ DRAFT':'/ MODEL LEDGER';if(v==='notebook')noteView();if(v==='draft')draftView();if(v==='method')methodView();window.scrollTo({top:0,behavior:'smooth'});}
+function navigate(v){view=v;document.querySelectorAll('.rail-link').forEach(b=>b.classList.toggle('active',b.dataset.view===v));$('labPanel').hidden=v!=='lab';$('notebookPanel').hidden=v!=='notebook';if($('draftPanel'))$('draftPanel').hidden=v!=='draft';if($('champPanel'))$('champPanel').hidden=v!=='champions';$('methodPanel').hidden=v!=='method';$('breadcrumb').textContent=v==='lab'?'/ THE EXPERIMENT':v==='notebook'?'/ NOTEBOOK':v==='draft'?'/ DRAFT':v==='champions'?'/ CHAMPIONS':'/ MODEL LEDGER';if(v==='notebook')noteView();if(v==='draft')draftView();if(v==='champions')champView();if(v==='lab')renderSmart('smartLab');if(window.LabTour&&window.LabTour.maybeAutoStartPage)window.LabTour.maybeAutoStartPage();if(v==='method')methodView();window.scrollTo({top:0,behavior:'smooth'});}
 
 // The original lab is intentionally unchanged. Deep explanations live in popups.
 function chooseChampion(side){
@@ -1071,6 +1178,19 @@ function handleAction(b){const action=b.dataset.action;
  if(action==='draft-run'){runDraft();return}
  if(action==='draft-team'){runTeam();return}
  if(action==='draft-bans'){runBans();return}
+ if(action==='quick-role'){const q=loadJson('lbl:quick',{role:'mid',foe:''});q.role=b.dataset.role;saveJson('lbl:quick',q);quickResult=null;draftView();return}
+ if(action==='quick-run'){runQuick();return}
+ if(action==='champ-open'){const c=loadJson('lbl:champ',{id:'',role:''});c.id=b.dataset.id;c.role=b.dataset.role||'';saveJson('lbl:champ',c);navigate('champions');return}
+ if(action==='champ-role'){saveJson('lbl:champ',{id:b.dataset.id,role:b.dataset.role});champBody(b.dataset.id,b.dataset.role);return}
+ if(action==='champ-vs'){const sel=document.querySelector('select[data-champ="vs"]');if(sel)sel.value=b.dataset.foe;champVs(b.dataset.id,b.dataset.foe,b.dataset.role);const v=$('champVs');if(v)v.scrollIntoView({behavior:'smooth',block:'start'});return}
+ if(action==='champ-pool'){const p=loadPool();if(!p[b.dataset.role].includes(b.dataset.id))p[b.dataset.role].push(b.dataset.id);saveJson('lbl:pool',p);toast('Added to your '+POOL_ROLES[b.dataset.role]+' pool.');return}
+ if(action==='champ-lab'||action==='smart-lab'){const L=smartState.last;const me=action==='champ-lab'?b.dataset.id:L&&L.me,foe=action==='champ-lab'?b.dataset.foe:L&&L.foe,role=action==='champ-lab'?b.dataset.role:L&&L.role;if(!me||!foe)return;
+  s.playerRole=role;s.enemyRole=role;handleAction({dataset:{action:'pick-opponent',opponent:foe}});handleAction({dataset:{action:'pick-player',player:me}});
+  if(action==='smart-lab'&&L&&L.st){for(const k of ['build','sharedItems','base','test','enemyItems','level','veigarLevel','swapSlot'])s[k]=Array.isArray(L.st[k])?[...L.st[k]]:L.st[k];s.autoSig=[me,foe,simplePrefs().minute,role].join('|');
+   try{localStorage.setItem('lbl:mode','full');}catch{}applyMode('full');}
+  update();navigate('lab');return}
+ if(action==='smart-quick'){saveJson('lbl:quick',{role:b.dataset.role,foe:b.dataset.foe});try{localStorage.setItem('lbl:draftMode','quick');}catch{}navigate('draft');runQuick();return}
+ if(action==='smart-fix'){const inp=$(b.dataset.box+'Input');if(inp){const C=E.ROSTER_LIST.find(c=>c.id===b.dataset.id);inp.value=inp.value.replace(new RegExp(b.dataset.word.replace(/[^a-z0-9]/gi,''),'i'),C.name);smartRun(b.dataset.box,inp.value);}return}
  if(action==='pool-remove'){const p=loadPool();p[b.dataset.role]=p[b.dataset.role].filter(x=>x!==b.dataset.id);saveJson('lbl:pool',p);draftResult=null;draftView();const d=document.querySelector('.draft-pool');if(d)d.open=true;return}
  if(action==='spk-role'){const m=loadJson('lbl:spikes',{id:'',role:'mid'});m.role=b.dataset.role;saveJson('lbl:spikes',m);spikeResult=null;draftView();return}
  if(action==='spk-run'){const m=loadJson('lbl:spikes',{id:'',role:'mid'});const box=$('draftResults');if(box)box.innerHTML='<p class="disc-lead">Running duels through the game…</p>';setTimeout(()=>{try{spikeResult=window.LabDraft.powerSpikes(m.id,m.role);}catch(e){spikeResult=null;}if($('draftResults'))$('draftResults').innerHTML=spikesHtml(spikeResult);},30);return}
@@ -1179,7 +1299,7 @@ function viewFavs(){const list=loadFavs();
  ${can?`<div class="disc-buttons"><button class="button-primary" data-action="fav-save">Save ${safe(E.player(s).name)} vs ${safe(E.encounter(s).name)}</button></div>`:''}
  <div class="fav-list">${rows||'<p class="disc-caveat">No favorites yet. Pick two champions and press Save.</p>'}</div>
  <p class="disc-caveat">Saving the same two champions again replaces the old one. Up to ${FAV_MAX} matchups.</p>`,'Favorites');}
-function openShared(code){const data=decodeState(code);if(!data||typeof data!=='object')return false;adopt(data);update();navigate('lab');return true;}
+function openShared(code){const data=decodeState(code);if(!data||typeof data!=='object')return false;adopt(data);s.autoSig=autoSigNow();update();navigate('lab');return true;}
 function shareExperiment(){
  const link=location.href.split('#')[0]+'#experiment='+encodeState(modelState());
  const local=location.protocol==='file:';
@@ -1188,12 +1308,17 @@ function shareExperiment(){
 }
 function fallbackCopy(text){let t=document.createElement('textarea');t.value=text;t.style.position='fixed';t.style.top='-10000px';document.body.append(t);t.select();let ok=false;try{ok=document.execCommand('copy')}catch{}t.remove();toast(ok?'Copied.':'Copy is blocked here: select the link in the box and copy it yourself.');}
 function wire(){
- document.addEventListener('input',e=>{if(e.target&&e.target.id==='quickAddInput')renderQuickAdd();});
+ document.addEventListener('input',e=>{if(e.target&&e.target.id==='quickAddInput')renderQuickAdd();if(e.target&&e.target.dataset&&e.target.dataset.smart)smartInput(e.target);});
+ document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target&&e.target.dataset&&e.target.dataset.smart){clearTimeout(smartTimer);smartRun(e.target.dataset.smart,e.target.value);}});
  document.addEventListener('change',e=>{
   const el=e.target;
   if(el?.dataset?.jungle){if(el.dataset.jungle==='pet')setPet(el.value,s.jungle.pet==='none'?0:s.jungle.stage);else setPet(s.jungle.pet,Number(el.value));update();viewInventory();return;}
   if(el?.hasAttribute?.('data-skill-order')){s.skillOrder=/^[QWE]{2}$/.test(el.value)?el.value:'auto';update();if(document.querySelector('.duel-runes'))viewDuel();return;}
   if(el?.dataset?.duelRune){s.runes={...(s.runes||{}),[el.dataset.duelRune]:el.value};update();viewDuel();return;}
+  if(el?.dataset?.quick){const q=loadJson('lbl:quick',{role:'mid',foe:''});q[el.dataset.quick]=el.value;saveJson('lbl:quick',q);quickResult=null;draftView();return;}
+  if(el?.dataset?.champ==='id'){saveJson('lbl:champ',{id:el.value,role:''});champBody(el.value,'');return;}
+  if(el?.dataset?.champ==='vs'){if(el.value)champVs(el.dataset.id,el.value,el.dataset.role);return;}
+  if(el?.dataset?.simple){const p=simplePrefs();const k=el.dataset.simple;p[k]=k==='auto'?el.checked:k==='minute'?Number(el.value):el.value;saveJson('lbl:simple',p);s.autoSig='';update();renderSimple();return;}
   if(el&&el.dataset&&'poolAdd' in el.dataset){const p=loadPool(),r=el.dataset.poolAdd;if(el.value&&!p[r].includes(el.value))p[r].push(el.value);saveJson('lbl:pool',p);draftResult=null;draftView();const d=document.querySelector('.draft-pool');if(d)d.open=true;return;}
   if(el&&el.dataset&&'poolUse' in el.dataset){const p=loadPool();p.use=el.checked;saveJson('lbl:pool',p);draftResult=null;draftView();const d=document.querySelector('.draft-pool');if(d)d.open=true;return;}
   if(el?.dataset?.spk){const m=loadJson('lbl:spikes',{id:'',role:'mid'});m[el.dataset.spk]=el.value;saveJson('lbl:spikes',m);spikeResult=null;draftView();return;}

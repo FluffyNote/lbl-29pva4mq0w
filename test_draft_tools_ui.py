@@ -8,7 +8,7 @@ with sync_playwright() as p:
     b=p.chromium.launch(headless=True,executable_path=(os.environ.get('CHROMIUM_PATH') or None),args=['--no-sandbox','--disable-gpu'])
     for vp in [{'width':1280,'height':900},{'width':390,'height':844}]:
         ctx=b.new_context(viewport=vp,service_workers='block');pg=ctx.new_page();errors=[];pg.on('pageerror',lambda e:errors.append(str(e)))
-        pg.add_init_script("localStorage.setItem('lbl:mode','full');localStorage.setItem('lbl:tour','1');")
+        pg.add_init_script("localStorage.setItem('lbl:mode','full');localStorage.setItem('lbl:tour','1');if(!sessionStorage.getItem('x')){localStorage.setItem('lbl:draftMode','draft');sessionStorage.setItem('x','1');}")
         pg.goto(URL);pg.wait_for_function('!!window.__LAB_TEST__',timeout=30000)
         pg.locator('.rail-link[data-view="draft"]').click();pg.wait_for_selector('#draftPanel',state='visible',timeout=15000)
         # Bans
@@ -16,28 +16,13 @@ with sync_playwright() as p:
         for i,c in enumerate(['leesin','ahri','jinx','thresh']):pg.locator(f'select[data-draft="ally"][data-i="{i}"]').select_option(c)
         pg.locator('[data-action="draft-bans"]').click();pg.wait_for_selector('.team-row',timeout=60000)
         t=pg.locator('#draftResults').inner_text();assert 'Suggested bans' in t and 'Ban 1' in t,t[:300]
-        # Matchup
-        pg.locator('[data-action="draft-mode"][data-mode="matchup"]').click();pg.wait_for_selector('select[data-mu="a"]')
-        assert pg.locator('[data-action="mu-run"]').is_disabled()
-        pg.locator('select[data-mu="a"]').select_option('darius');pg.locator('select[data-mu="b"]').select_option('garen')
-        pg.locator('[data-action="mu-run"]').click();pg.wait_for_selector('.draft-lane',timeout=30000)
-        t=pg.locator('#draftResults').inner_text();assert 'Min 15' in t and ('high-rank' in t.lower() or 'not collected' in t),t[:300]
-        pg.locator('[data-action="mu-open"]').click()
-        pg.wait_for_function("(()=>{const s=window.__LAB_TEST__.getState();return s.player==='darius'&&s.opponent==='garen'})()",timeout=15000)
         # Bot lane 2v2
-        pg.locator('.rail-link[data-view="draft"]').click();pg.wait_for_selector('select[data-mu="a"]')
         pg.locator('[data-action="draft-mode"][data-mode="duo"]').click();pg.wait_for_selector('select[data-duo="you"]')
         for k,i,c in [('you',0,'jinx'),('you',1,'thresh'),('foe',0,'caitlyn'),('foe',1,'lux')]:pg.locator(f'select[data-duo="{k}"][data-i="{i}"]').select_option(c)
         pg.locator('select[data-duo="minute"]').select_option('15')
         pg.locator('[data-action="duo-run"]').click();pg.wait_for_selector('.duo-events',timeout=30000)
         t=pg.locator('#draftResults').inner_text();assert 'minute 15' in t and 'Estimate' in t and 'dies' in t,t[:300]
         assert pg.locator('.duo-left .draft-bar').count()==4
-        # Power spikes.
-        pg.locator('[data-action="draft-mode"][data-mode="spikes"]').click();pg.wait_for_selector('select[data-spk="id"]')
-        pg.locator('[data-action="spk-role"][data-role="bot"]').click();pg.locator('select[data-spk="id"]').select_option('jinx')
-        pg.locator('[data-action="spk-run"]').click();pg.wait_for_selector('.spike-chart',timeout=60000)
-        t=pg.locator('#draftResults').inner_text();assert 'strongest around' in t and 'Duel strength' in t,t[:300]
-        assert pg.locator('.spike-chart .dot').count()==9
         # Patch alerts.
         pg.locator('[data-action="draft-mode"][data-mode="alerts"]').click();pg.wait_for_selector('text=What changed')
         t=pg.locator('#draftPanel').inner_text();assert 'patch' in t.lower(),t[:300]

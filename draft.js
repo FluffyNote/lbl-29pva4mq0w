@@ -99,7 +99,7 @@ const DD_BOOT={3047:'steelcaps',3111:'mercs',3020:'sorcs',3006:'berserkers',3158
 // Counter items for this enemy team, most important first: [item name, reason].
 function counterWants(o){const {kind,prof,foes,nAD,nAP,healers,tanks,crits,names}=o,out=[];if(!foes.length||kind==='enchanter')return out;
  if(healers.length)out.push([kind==='tank'?'Thornmail':kind==='fighter'?'Chempunk Chainsword':prof.dmg==='ap'?'Morellonomicon':prof.crit?'Mortal Reminder':'Chempunk Chainsword',`Grievous Wounds cuts healing from ${names(healers)}`]);
- const armorFirst=nAD>=nAP,mixed=Math.abs(nAD-nAP)<=1,side=armorFirst?`their team deals mostly physical damage (${nAD} of ${foes.length})`:`their team deals mostly magic damage (${nAP} of ${foes.length})`;
+ const armorFirst=nAD>=nAP,mixed=foes.length>=2&&Math.abs(nAD-nAP)<=1,one=foes.length===1?foes[0].c.name:null,side=one?`${one} deals ${armorFirst?'physical':'magic'} damage`:armorFirst?`their team deals mostly physical damage (${nAD} of ${foes.length})`:`their team deals mostly magic damage (${nAP} of ${foes.length})`;
  if(kind==='tank'){
   if(mixed)out.push(["Jak'Sho, The Protean",`Armor and magic resist: their damage is mixed (${nAD} physical, ${nAP} magic)`]);
   else if(armorFirst)out.push(crits.length?["Randuin's Omen",`Armor, and less crit damage from ${names(crits)}: ${side}`]:["Frozen Heart",`Armor, and slows their attackers: ${side}`]);
@@ -113,7 +113,7 @@ function counterWants(o){const {kind,prof,foes,nAD,nAP,healers,tanks,crits,names
  return out;}
 function metaPlan(o){const {c,role,kind,kindName,prof,plan,by,inv,foes,nAD,nAP,ccHeavy,metaRow}=o;
  const byDd={};for(const it of Object.values(E.ITEMS))if(it&&it.dd&&!byDd[it.dd])byDd[it.dd]=it;
- const where=`${metaRow.games} high-rank ${c.name} ${POSITIONS[role].toLowerCase()} games (patch ${metaRow.patch})`;
+ const where=`${metaRow.games} high-rank ${c.name} ${({top:'top',jungle:'jungle',mid:'mid',bot:'bot lane',support:'support'})[role]} games (patch ${metaRow.patch})`;
  const clash=(it,list)=>inv&&list.some(b=>b.id!==it.id&&inv.conflicts(it.id,b.id,E.ITEMS));
  const base=[];for(const [dd,pct] of metaRow.items){const it=byDd[dd];if(!it||base.some(b=>b.it.id===it.id)||clash(it,base.map(b=>b.it)))continue;const ord=metaRow.order&&metaRow.order[dd];base.push({it,pct,ord,why:`Meta: built in ${pct}% of ${where}${ord!=null?`; usually item ${Math.round(ord)+1} bought`:''}`});if(base.length>=5)break;}
  for(const name of plan.items){if(base.length>=5)break;const it=by[name];if(!it||base.some(b=>b.it.id===it.id)||clash(it,base.map(b=>b.it))||F.misfit(prof,it,18,base.map(b=>b.it)))continue;base.push({it,pct:0,why:`Usual item for ${kindName} (the meta data had no more common items)`});}
@@ -169,15 +169,15 @@ function itemPlan(id,role,allies,enemies){
   if(kind==='fighter'||kind==='apFighter'){
    // Fighters keep their damage and add one resist item for the side that hurts them most.
    const armorFirst=nAD>=nAP,opts=armorFirst?(kind==='fighter'?["Death's Dance","Randuin's Omen"]:["Zhonya's Hourglass","Randuin's Omen"]):(kind==='fighter'?["Maw of Malmortius","Spirit Visage"]:["Spirit Visage","Force of Nature"]);
-   const r=armorFirst?`Armor: their team deals mostly physical damage (${nAD} of ${foes.length})`:`Magic resist: their team deals mostly magic damage (${nAP} of ${foes.length})`;
+   const r=foes.length===1?`${armorFirst?'Armor':'Magic resist'}: ${foes[0].c.name} deals ${armorFirst?'physical':'magic'} damage`:armorFirst?`Armor: their team deals mostly physical damage (${nAD} of ${foes.length})`:`Magic resist: their team deals mostly magic damage (${nAP} of ${foes.length})`;
    const have=chosen.find(x=>opts.includes(x.name));if(have)why[have.id]+=`; also ${r[0].toLowerCase()+r.slice(1)}`;else for(const nm of opts)if(add(nm,r))break;
   }else if(tanky){
    const armorFirst=nAD>=nAP;
    const armor=[crits.length?["Randuin's Omen",`Armor, and less crit damage from ${names(crits)}`]:null,["Frozen Heart",'Armor, and slows the attacks of physical damage dealers near you'],["Thornmail",'Armor against their physical damage'],["Sunfire Aegis",'Armor and health against their physical damage'],["Dead Man's Plate",'Armor and health against their physical damage']].filter(Boolean);
    const mr=[["Force of Nature",'Magic resist against their magic damage'],["Kaenic Rookern",'A shield and magic resist against their magic damage'],["Spirit Visage",'Magic resist, and boosts your own healing'],["Abyssal Mask",'Magic resist, and your team deals more magic damage near you']];
    const order=armorFirst?[...armor,...mr]:[...mr,...armor];
-   const why1=armorFirst?`their team deals mostly physical damage (${nAD} of ${foes.length})`:`their team deals mostly magic damage (${nAP} of ${foes.length})`;
-   if(Math.abs(nAD-nAP)<=1)add("Jak'Sho, The Protean",`Armor and magic resist: their damage is mixed (${nAD} physical, ${nAP} magic)`);
+   const why1=foes.length===1?`${foes[0].c.name} deals ${armorFirst?'physical':'magic'} damage`:armorFirst?`their team deals mostly physical damage (${nAD} of ${foes.length})`:`their team deals mostly magic damage (${nAP} of ${foes.length})`;
+   if(foes.length>=2&&Math.abs(nAD-nAP)<=1)add("Jak'Sho, The Protean",`Armor and magic resist: their damage is mixed (${nAD} physical, ${nAP} magic)`);
    const lopsided=Math.abs(nAD-nAP)>=3,cap=lopsided?5:4,first=armorFirst?armor:mr,second=armorFirst?mr:armor;
    for(const [nm,r] of first){if(chosen.length>=cap)break;add(nm,`${r}: ${why1}`);}
    if(!lopsided)for(const [nm,r] of second){if(chosen.length>=5)break;add(nm,`${r}: some of their damage is ${armorFirst?'magic':'physical'} too`);}
@@ -392,6 +392,49 @@ function powerSpikes(id,role,opts={}){const C=byId(),c=C[id];if(!c)return null;
  const r=metaRowAny(c.portrait,role),bl=r&&r.byLength;let byLength=null;
  if(bl){const t=Object.values(bl).reduce((a,v)=>a+v[0],0);if(t>=META_MIN_GAMES)byLength=['early','mid','late'].filter(k=>bl[k]).map(k=>({bucket:k,games:bl[k][0],winRate:Math.round(bl[k][1]/bl[k][0]*1000)/10}));}
  return {id,name:c.name,portrait:c.portrait,role,opponents:opps.map(o=>C[o].name),points,spikes:spikes.slice(0,3),best,byLength,patch:M.patch};}
-const API={patchAlerts,powerSpikes,SPIKE_MINUTES,runePages,matchup,suggestBans,botDuo,suggestTeam,metaStrength,rank,itemPlan,metaFor,META_MIN_GAMES,duelAt,teamFit,plays,POSITIONS,LANE_MINUTES,TEAM_MINUTE};
+
+/* Build for a game minute: the high-rank items (in buy order when known) when there are enough games,
+ * otherwise the class rule of thumb; bought with the same rough laner income as typicalBuild. */
+function buildAt(id,role,minute){const C=byId(),c=C[id];if(!c)return null;const melee=(E.threatStats(id)||{}).melee;
+ const row=metaFor(c.portrait,role);const L=F.levelAt(minute);
+ if(!row||!row.items||!row.items.length){const b=F.typicalBuild(c.portrait,melee,minute,E.ITEMS);return {...b,source:'rules'};}
+ const byDd={};for(const it of Object.values(E.ITEMS))if(it&&it.dd&&!byDd[it.dd])byDd[it.dd]=it;
+ const inv=root.LabInventory||req('./inventory.js');
+ let list=row.items.map(([dd,pct])=>({it:byDd[dd],pct,ord:row.order&&row.order[dd]})).filter(x=>x.it);
+ if(list.filter(x=>x.ord!=null).length>=3)list.sort((a,b)=>(a.ord??99)-(b.ord??99));
+ const mb=(row.boots||[]).find(([dd])=>DD_BOOT[dd]);const bootsKey=mb?DD_BOOT[mb[0]]:F.BUILDS[F.buildKind(F.profile(c.portrait,melee))].boots;
+ let left=F.goldAt(minute),boots=null;const bought=[];
+ for(const {it} of list){if(bought.length>=5)break;if(bought.some(b=>b.id===it.id||(inv&&inv.conflicts(it.id,b.id,E.ITEMS))))continue;if(it.cost>left)break;left-=it.cost;bought.push(it);
+  if(!boots&&left>=F.BOOTS_GOLD){boots=bootsKey;left-=F.BOOTS_GOLD;}}
+ if(!boots&&!bought.length&&left>=F.BOOTS_GOLD){boots=bootsKey;left-=F.BOOTS_GOLD;}
+ return {minute,level:L,items:bought.map(x=>x.id),boots,left,source:'meta',games:row.games,patch:row.patch};}
+
+/* The two items worth comparing in a matchup: your usual first item, and the best counter pick against
+ * this enemy (from the draft item plan with this one enemy), each with why. */
+function matchupItems(me,foe,role){const plan=itemPlan(me,role,[],[foe]);if(!plan)return null;
+ const items=plan.slots.filter(x=>x.id);if(!items.length)return null;
+ const core=items[0];let alt=items.find(x=>x.counter)||items.find(x=>x!==core&&/Also good here/.test(x.why))||items.find(x=>x!==core&&!/^(Core item|Usual item|Meta:|Core damage)/.test(x.why))||items[1];
+ if(!alt||alt.id===core.id)return {core,alt:null,source:plan.source};
+ return {core,alt,source:plan.source};}
+/* Plain words for a power curve: "Strong early", "Scales late" and so on. */
+function plainLabels(sp){if(!sp||!sp.points.length)return [];const pts=sp.points,at=ms=>{const v=pts.filter(p=>ms.includes(p.minute)).map(p=>p.score);return v.length?avg(v):null;};
+ const early=at([3,6,9]),late=at([25,30,35]),all=avg(pts.map(p=>p.score)),out=[];
+ if(early!=null&&late!=null){if(late-early>=8)out.push('Scales late');else if(early-late>=8)out.push('Strong early, falls off');else out.push('Even through the game');}
+ if(all>=58)out.push('Wins most 1v1s');else if(all<=42)out.push('Weak in 1v1s: needs the team');
+ const top=sp.spikes[0];if(top)out.push(`Big spike: minute ${top.to}`);
+ return out;}
+/* Who gives a champion trouble in a position, and who it beats: high-rank lane results (10+ games)
+ * first, then this site's duel at minutes 10 and 20 against the champions played there. */
+function counters(id,role,opts={}){const C=byId(),c=C[id];if(!c)return null;const r=metaRowAny(c.portrait,role);
+ const opp=E.ROSTER_LIST.filter(o=>o.id!==id&&A.MODELS[o.id]&&realPick(o.id,role)).map(o=>o.id);
+ const rows=[];for(const o of opp){const k=metaKeyOf(C[o].portrait),v=r&&r.vs&&r.vs[k];
+  const d=[10,20].map(m=>duelAt(id,o,m,role,role)).filter(Boolean);const duel=d.length?avg(d.map(x=>x.margin)):null;
+  let score=duel==null?0:duel/2,why=[];
+  if(duel!=null)why.push(duel<0?`loses the 1v1 at minutes 10 and 20 in this site's duels`:`wins the 1v1 at minutes 10 and 20 in this site's duels`);
+  if(v&&v[0]>=10){const wr=v[1]/v[0]*100;score=score*.4+(wr-50)*1.5;why.unshift(`${c.name} wins ${Math.round(wr)}% of ${v[0]} high-rank games against it`);}
+  if(duel==null&&!(v&&v[0]>=10))continue;rows.push({id:o,name:C[o].name,portrait:C[o].portrait,score,why});}
+ rows.sort((a,b)=>a.score-b.score);const n=opts.limit||5;
+ return {trouble:rows.slice(0,n).filter(x=>x.score<0),easy:rows.slice(-n).reverse().filter(x=>x.score>0),checked:rows.length};}
+const API={matchupItems,plainLabels,counters,buildAt,patchAlerts,powerSpikes,SPIKE_MINUTES,runePages,matchup,suggestBans,botDuo,suggestTeam,metaStrength,rank,itemPlan,metaFor,META_MIN_GAMES,duelAt,teamFit,plays,POSITIONS,LANE_MINUTES,TEAM_MINUTE};
 root.LabDraft=API;if(typeof module!=='undefined')module.exports=API;
 })(typeof window!=='undefined'?window:globalThis);

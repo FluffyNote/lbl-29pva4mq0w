@@ -3,11 +3,16 @@
  * shown next to it. */
 (function(root){
 const NOTES=[
- {version:'0.3.3',date:'2026-12-15',title:'Patch alerts, power spikes and your champion pool',notes:[
-  'New: Patch alerts in the Draft tab. When a new patch arrives, it lists what changed for each champion in high-rank games: win rate, most built item, keystone and how often it is played. It also lists champions whose ability numbers changed on the League Wiki and are being re-checked.',
-  'New: Power spikes in the Draft tab. Pick a champion and a position to see how it does in 1v1 duels from minute 3 to 35 against the champions most played there, where it spikes and why (a level or a finished item), and its high-rank win rate in short, medium and long games.',
-  'New: My champion pool. Add the champions you play in each position, and Find my best pick, Suggest my whole team and Suggest bans stick to them. Untick the box to see everyone again.',
-  'The daily update now keeps the last patch\'s numbers for the alerts and counts wins by game length.']},
+ {version:'0.3.3',date:'2026-12-15',title:'A simpler site: smart search, quick pick, champion pages and more',notes:[
+  'New: "Ask in your own words" at the top of the lab and the Champions page. Type things like "Ahri mid vs Zed", "I\'m Garen, he\'s Darius", "MF bot against Jinx" or "counter Yasuo". Nicknames (MF, TF, J4, Cait, Vlad…) and small typos ("Yasou") work, and when a word isn\'t recognised it offers the closest champions. For a matchup it shows the two items worth comparing right away (your usual first item and the best one against that enemy) with who wins the 1v1 and whether you survive the burst with each.',
+  'Simpler lab: in the simple view you only pick two champions and a game minute. Items, levels and your position fill in for you from high-rank builds (or the usual class build when there is no data). "Customize everything" opens the full editor.',
+  'New: Quick pick in the Draft tab. Choose your position and the enemy for one clear answer: your pick, its runes and items. "More" shows the full reasons.',
+  'New: Champions tab. One page per champion with its build and runes, plain labels like "Scales late" or "Strong early, falls off", who gives it trouble, its good matchups, a matchup lookup with the two items to compare, and its power through the game.',
+  'Fewer tabs in Draft: Quick pick, Full draft, Bot lane 2v2 and Patch alerts. Matchup and Power spikes now live on the champion pages.',
+  'New: Patch alerts. When a new patch arrives, what changed for each champion in high-rank games: win rate, most built item, keystone and how often it is played, plus champions whose ability numbers changed on the League Wiki.',
+  'New: Power spikes on every champion page: duel strength from minute 3 to 35, where it spikes and why, and high-rank win rate in short and long games.',
+  'New: My champion pool in Full draft. Add the champions you play in each position, and suggestions stick to them.',
+  'The tutorial now covers everything: new steps in the lab, and its own short tour the first time you open Draft or Champions (or press Help there).']},
  {version:'0.3.2',date:'2026-12-15',title:'Meta rune pages',notes:[
   'New: "Rune page (high-rank)" under each draft pick: the two rune pages high-rank players use most with that champion in that position this patch, with keystone, both trees, stat shards and how often each page was used. From Riot\'s match data.',
   'The pick\'s typical setup now shows the high-rank keystone when there is one.',
