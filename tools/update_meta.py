@@ -82,13 +82,21 @@ def add_match(counts, match, finished, boots_base):
         return False
     counts['seen'].append(mid)
     counts['games'] += 1
-    for p in info.get('participants') or []:
+    parts = info.get('participants') or []
+    for p in parts:
         champ, pos = p.get('championName'), POS.get(p.get('teamPosition'))
         if not champ or not pos:
             continue
         row = counts['champs'].setdefault(champ, {}).setdefault(pos, {'games': 0, 'wins': 0, 'items': {}, 'boots': {}})
         row['games'] += 1
         row['wins'] += 1 if p.get('win') else 0
+        # Lane matchup: the enemy in the same position.
+        opp = next((q.get('championName') for q in parts if q.get('teamId') != p.get('teamId')
+                    and q.get('teamPosition') == p.get('teamPosition') and q.get('championName')), None)
+        if opp:
+            vs = row.setdefault('vs', {}).setdefault(opp, [0, 0])
+            vs[0] += 1
+            vs[1] += 1 if p.get('win') else 0
         got = set()
         for k in range(6):
             iid = str(p.get(f'item{k}') or 0)
@@ -114,6 +122,9 @@ def write_builds(counts):
                 'games': g, 'winRate': round(100 * r['wins'] / g, 1) if g else None,
                 'items': [[int(i), round(100 * c / g)] for i, c in top],
                 'boots': [[int(i), round(100 * c / g)] for i, c in boots]}
+            vs = sorted((r.get('vs') or {}).items(), key=lambda x: (-x[1][0], x[0]))[:40]
+            if vs:
+                out[champ][pos]['vs'] = {k: v for k, v in vs}
     body = {'patch': counts['patch'], 'updated': counts['updated'], 'games': counts['games'],
             'platforms': counts['platforms'], 'source': 'Riot Games API (match-v5), ranked solo Challenger and Grandmaster games',
             'builds': out}
@@ -147,7 +158,9 @@ class Api:
                     time.sleep(5)
                     continue
                 if e.code in (401, 403):
-                    raise SystemExit('Riot API refused the key (expired or wrong). Nothing changed.')
+                    path = url.split('.api.riotgames.com')[-1].split('?')[0]
+                    raise SystemExit(f'Riot API refused the key with HTTP {e.code} on {path} '
+                                     '(a development key expires after 24 hours; a wrong or partly copied key also fails). Nothing changed.')
                 return None
             except (urllib.error.URLError, TimeoutError):
                 time.sleep(5)
@@ -194,6 +207,9 @@ def run_live():
     if not key:
         print('meta: no RIOT_API_KEY set, keeping the current meta builds')
         return
+    if not key.startswith('RGAPI-') or len(key) < 30 or any(ch.isspace() for ch in key):
+        print(f'meta: the RIOT_API_KEY secret does not look like a Riot key (it should start with RGAPI- and be '
+              f'{len("RGAPI-")+36} characters; this one is {len(key)}). Trying it anyway.')
     platforms = [p.strip() for p in os.environ.get('META_PLATFORMS', 'euw1,kr').split(',') if p.strip() in REGION]
     api = Api(key, int(os.environ.get('META_MAX_REQUESTS', '450')))
     _, items = ddragon_items()

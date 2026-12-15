@@ -3,6 +3,10 @@
  * shown next to it. */
 (function(root){
 const NOTES=[
+ {version:'0.2.9',date:'2026-12-15',title:'Meta draft: suggest a whole team',notes:[
+  'New: "Suggest my whole team" in the Draft tab. Works from as little as one enemy pick: enter Jinx and it suggests a bot laner against her, then a support, jungler, mid and top that fit the picks before them, each with two alternates. Teammates you already entered keep their spots.',
+  'New: a meta part in the draft score. Once high-rank games are collected, each champion\'s win rate in its position this patch (and against your lane opponent, when there are at least 10 games of that matchup) counts for a quarter of the score. Small samples are pulled toward 50% so a lucky few games don\'t jump to the top.',
+  'The meta data now also counts lane matchups from the same Riot games.']},
  {version:'0.2.8',date:'2026-12-15',title:'Meta builds plus counter items in the Draft tab',notes:[
   'The item box in the Draft tab now starts from the meta build: the items Challenger and Grandmaster players end games with on the current patch, counted from Riot\'s official match data. Each item says how often it was built and in how many games.',
   'On top of that, up to two slots are swapped for counter items against the enemy team (anti-heal, armor or magic resist, penetration, a safety item), marked "counter" with the reason and the meta item they replace. The first two meta items always stay. Boots switch only when the enemy team clearly calls for it.',

@@ -37,4 +37,12 @@ assert.equal(D.rank({role:'top',allies:[],enemies:[]}).picks.length,0);
  assert(ap.slots.some(x=>x.boots==='mercs'&&/Swapped in for Plated Steelcaps/.test(x.why)));
  assert(!ap.slots.some(x=>x.name==="Randuin's Omen"),'the armor-only meta item goes first against an AP team');
  global.LabMeta=saved;}
+// Whole team from one enemy pick: five positions, distinct champions, main positions only, Jinx as the bot opponent.
+{const t=D.suggestTeam({allies:[],enemies:['jinx']});assert.equal(t.rows.length,5);const ids=t.rows.map(r=>r.pick&&r.pick.id);assert(ids.every(Boolean));assert.equal(new Set(ids).size,5);
+ assert(!ids.includes('jinx'));const bot=t.rows.find(r=>r.role==='bot');assert.equal(bot.lane,'jinx');assert.notEqual(bot.pick.id,'yasuo');
+ const mine=D.suggestTeam({allies:['thresh','leesin'],enemies:['jinx']});assert(mine.rows.find(r=>r.role==='support').fixed&&mine.rows.find(r=>r.role==='jungle').fixed);}
+// Meta strength: a strong win rate raises the score, few games stay near 50.
+{const saved=global.LabMeta;global.LabMeta={patch:'16.24',games:1000,builds:{Malphite:{top:{games:300,winRate:56,items:[],boots:[],vs:{Darius:[40,26]}}},Garen:{top:{games:5,winRate:80,items:[],boots:[]}}}};
+ const m=D.metaStrength('malphite','top','darius'),g=D.metaStrength('garen','top','');assert(m.score>70&&m.lane&&m.lane.games===40);assert(Math.abs(g.score-50)<20);
+ global.LabMeta=saved;}
 console.log('test_draft: ok');

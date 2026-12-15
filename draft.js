@@ -38,10 +38,10 @@ function teamFit(id,allies){
  if(!team.length)return {score:50,reasons,parts:null};
  const n=team.length,phys=team.filter(t=>t.adaptive==='Physical').length,mag=team.filter(t=>t.adaptive==='Magic').length;
  // 1. AD and AP balance: lean is +1 when every teammate deals physical damage, -1 when all deal magic.
- const lean=(phys-mag)/n,mine=me.adaptive==='Magic'?1:me.adaptive==='Physical'?-1:0;
+ const lean=(phys-mag)/n*Math.min(1,n/3),mine=me.adaptive==='Magic'?1:me.adaptive==='Physical'?-1:0;
  const dmgType=clamp(50+50*lean*mine,0,100);
- if(lean>=.5&&mine>0)reasons.push(`Adds magic damage: your team is mostly AD (${phys} of ${n})`);
- else if(lean<=-.5&&mine<0)reasons.push(`Adds physical damage: your team is mostly AP (${mag} of ${n})`);
+ if(lean>=.5&&mine>0)reasons.push(`Adds magic damage: your team ${n>=3?'is mostly':'so far is'} AD (${phys} of ${n})`);
+ else if(lean<=-.5&&mine<0)reasons.push(`Adds physical damage: your team ${n>=3?'is mostly':'so far is'} AP (${mag} of ${n})`);
  else if(Math.abs(lean)>=.5&&mine===Math.sign(-lean))reasons.push(`Your team already leans ${lean<0?'AP':'AD'}: easier for the enemy to build ${lean<0?'magic resist':'armor'}`);
  // 2. Frontline: how many teammates are tanky (League Wiki toughness 3 of 3).
  const tanks=team.filter(t=>(t.toughness||0)>=3).length,frontNeed=tanks===0?1:tanks===1?.4:.1,meT=((me.toughness||1)-1)/2;
@@ -203,6 +203,18 @@ function itemPlan(id,role,allies,enemies){
  slots.forEach((x,i)=>x.slot=i+1);
  return {kind,slots,basedOnEnemies:foes.length>0,source:'rules'};
 }
+// Meta strength from the same Riot match data: win rate in this position this patch, pulled toward 50%
+// when there are few games (50 games' worth of a 50% prior), and the lane matchup when there are 10+ games.
+function metaRowAny(portrait,role){const M=META(),b=M&&M.builds||{};const key=Object.keys(b).find(k=>k.toLowerCase()===String(portrait).toLowerCase());return key?b[key][role]||null:null;}
+const metaKeyOf=portrait=>{const b=(META()||{}).builds||{};return Object.keys(b).find(k=>k.toLowerCase()===String(portrait).toLowerCase())||portrait;};
+function metaStrength(id,role,laneFoe){const C=byId(),c=C[id];if(!c)return null;const M=META();if(!M||!M.games)return null;
+ const r=metaRowAny(c.portrait,role);const g=r?r.games:0,w=r&&r.winRate!=null?r.winRate*g/100:0;
+ const wr=(w+25)/(g+50)*100,share=M.games?g/M.games*100:0;
+ let score=clamp(50+(wr-50)*5,0,100);const reasons=[];
+ if(g>=META_MIN_GAMES)reasons.push(`Meta: wins ${r.winRate}% of ${g} high-rank games in this position (patch ${M.patch})`);
+ let lane=null;if(laneFoe&&r&&r.vs){const f=C[laneFoe],v=f&&r.vs[metaKeyOf(f.portrait)];
+  if(v&&v[0]>=10){lane={games:v[0],winRate:Math.round(v[1]/v[0]*1000)/10};const lwr=(v[1]+10)/(v[0]+20)*100;score=clamp(.6*score+.4*(50+(lwr-50)*5),0,100);reasons.push(`Meta: wins ${lane.winRate}% of ${v[0]} high-rank games against ${f.name}`);}}
+ return {score,games:g,winRate:r?r.winRate:null,pickShare:share,lane,reasons};}
 /* opts: {role, allies:[ids], enemies:[ids], lane:id or '', exclude:[ids], limit}
  * Returns {picks:[{id,name,score,lane,team,vsTeam,laneRows,vsRows,reasons,setup}], considered, skipped} */
 function rank(opts){
@@ -211,6 +223,8 @@ function rank(opts){
  const taken=new Set([...allies,...enemies,...(opts.exclude||[])]);
  if(!allies.length&&!enemies.length)return {picks:[],all:[],lane:'',considered:0,skipped:0,role};
  const pool=(opts.pool&&opts.pool.length?opts.pool:E.ROSTER_LIST.map(c=>c.id)).filter(id=>A.MODELS[id]&&plays(id,role)&&!taken.has(id));
+ // A whole-team suggestion keeps to each champion's main position (no Yasuo bot), when that leaves enough choice.
+ if(opts.mainOnly){const main=pool.filter(id=>(info(id)||{}).pos[0]===POSITIONS[role]);if(main.length>=5)pool.splice(0,pool.length,...main);}
  const others=enemies.filter(e=>e!==lane),C=byId(),out=[];let skipped=0;
  for(const id of pool){
   const laneRows=lane?LANE_MINUTES.map(m=>duelAt(id,lane,m,role,role)).filter(Boolean):[];
@@ -219,19 +233,42 @@ function rank(opts){
   const laneScore=laneRows.length?50+avg(laneRows.map(r=>r.margin))/2:50,vsScore=vsRows.length?50+avg(vsRows.map(r=>r.margin))/2:50;
   const tf=teamFit(id,allies);
   // Only the parts that have something to go on count; their weights are scaled back up to 100%.
-  const parts=[[laneRows.length,.5,laneScore],[allies.length,.25,tf.score],[vsRows.length,.25,vsScore]].filter(x=>x[0]);
+  const ms=metaStrength(id,role,lane);
+  const parts=[[laneRows.length,.5,laneScore],[allies.length,.25,tf.score],[vsRows.length,.25,vsScore],[ms?1:0,.25,ms?ms.score:50]].filter(x=>x[0]);
   const wsum=parts.reduce((a,x)=>a+x[1],0),score=wsum?parts.reduce((a,x)=>a+x[1]*x[2],0)/wsum:50;
   const reasons=[];if(laneRows.length)reasons.push(laneText(laneRows)+` against ${C[lane].name}`);
-  reasons.push(...tf.reasons);
+  reasons.push(...tf.reasons);if(ms)reasons.push(...ms.reasons);
   const beats=vsRows.filter(r=>r.margin>0).map(r=>C[r.vs].name),loses=vsRows.filter(r=>r.margin<0).map(r=>C[r.vs].name);
   if(beats.length)reasons.push(`Wins 1v1 at minute ${TEAM_MINUTE} against ${beats.join(', ')}`);
   if(loses.length)reasons.push(`Loses 1v1 at minute ${TEAM_MINUTE} against ${loses.join(', ')}`);
   const c=C[id],typ=O.typicalSetup(c.portrait,(E.threatStats(id)||{}).melee,role),b=F.typicalBuild(c.portrait,(E.threatStats(id)||{}).melee,35,E.ITEMS);
-  out.push({id,name:c.name,portrait:c.portrait,score,lane:laneRows.length?laneScore:null,team:allies.length?tf.score:null,vsTeam:vsRows.length?vsScore:null,laneRows,vsRows,reasons,
+  out.push({id,name:c.name,portrait:c.portrait,score,lane:laneRows.length?laneScore:null,team:allies.length?tf.score:null,vsTeam:vsRows.length?vsScore:null,meta:ms?ms.score:null,metaInfo:ms,laneRows,vsRows,reasons,
    setup:{keystone:typ.keystone,damageRune:typ.damageRune,spells:typ.spells,why:typ.why,items:b.items,boots:b.boots},plan:itemPlan(id,role,allies,enemies)});}
  out.sort((a,b)=>b.score-a.score);
  return {picks:out.slice(0,opts.limit||5),all:out,lane,considered:pool.length,skipped,role,teamOnly:!enemies.length};
 }
-const API={rank,itemPlan,metaFor,META_MIN_GAMES,duelAt,teamFit,plays,POSITIONS,LANE_MINUTES,TEAM_MINUTE};
+
+/* A whole team from what is known so far (even one enemy pick): one champion for every position that is
+ * still open, chosen in turn so each pick also fits the picks before it. Each enemy is treated as the
+ * lane opponent of the first open position it plays. Returns the best pick and two alternates per position. */
+const ms0=p=>p.meta!=null?'Picked on meta strength: no big gap left in your team':'Balanced fit: no big gap left in your team to fill';
+const TEAM_ORDER=['bot','support','jungle','mid','top'];
+function suggestTeam(opts){
+ const allies=(opts.allies||[]).filter(Boolean),enemies=(opts.enemies||[]).filter(Boolean),C=byId();
+ const filled=new Set(),mine={};
+ for(const a of allies){const r=TEAM_ORDER.find(x=>plays(a,x)&&!filled.has(x));if(r){filled.add(r);mine[r]=a;}}
+ const foeLane={},used=new Set();for(const r of TEAM_ORDER)for(const e of enemies)if(!used.has(e)&&plays(e,r)){foeLane[r]=e;used.add(e);break;}
+ const team=[...allies],rows=[];
+ for(const role of TEAM_ORDER){
+  if(mine[role]){rows.push({role,fixed:true,pick:{id:mine[role],name:C[mine[role]].name,portrait:C[mine[role]].portrait}});continue;}
+  const lane=foeLane[role]||'';
+  const r=rank({mainOnly:true,role,allies:team,enemies:lane?[lane]:enemies.slice(0,1).filter(e=>plays(e,role)),lane,exclude:[...team,...enemies],limit:3,pool:opts.pool&&opts.pool[role]});
+  // Other enemies count through the team score and the meta, not through extra duels, to keep this quick.
+  if(!r.picks.length){rows.push({role,pick:null,alternates:[]});continue;}
+  for(const p of r.picks)if(!p.reasons.length)p.reasons.push(ms0(p));
+  team.push(r.picks[0].id);rows.push({role,lane,pick:r.picks[0],alternates:r.picks.slice(1,3)});}
+ return {rows,enemies,metaGames:(META()||{}).games||0,metaPatch:(META()||{}).patch||null};
+}
+const API={suggestTeam,metaStrength,rank,itemPlan,metaFor,META_MIN_GAMES,duelAt,teamFit,plays,POSITIONS,LANE_MINUTES,TEAM_MINUTE};
 root.LabDraft=API;if(typeof module!=='undefined')module.exports=API;
 })(typeof window!=='undefined'?window:globalThis);

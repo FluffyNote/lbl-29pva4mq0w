@@ -11,6 +11,7 @@ assert.deepEqual(m.items[0],[3068,100]);assert(m.items.some(x=>x[0]===3075&&x[1]
 assert(!m.items.some(x=>x[0]===2003||x[0]===3340),'no potions or trinkets');
 assert.deepEqual(m.boots[0],[3047,100],'Armored Advance folds into Plated Steelcaps');
 assert.equal(M.builds.Ahri.mid.boots[0][0],3020);
+assert.deepEqual(m.vs.Darius,[1,1],'lane matchup counted');assert.deepEqual(M.builds.Darius.top.vs.Malphite,[1,0]);
 // Running again does not count the same games twice.
 run();M=load();assert.equal(M.games,2);
 // No key, live mode: nothing changes and it exits cleanly.
