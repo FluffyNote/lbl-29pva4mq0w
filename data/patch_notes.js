@@ -3,6 +3,12 @@
  * shown next to it. */
 (function(root){
 const NOTES=[
+ {version:'0.5.0',date:'2026-12-15',title:'My games: why did I lose?',
+  brief:['New "My games" tab: your last 5 games from Riot, and for each loss what most likely cost it.','Find my game shows enemy ranks right under the box and remembers your Riot ID.'],notes:[
+  'New in Draft: "My games". Type your Riot ID once and press "Review my games" to see your last 5 games. Each loss lists what most likely cost it, using only the game\'s own numbers: deaths, deaths before 15 minutes, gold and farm against your lane opponent, your share of the damage, defense items against a one-sided enemy team, vision and objectives. Wins show what went well, and a summary points out anything that keeps coming up. These are clues, not the whole story.',
+  'Find my game: the enemy players\' ranks and top mastery champions now show right under the box, instead of only further down the page. If they ever don\'t come back, it says so.',
+  'Your Riot ID is remembered on this device for Find my game and My games. "Forget it" clears it.',
+  'Behind the scenes: every update now checks the live server against a real game in progress, including enemy ranks and match history.']},
  {version:'0.4.2',date:'2026-12-15',quiet:true,title:'Live game check',notes:[
   'Behind the scenes: every site update now looks up a real game in progress through Find my game and checks that enemy ranks come back.']},
  {version:'0.4.1',date:'2026-12-15',title:'Fixes for older iPhones and small phones',

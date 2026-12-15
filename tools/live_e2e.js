@@ -28,6 +28,9 @@ async function riot(url){const r=await fetch(url,{headers:{'X-Riot-Token':key}})
       if(!b||!b.inGame){console.log(`  server: HTTP ${r.status} ${b&&b.error?'error '+b.error:'not in game'}`);break;}
       const all=[...(b.teams.blue||[]),...(b.teams.red||[])],foes=b.team?(b.teams[b.team==='red'?'blue':'red']||[]):[];
       console.log(`  server: HTTP ${r.status}, ${all.length} players, your side found: ${b.team?'yes':'no'}, enemies with rank ${foes.filter(x=>x.rank).length}/${foes.length}, with mastery ${foes.filter(x=>x.mastery).length}/${foes.length}${b.diag?', Riot answers '+JSON.stringify(b.diag):''}`);
+      const h=await fetch(`${base}/history?id=${encodeURIComponent(id)}&region=${region}`,{headers:{Origin:ORIGIN}});let hb=null;try{hb=await h.json();}catch(e){}
+      const gs=hb&&Array.isArray(hb.games)?hb.games:[];
+      console.log(`  match history: HTTP ${h.status}${hb&&hb.error?' error '+hb.error:''}, ${gs.length} games, ${gs.filter(g=>g.opp).length} with a lane opponent, latest loss timeline: ${gs.some(g=>g.early&&g.early.at15)?'yes':'no'}`);
       return;
     }
   }

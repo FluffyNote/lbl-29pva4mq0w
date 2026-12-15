@@ -36,6 +36,10 @@ with sync_playwright() as p:
         assert 'Found your game' in pg.locator('#liveMsg').inner_text() and pg.locator('.lane-row').count()==5
         pg.wait_for_selector('.player-line',timeout=30000);txt=pg.locator('.enemy-sum').inner_text()
         assert 'Gold II 45 LP' in txt and '40W 35L (53%)' in txt and 'Top mastery: Darius, Garen' in txt and 'Unranked in solo queue' in txt,txt[:800]
+        roster=pg.locator('.live-roster').inner_text();assert 'Their players' in roster and 'Gold II 45 LP' in roster and 'Unranked in solo queue' in roster and 'Darius' in roster,roster
+        assert pg.locator('#liveSaved').is_visible() and pg.input_value('[data-live="id"]')=='Fluffy#EUW'
+        pg.locator('[data-action="live-forget"]').click();assert pg.input_value('[data-live="id"]')=='' and not pg.locator('#liveSaved').is_visible()
+        assert pg.evaluate("JSON.parse(localStorage.getItem('lbl:live')).id")==''
         assert 'Counter picks for your lane' in txt and 'against Zed' in txt,txt[:800]
         assert pg.evaluate("JSON.parse(localStorage.getItem('lbl:enemyTeam')).live.youIdx")==2
         assert 'id=Fluffy%23EUW' in seen[-1] and 'region=euw1' in seen[-1]

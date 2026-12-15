@@ -585,7 +585,7 @@ const DRAFT_KEY='lbl:draft';let draftResult=null;
 function loadDraft(){let d={};try{d=JSON.parse(localStorage.getItem(DRAFT_KEY)||'{}')||{};}catch{}const ids=new Set(E.ROSTER_LIST.map(c=>c.id));const fix=(a,n)=>Array.from({length:n},(_,i)=>ids.has(a&&a[i])?a[i]:'');
  return {role:['top','jungle','mid','bot','support'].includes(d.role)?d.role:'mid',allies:fix(d.allies,4),enemies:fix(d.enemies,5),lane:ids.has(d.lane)?d.lane:''};}
 function saveDraft(d){try{localStorage.setItem(DRAFT_KEY,JSON.stringify(d));}catch{}}
-const DRAFT_MODES={quick:'Quick pick',draft:'Full draft',enemy:'Enemy team',shop:'What to buy',duo:'Bot lane 2v2',alerts:'Patch alerts'};
+const DRAFT_MODES={quick:'Quick pick',draft:'Full draft',enemy:'Enemy team',shop:'What to buy',duo:'Bot lane 2v2',games:'My games',alerts:'Patch alerts'};
 function draftMode(){try{const m=localStorage.getItem('lbl:draftMode');return DRAFT_MODES[m]?m:m===null?'quick':'draft';}catch{return 'draft';}}
 function draftTabs(){const m=draftMode();return `<div class="draft-tabs" role="tablist">${Object.entries(DRAFT_MODES).map(([k,v])=>`<button role="tab" aria-selected="${m===k}" class="draft-role ${m===k?'active':''}" data-action="draft-mode" data-mode="${k}">${v}</button>`).join('')}</div>`;}
 const champOptions=(cur,label)=>`<option value="">${safe(label)}</option>${[...E.ROSTER_LIST].sort((a,b)=>a.name.localeCompare(b.name)).map(c=>`<option value="${safe(c.id)}" ${cur===c.id?'selected':''}>${safe(c.name)}</option>`).join('')}`;
@@ -660,7 +660,7 @@ function loadEnemy(){const d=loadJson('lbl:enemyTeam',{enemies:[],you:[],live:nu
 function enemyView(P){const d=loadEnemy();
  P.innerHTML=`<div class="section-label">DRAFT HELPER / ENEMY TEAM</div>${draftTabs()}<h1>What is their<br><em>team about?</em></h1>
  <p class="disc-lead">In a game? Type in the champions from the loading screen. Their team alone gives their damage type, who to watch out for, when they get strong and what helps. Add your team too for every lane matchup with a tip.</p>
- ${liveBoxHtml()}
+ ${liveBoxHtml()}${liveRosterHtml(d)}
  <div class="draft-form"><div class="draft-col"><b>Their team</b>${d.enemies.map((x,i)=>`<select data-enemyteam="${i}" aria-label="Their ${POOL_ROLES[LANES5[i]]}">${champOptions(x,'Their '+POOL_ROLES[LANES5[i]])}</select>`).join('')}</div>
  <div class="draft-col"><b>Your team (optional)</b>${d.you.map((x,i)=>`<select data-yourteam="${i}" aria-label="Your ${POOL_ROLES[LANES5[i]]}">${champOptions(x,'Your '+POOL_ROLES[LANES5[i]])}</select>`).join('')}</div></div>
  <div class="disc-buttons"><button class="button-primary" data-action="enemy-run" ${d.enemies.some(Boolean)?'':'disabled'}>Sum up their team</button></div><div id="draftResults">${enemyResult?enemyHtml(enemyResult):''}</div>`;}
@@ -725,15 +725,22 @@ function playerLine(p){if(!p)return '';const parts=[];const r=p.rank;
   parts.push(`${TIER_NAME[r.tier]}${apex?'':' '+safe(r.division)} ${r.lp} LP${g?` · ${r.wins}W ${r.losses}L (${Math.round(r.wins/g*100)}%)`:''}`);}
  if(p.mastery&&p.mastery.length)parts.push('Top mastery: '+p.mastery.map(m=>safe(nameOf(m.id))).join(', '));
  return parts.length?`<small class="player-line">${parts.join(' · ')}</small>`:'';}
+// Their players from the last "Find my game": rank and top mastery right under the box, so they are seen first.
+function liveRosterHtml(d){const pl=d&&d.live&&d.live.players;if(!pl||!liveUrl())return '';const ids=d.enemies.filter(x=>x&&pl[x]);if(!ids.length)return '';
+ const C=Object.fromEntries(E.ROSTER_LIST.map(c=>[c.id,c]));const RN=POOL_ROLES;
+ const missing=ids.every(x=>!pl[x].rank);
+ return `<div class="live-roster"><b>Their players</b>${ids.map(x=>{const i=d.enemies.indexOf(x);return `<div class="live-player"><img class="roster-face" src="${img('champion',C[x].portrait)}" alt=""><div><strong>${safe(C[x].name)} <small>${RN[LANES5[i]]||''}</small></strong>${playerLine(pl[x])||'<small class="player-line">No rank or mastery came back for this player.</small>'}</div></div>`;}).join('')}${missing?'<p class="disc-caveat">Ranks did not come back this time. Press Find again in a minute.</p>':''}</div>`;}
 // ---- Find my game: a Riot ID in, both teams filled in from the live game (through the site's small server). ----
 const LIVE_REGIONS=[['euw1','EUW'],['eun1','EUNE'],['tr1','TR'],['na1','NA'],['kr','KR'],['br1','BR'],['la1','LAN'],['la2','LAS'],['oc1','OCE'],['jp1','JP'],['ru','RU'],['me1','ME'],['sg2','SEA'],['tw2','TW'],['vn2','VN']];
 function liveUrl(){const c=window.LabLiveConfig||{};return /^https:\/\/[a-z0-9.-]+\/?$/i.test(c.url||'')?c.url.replace(/\/$/,''):'';}
 function liveBoxHtml(){if(!liveUrl())return '';const l=loadJson('lbl:live',{id:'',region:'euw1'});
  return `<div class="live-box"><b>Find my game</b><small>Type your Riot ID while you are in a game (from the loading screen on). Both teams fill in by themselves.</small>
- <div class="live-row"><input class="live-id" data-live="id" type="text" autocomplete="off" spellcheck="false" maxlength="22" placeholder="Name#TAG" aria-label="Riot ID" value="${safe(l.id)}"><select data-live="region" aria-label="Region">${LIVE_REGIONS.map(([k,v])=>`<option value="${k}" ${l.region===k?'selected':''}>${v}</option>`).join('')}</select><button class="button-primary" data-action="live-find">Find</button></div><p class="live-msg" id="liveMsg" aria-live="polite"></p></div>`;}
+ <div class="live-row"><input class="live-id" data-live="id" type="text" autocomplete="off" spellcheck="false" maxlength="22" placeholder="Name#TAG" aria-label="Riot ID" value="${safe(l.id)}"><select data-live="region" aria-label="Region">${LIVE_REGIONS.map(([k,v])=>`<option value="${k}" ${l.region===k?'selected':''}>${v}</option>`).join('')}</select><button class="button-primary" data-action="live-find">Find</button></div>${liveSavedHtml(l)}<p class="live-msg" id="liveMsg" aria-live="polite"></p></div>`;}
+function liveSavedHtml(l){return `<small class="live-saved" id="liveSaved" ${l&&l.id?'':'hidden'}>Your Riot ID is remembered on this device only, so you don't have to type it again. <button type="button" class="link-btn" data-action="live-forget">Forget it</button></small>`;}
+function liveForget(){const l=loadJson('lbl:live',{id:'',region:'euw1'});l.id='';saveJson('lbl:live',l);const inp=document.querySelector('[data-live="id"]');if(inp)inp.value='';const sv=$('liveSaved');if(sv)sv.hidden=true;if($('liveMsg'))$('liveMsg').textContent='Your Riot ID was forgotten on this device.';}
 const LIVE_ERR={player:'No player with that Riot ID in this region. Check the name, the tag after # and the region.',key:'Game lookup is paused right now. Please try again later.',busy:'Too many lookups right now. Try again in a minute.',input:'Type your Riot ID as Name#TAG.',origin:'Game lookup only works on the website.'};
 async function liveFind(){const l=loadJson('lbl:live',{id:'',region:'euw1'}),msg=$('liveMsg'),base=liveUrl();if(!base||!msg)return;
- const inp=document.querySelector('[data-live="id"]');if(inp){l.id=inp.value.trim();saveJson('lbl:live',l);}
+ const inp=document.querySelector('[data-live="id"]');if(inp){l.id=inp.value.trim();saveJson('lbl:live',l);if($('liveSaved'))$('liveSaved').hidden=!l.id;}
  if(!/^.{3,16}#[A-Za-z0-9]{2,5}$/.test(l.id)){msg.textContent=LIVE_ERR.input;return;}
  msg.textContent='Looking for your game…';let body=null;
  try{const r=await fetch(`${base}/game?id=${encodeURIComponent(l.id)}&region=${encodeURIComponent(l.region)}`,{credentials:'omit'});body=await r.json();}catch(e){body={error:'net'};}
@@ -752,6 +759,34 @@ async function liveFind(){const l=loadJson('lbl:live',{id:'',region:'euw1'}),msg
  const unknown=[...you,...foe].filter(x=>!x.id).length;
  if($('liveMsg'))$('liveMsg').textContent=`Found your game (minute ${body.minutes}). Positions are a guess from each champion's usual role and Smite; change any of them below.${unknown?` ${unknown} champion${unknown>1?'s are':' is'} too new for this site.`:''}`;
  runEnemy();}
+// ---- My games: your last 5 games from Riot, with what most likely cost each loss (review.js). ----
+let gamesData=null;
+function gamesView(P){const l=loadJson('lbl:live',{id:'',region:'euw1'}),RV=window.LabReview;
+ P.innerHTML=`<div class="section-label">DRAFT HELPER / MY GAMES</div>${draftTabs()}<h1>Why did I<br><em>lose that one?</em></h1>
+ <p class="disc-lead">Your last 5 games, straight from Riot. For each loss you get the clearest signs in the numbers: deaths, gold and farm against your lane opponent, damage, defense items, vision and objectives. These are clues from the game data, not the whole story.</p>
+ ${liveUrl()&&RV?`<div class="live-box"><b>Your Riot ID</b><div class="live-row"><input class="live-id" data-live="id" type="text" autocomplete="off" spellcheck="false" maxlength="22" placeholder="Name#TAG" aria-label="Riot ID" value="${safe(l.id)}"><select data-live="region" aria-label="Region">${LIVE_REGIONS.map(([k,v])=>`<option value="${k}" ${l.region===k?'selected':''}>${v}</option>`).join('')}</select><button class="button-primary" data-action="games-find">Review my games</button></div>${liveSavedHtml(l)}<p class="live-msg" id="liveMsg" aria-live="polite"></p></div>
+ <div id="gamesOut">${gamesData?gamesHtml(gamesData):''}</div>`:'<p class="disc-caveat">The game lookup server is not set up yet, so your games cannot be read.</p>'}`;}
+const champName=key=>{const K=window.LabChampKeys||{},p=K[String(key)];const c=p&&E.ROSTER_LIST.find(x=>x.portrait===p);return c?c.name:(p||'Unknown champion');};
+const champFace=key=>{const K=window.LabChampKeys||{},p=K[String(key)];return p?img('champion',p):'';};
+function gamesHtml(data){const RV=window.LabReview,opts={name:champName,catalog:window.LabItemCatalog};const games=data.games||[];
+ if(!games.length)return '<p class="disc-caveat">No recent games came back for this Riot ID.</p>';
+ const sm=RV.summary(games,opts);const POSN={TOP:'Top',JUNGLE:'Jungle',MIDDLE:'Mid',BOTTOM:'Bot',UTILITY:'Support'};
+ const head=sm.games?`<div class="games-sum"><strong>${sm.wins}W ${sm.losses}L</strong> in your last ${sm.games} Summoner's Rift game${sm.games>1?'s':''} · ${sm.deaths.toFixed(1)} deaths a game · KDA ${sm.kda.toFixed(1)}${sm.pattern?`<p>${safe(sm.pattern.text)}</p>`:''}</div>`:'';
+ return head+`<div class="games-list">${games.map(g=>{const me=g.me,rift=RV.isRift(g);const reasons=RV.lossReasons(g,opts).slice(0,4),good=RV.goodSigns(g).slice(0,3);
+  const res=g.remake?'Remake':g.win?'Win':'Loss';
+  return `<div class="game-card ${g.remake?'remake':g.win?'win':'loss'}"><div class="game-head"><img class="roster-face" src="${champFace(me.championId)}" alt=""><div><strong>${res} · ${safe(champName(me.championId))}${POSN[me.position]?' '+POSN[me.position]:''}</strong><small>${safe(RV.queueName(g.queue))} · ${g.minutes} min · ${me.k}/${me.d}/${me.a} · ${me.cs} CS${g.opp?` · vs ${safe(champName(g.opp.championId))}`:''}</small></div></div>
+  ${!rift&&!g.remake?'<p class="game-note">Reasons are only worked out for Summoner\'s Rift games.</p>':''}
+  ${reasons.length?`<b class="game-sub">What most likely cost this game</b><ul class="game-reasons">${reasons.map(r=>`<li>${safe(r.text)}</li>`).join('')}</ul>`:(!g.win&&rift&&!g.remake?'<p class="game-note">Nothing in your own numbers crosses the lines this review uses, so the loss is not clear from the stats alone.</p>':'')}
+  ${good.length?`<b class="game-sub">What went well</b><ul class="game-good">${good.map(t=>`<li>${safe(t)}</li>`).join('')}</ul>`:''}</div>`;}).join('')}</div>
+ <p class="disc-caveat">Only your own numbers and team totals are read. No other player's name is shown or kept.</p>`;}
+async function gamesFind(){const l=loadJson('lbl:live',{id:'',region:'euw1'}),base=liveUrl();if(!base||!$('liveMsg'))return;
+ const inp=document.querySelector('[data-live="id"]');if(inp){l.id=inp.value.trim();saveJson('lbl:live',l);if($('liveSaved'))$('liveSaved').hidden=!l.id;}
+ if(!/^.{3,16}#[A-Za-z0-9]{2,5}$/.test(l.id)){$('liveMsg').textContent=LIVE_ERR.input;return;}
+ $('liveMsg').textContent='Reading your last 5 games…';let body=null;
+ try{const r=await fetch(`${base}/history?id=${encodeURIComponent(l.id)}&region=${encodeURIComponent(l.region)}`,{credentials:'omit'});body=await r.json();}catch(e){body={error:'net'};}
+ if(!$('liveMsg'))return;
+ if(!body||body.error||!Array.isArray(body.games)){$('liveMsg').textContent=LIVE_ERR[body&&body.error]||'Could not reach Riot right now. Try again in a minute.';return;}
+ gamesData=body;$('liveMsg').textContent='';if($('gamesOut'))$('gamesOut').innerHTML=gamesHtml(gamesData);}
 // ---- Smart search: plain phrases, nicknames and typos; matchups show the two items to compare right away. ----
 const smartState={};
 function renderSmart(boxId){const box=$(boxId);if(!box||!window.LabSmartSearch)return;if(box.dataset.ready)return;box.dataset.ready='1';
@@ -899,7 +934,7 @@ function duoHtml(r){if(!r.ready)return `<p class="disc-caveat">${safe(r.reason)}
  <ol class="duo-events">${r.events.map(e=>`<li class="${e.side==='you'?'loss':'win'}">${e.t} s: ${safe(e.name)} dies</li>`).join('')}</ol>
  <div class="duo-left">${r.left.map(x=>`<div class="draft-bar"><span>${safe(x.name)}${x.side==='you'?'':' (them)'}</span><i><em style="width:${Math.max(0,x.hpPct)}%"></em></i><b>${x.hpPct}%</b></div>`).join('')}</div>
  <p class="disc-caveat">How this works: it runs the four 1v1 duels between the duos (the same duel as the Duel screen) to get how fast each champion takes health off each enemy, after healing. Then both sides focus whichever enemy they can kill fastest. It does not model crowd control between the four, peel, shields or heals on an ally, or positioning, so a support's real value is usually higher than shown.</p>`;}
-function draftView(){if(draftMode()==='quick')return quickView($('draftPanel'));if(draftMode()==='shop')return shopView($('draftPanel'));if(draftMode()==='enemy')return enemyView($('draftPanel'));if(draftMode()==='alerts')return alertsView($('draftPanel'));if(draftMode()==='duo')return duoView($('draftPanel'));
+function draftView(){if(draftMode()==='quick')return quickView($('draftPanel'));if(draftMode()==='shop')return shopView($('draftPanel'));if(draftMode()==='enemy')return enemyView($('draftPanel'));if(draftMode()==='alerts')return alertsView($('draftPanel'));if(draftMode()==='duo')return duoView($('draftPanel'));if(draftMode()==='games')return gamesView($('draftPanel'));
  const d=loadDraft(),DR=window.LabDraft;const P=$('draftPanel');if(!DR){P.innerHTML='<p>The draft helper could not load.</p>';return;}
  const champs=[...E.ROSTER_LIST].sort((a,b)=>a.name.localeCompare(b.name));
  const sel=(attr,i,cur,label)=>`<select data-draft="${attr}" data-i="${i}" aria-label="${safe(label)}"><option value="">${safe(label)}</option>${champs.map(c=>`<option value="${safe(c.id)}" ${cur===c.id?'selected':''}>${safe(c.name)}</option>`).join('')}</select>`;
@@ -1360,6 +1395,8 @@ function handleAction(b){const action=b.dataset.action;
   if(slot&&slot.classList.contains('share-slot'))slot.innerHTML=`<div class="share-row"><input readonly aria-label="Comparison link" value="${safe(link)}" onclick="this.select()"><button class="button-secondary" data-action="vs-copy">Copy</button></div>${location.protocol==='file:'?'<p class="small-note">You opened a saved copy of the site, so this link only works on this computer.</p>':''}`;
   copyText(link,'Comparison link copied.');return}
  if(action==='live-find'){liveFind();return}
+ if(action==='live-forget'){liveForget();return}
+ if(action==='games-find'){gamesFind();return}
  if(action==='lane-compare'){openVs({me:b.dataset.me,foe:b.dataset.foe,role:b.dataset.role});return}
  if(action==='vs-copy'){const i=b.parentElement.querySelector('input');if(i)copyText(i.value,'Comparison link copied.');return}
  if(action==='shop-role'){const d=loadShop();d.role=b.dataset.role;saveJson('lbl:shop',d);shopResult=null;draftView();return}
