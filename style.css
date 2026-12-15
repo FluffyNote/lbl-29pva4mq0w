@@ -418,3 +418,4 @@ body.simple .lab-grid{grid-template-columns:minmax(237px,320px) minmax(0,1fr)}
 .live-box{border:1px solid #3a4558;border-radius:12px;padding:12px;background:#121a27;margin:10px 0 14px;display:flex;flex-direction:column;gap:6px}
 .live-box small{color:#8f9bb0;font-size:12px}.live-row{display:flex;gap:8px;flex-wrap:wrap}.live-row .live-id{flex:1 1 160px;min-width:0;padding:9px 10px;border-radius:8px;border:1px solid #3a4558;background:#0f1622;color:#eef2f7;font:inherit}
 .live-row select{flex:0 0 auto}.live-msg{margin:2px 0 0;font-size:13px;color:#cfd6e0;min-height:1em}
+.live-row select{padding:9px 10px;border-radius:8px;border:1px solid #3a4558;background:#0f1622;color:#eef2f7;font:inherit}
