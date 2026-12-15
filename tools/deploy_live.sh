@@ -15,9 +15,14 @@ fi
 # A real lookup of a well-known public player: the server must answer with a game or "not in a game",
 # not an error. Only then does the site get the address (so "Find my game" never shows while broken).
 if [ -n "$URL" ]; then
-  sleep 8
-  ANSWER="$(curl -fsS -H 'Origin: https://fluffynote.github.io' "$URL/game?id=Hide%20on%20bush%23KR1&region=kr" 2>/dev/null | head -c 300 || true)"
-  echo "Live server check: $(printf '%s' "$ANSWER" | head -c 60)"
+  echo "Live server: address $URL"
+  ANSWER=""
+  for wait in 10 20 40 60; do
+    sleep "$wait"
+    ANSWER="$(curl -sS -m 20 -w ' HTTP %{http_code}' -H 'Origin: https://fluffynote.github.io' "$URL/game?id=Hide%20on%20bush%23KR1&region=kr" 2>&1 | head -c 300 || true)"
+    echo "Live server check: $(printf '%s' "$ANSWER" | head -c 80)"
+    case "$ANSWER" in *'"inGame":'*) break;; esac
+  done
   case "$ANSWER" in *'"inGame":'*) ;; *) echo "Live server: the check lookup failed; the site keeps Find my game hidden."; URL="";; esac
 fi
 if [ -n "$URL" ]; then
