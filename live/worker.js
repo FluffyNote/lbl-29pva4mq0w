@@ -18,10 +18,11 @@ export function parseRiotId(id){const m=/^(.{3,16})#([A-Za-z0-9]{2,5})$/u.exec(S
 async function riot(url,key){const r=await fetch(url,{headers:{'X-Riot-Token':key}});let body=null;try{body=await r.json();}catch(e){body=null;}return {status:r.status,body};}
 
 // Solo queue rank and the three highest mastery champions of one enemy player. Missing data is left out.
-async function enemyInfo(region,puuid,key){const out={};
+async function enemyInfo(region,puuid,key,diag){const out={};
   const [lg,ms]=await Promise.all([
     riot(`https://${region}.api.riotgames.com/lol/league/v4/entries/by-puuid/${encodeURIComponent(puuid)}`,key).catch(()=>null),
     riot(`https://${region}.api.riotgames.com/lol/champion-mastery/v4/champion-masteries/by-puuid/${encodeURIComponent(puuid)}/top?count=3`,key).catch(()=>null)]);
+  const tally=(k,r)=>{const c=String(r?r.status:'net');diag[k][c]=(diag[k][c]||0)+1;};if(diag){tally('league',lg);tally('mastery',ms);}
   if(lg&&lg.status===200&&Array.isArray(lg.body)){const e=lg.body.find(x=>x.queueType==='RANKED_SOLO_5x5');
     out.rank=e?{tier:String(e.tier||''),division:String(e.rank||''),lp:Number(e.leaguePoints)||0,wins:Number(e.wins)||0,losses:Number(e.losses)||0}:{tier:'UNRANKED'};}
   if(ms&&ms.status===200&&Array.isArray(ms.body))out.mastery=ms.body.slice(0,3).map(m=>({championId:Number(m.championId)||0,level:Number(m.championLevel)||0,points:Number(m.championPoints)||0}));
@@ -53,12 +54,12 @@ export async function handle(request,env){
   if(g.status===401||g.status===403)return reply({error:'key'},503,origin,env);
   if(g.status===429)return reply({error:'busy'},429,origin,env);
   if(g.status!==200||!g.body||!Array.isArray(g.body.participants))return reply({error:'riot'},502,origin,env);
-  const side=t=>t===100?'blue':t===200?'red':null,teams={blue:[],red:[]};let team=null;
+  const side=t=>t===100?'blue':t===200?'red':null,teams={blue:[],red:[]},diag={league:{},mastery:{}};let team=null;
   const me=g.body.participants.find(p=>p.puuid===puuid);team=me?side(me.teamId):null;
   const rows=await Promise.all(g.body.participants.map(async p=>{const s=side(p.teamId);if(!s)return null;
     const row={side:s,championId:Number(p.championId)||0,smite:p.spell1Id===11||p.spell2Id===11,you:p.puuid===puuid};
-    if(team&&s!==team&&p.puuid)Object.assign(row,await enemyInfo(region,p.puuid,env.RIOT_API_KEY));return row;}));
+    if(team&&s!==team&&p.puuid)Object.assign(row,await enemyInfo(region,p.puuid,env.RIOT_API_KEY,diag));return row;}));
   for(const r of rows){if(!r)continue;const s=r.side;delete r.side;teams[s].push(r);}
-  return done({inGame:true,queue:Number(g.body.gameQueueConfigId)||0,minutes:Math.max(0,Math.floor((Number(g.body.gameLength)||0)/60)),team,teams});
+  return done({diag,inGame:true,queue:Number(g.body.gameQueueConfigId)||0,minutes:Math.max(0,Math.floor((Number(g.body.gameLength)||0)/60)),team,teams});
 }
 export default {fetch:(request,env)=>handle(request,env).catch(()=>reply({error:'riot'},502,request.headers.get('Origin')||'',env))};

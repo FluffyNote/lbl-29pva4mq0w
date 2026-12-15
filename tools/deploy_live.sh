@@ -30,6 +30,8 @@ if [ -n "$URL" ]; then
     B="$(curl -s -o /dev/null -w '%{http_code}' -H 'Origin: https://fluffynote.github.io' "$URL/game?id=bad&region=kr")"
     C="$(curl -s -o /dev/null -w '%{http_code}' -X OPTIONS -H 'Origin: https://fluffynote.github.io' "$URL/game")"
     echo "Live server checks: other website $A (want 403), bad Riot ID $B (want 400), browser pre-check $C (want 204)"
+    # A real game in progress, looked up end to end (prints counts only).
+    node tools/live_e2e.js "$URL" || true
   fi
 fi
 if [ -n "$URL" ]; then
