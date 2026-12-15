@@ -3,7 +3,10 @@
  * shown next to it. */
 (function(root){
 const NOTES=[
- {version:'0.4.1',date:'2026-12-15',quiet:true,title:'Health check',notes:[
+ {version:'0.4.1',date:'2026-12-15',title:'Fixes for older iPhones and small phones',
+  brief:['The site now works on older iPhones and iPads (Safari 14 and up).','Small phones no longer get a page that is too wide, so every tutorial button can be tapped.'],notes:[
+  'Fixed: on iPhones and iPads with Safari older than 16.4 the site could fail to start. It now works on Safari 14 and up, Chrome 80 and up and Firefox 74 and up.',
+  'Fixed: on small phones (320 px wide, like the first iPhone SE) the page was wider than the screen, which pushed the tutorial\'s "Got it" button out of reach. The menu and the matchup bar now fit.',
   'Behind the scenes: the site update uses the newest GitHub tools (no more old-version warnings), the live game server is checked for refusing other websites and bad input on every update, and the browser tests allow more time so a slow day can\'t block an update.']},
  {version:'0.4.0',date:'2026-12-15',title:'Enemy ranks and counter picks in Find my game',
   brief:['Find my game now shows each enemy\'s solo queue rank, win rate and top mastery champions.','Counter picks for your lane: the best picks against your lane opponent with these teams.'],notes:[
