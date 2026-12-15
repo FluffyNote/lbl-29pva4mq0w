@@ -3,6 +3,9 @@
  * shown next to it. */
 (function(root){
 const NOTES=[
+ {version:'0.3.1',date:'2026-12-15',title:'More realistic draft picks',notes:[
+  'Fix: Find my best pick, Suggest bans and Suggest my whole team now only suggest champions in their main position or in a position high-rank players really play them in this patch (at least 20 games). Before, Yasuo could top the bot lane list just because he wins a standing 1v1 duel.',
+  'Fix: boot upgrades such as Gunmetal Greaves now count as boots in the meta builds, so marksmen get their meta boots after the next daily update.']},
  {version:'0.3.0',date:'2026-12-15',title:'Real high-rank data, matchups, bans, buy order and bot lane 2v2',notes:[
   'Meta data is live: Challenger and Grandmaster games from Riot\'s match data (EU West and Korea), updated every day. Draft item boxes now start from what high-rank players build, and the draft score has a Meta part from their win rates.',
   'New: Matchup in the Draft tab. Pick two champions and a position to see the high-rank win rate between them this patch and this site\'s 1v1 duel at minutes 5, 10, 15 and 25, then open it in the lab.',

@@ -219,14 +219,16 @@ function metaStrength(id,role,laneFoe){const C=byId(),c=C[id];if(!c)return null;
  return {score,games:g,winRate:r?r.winRate:null,pickShare:share,lane,reasons};}
 /* opts: {role, allies:[ids], enemies:[ids], lane:id or '', exclude:[ids], limit}
  * Returns {picks:[{id,name,score,lane,team,vsTeam,laneRows,vsRows,reasons,setup}], considered, skipped} */
+function realPick(id,role){const d=info(id);if(!d)return false;if(d.pos[0]===POSITIONS[role])return true;const c=byId()[id],r=c&&metaRowAny(c.portrait,role);return !!(r&&r.games>=META_MIN_GAMES);}
 function rank(opts){
  const role=POSITIONS[opts.role]?opts.role:'mid',allies=(opts.allies||[]).filter(Boolean),enemies=(opts.enemies||[]).filter(Boolean);
  const lane=opts.lane&&enemies.includes(opts.lane)?opts.lane:enemies.find(e=>plays(e,role))||'';
  const taken=new Set([...allies,...enemies,...(opts.exclude||[])]);
  if(!allies.length&&!enemies.length)return {picks:[],all:[],lane:'',considered:0,skipped:0,role};
  const pool=(opts.pool&&opts.pool.length?opts.pool:E.ROSTER_LIST.map(c=>c.id)).filter(id=>A.MODELS[id]&&plays(id,role)&&!taken.has(id));
- // A whole-team suggestion keeps to each champion's main position (no Yasuo bot), when that leaves enough choice.
- if(opts.mainOnly){const main=pool.filter(id=>(info(id)||{}).pos[0]===POSITIONS[role]);if(main.length>=5)pool.splice(0,pool.length,...main);}
+ // Keep to champions whose main position this is, or who are played here in high-rank games (no Yasuo bot
+ // just because he wins a standing duel), when that leaves enough choice. opts.anyPosition turns this off.
+ if(!opts.anyPosition){const main=pool.filter(id=>realPick(id,role));if(main.length>=5)pool.splice(0,pool.length,...main);}
  const others=enemies.filter(e=>e!==lane),C=byId(),out=[];let skipped=0;
  for(const id of pool){
   const laneRows=lane?LANE_MINUTES.map(m=>duelAt(id,lane,m,role,role)).filter(Boolean):[];
@@ -295,7 +297,7 @@ function suggestBans(opts){const role=POSITIONS[opts.role]?opts.role:'mid',C=byI
   let threat=0;const reasons=[];
   for(const a of allies){const r=allyRole[a];if(!r||!(info(x)||{pos:[]}).pos.slice(0,2).includes(POSITIONS[r]))continue;const d=duelAt(x,a,TEAM_MINUTE,r,r);if(d&&d.margin>0){threat+=d.margin/2;reasons.push(`Beats your ${C[a].name} 1v1 at minute ${TEAM_MINUTE}`);}
    const ra=metaRowAny(C[a].portrait,r),v=ra&&ra.vs&&ra.vs[metaKeyOf(c.portrait)];if(v&&v[0]>=10&&v[1]/v[0]<.47){threat+=(50-v[1]/v[0]*100)*2;reasons.push(`Your ${C[a].name} wins only ${Math.round(v[1]/v[0]*100)}% against it in ${v[0]} high-rank games`);}}
-  if(plays(x,role)&&mine.length){const rows=mine.map(m=>duelAt(x,m,TEAM_MINUTE,role,role)).filter(Boolean),beat=rows.filter(r=>r.margin>0).length;
+  if(realPick(x,role)&&mine.length){const rows=mine.map(m=>duelAt(x,m,TEAM_MINUTE,role,role)).filter(Boolean),beat=rows.filter(r=>r.margin>0).length;
    if(beat>=2){threat+=avg(rows.map(r=>r.margin))/2+10*beat;reasons.push(`Beats ${beat} of your best ${POSITIONS[role].toLowerCase()} picks (${mine.map(m=>C[m].name).join(', ')}) 1v1`);}}
   const d=info(x),mainRole=d&&Object.keys(POSITIONS).find(k=>POSITIONS[k]===d.pos[0]),ms=mainRole?metaStrength(x,mainRole,''):null;
   if(ms&&ms.games>=META_MIN_GAMES&&ms.score>60){threat+=(ms.score-50)/2;reasons.push(`Strong this patch: wins ${ms.winRate}% of ${ms.games} high-rank games`);}

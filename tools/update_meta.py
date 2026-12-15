@@ -57,12 +57,23 @@ def item_kinds(items_json):
             continue
         if gold.get('total', 0) >= 2200 and not it.get('into'):
             finished.add(iid)
-    for iid, it in data.items():  # tier 3 boots fold into the tier 2 they upgrade
-        if isinstance(it, dict) and 'Boots' in (it.get('tags') or []) and iid not in boots_base:
+    for iid, it in data.items():  # tier 3 boots fold into the tier 2 they upgrade (Gunmetal Greaves has no Boots tag)
+        if isinstance(it, dict) and iid not in boots_base:
             for f in it.get('from') or []:
                 if str(f) in boots_base:
                     boots_base[iid] = str(f)
+    finished -= set(boots_base)
     return finished, boots_base
+
+
+def fold_boots(counts, boots_base):
+    """Move boot upgrades counted as items by an older version of this script into the boots counts."""
+    for poss in counts['champs'].values():
+        for r in poss.values():
+            for iid in [i for i in r['items'] if i in boots_base]:
+                b = boots_base[iid]
+                r['boots'][b] = r['boots'].get(b, 0) + r['items'].pop(iid)
+                (r.get('order') or {}).pop(iid, None)
 
 
 def empty_counts(patch):
@@ -209,7 +220,9 @@ def load_counts():
         return None
 
 
-def save(counts, platforms):
+def save(counts, platforms, boots_base=None):
+    if boots_base:
+        fold_boots(counts, boots_base)
     counts['seen'] = counts['seen'][-MAX_SEEN:]
     counts['platforms'] = sorted(set(counts.get('platforms') or []) | set(platforms))
     counts['updated'] = datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%d')
@@ -230,7 +243,7 @@ def run_fixture(d):
     if not counts or counts.get('patch') != newest:
         counts = empty_counts(newest)
     n = sum(add_match(counts, m, finished, boots, tls.get(m['metadata']['matchId'])) for m in matches)
-    save(counts, ['fixture'])
+    save(counts, ['fixture'], boots)
     print(f'meta: {n} new games, {counts["games"]} this patch ({newest})')
 
 
@@ -282,7 +295,7 @@ def run_live():
     except StopIteration:
         pass
     if counts:
-        save(counts, platforms)
+        save(counts, platforms, boots)
         print(f'meta: {new} new games, {counts["games"]} this patch ({counts["patch"]})')
     else:
         print('meta: no games found, nothing changed')

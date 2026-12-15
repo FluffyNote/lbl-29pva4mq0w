@@ -11,7 +11,7 @@ assert.deepEqual(m.order,{3075:0,3068:1,3143:2},'buy order from timelines');
 assert.deepEqual(m.items[0],[3068,100]);assert(m.items.some(x=>x[0]===3075&&x[1]===100));
 assert(!m.items.some(x=>x[0]===2003||x[0]===3340),'no potions or trinkets');
 assert.deepEqual(m.boots[0],[3047,100],'Armored Advance folds into Plated Steelcaps');
-assert.equal(M.builds.Ahri.mid.boots[0][0],3020);
+assert(M.builds.Ahri.mid.boots.some(b=>b[0]===3020));assert(M.builds.Ahri.mid.boots.some(b=>b[0]===3006),'Gunmetal Greaves folds into Berserker');assert(!M.builds.Ahri.mid.items.some(i=>i[0]===3172));
 assert.deepEqual(m.vs.Darius,[1,1],'lane matchup counted');assert.deepEqual(M.builds.Darius.top.vs.Malphite,[1,0]);
 // Running again does not count the same games twice.
 run();M=load();assert.equal(M.games,4);
