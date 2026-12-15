@@ -3,6 +3,12 @@
  * shown next to it. */
 (function(root){
 const NOTES=[
+ {version:'0.3.5',date:'2026-12-15',title:'Tier lists, lane by lane and share links',
+  brief:['Tier lists: every position ranked S to D (Champions, then Tier list).','Lane by lane: type in both teams from the loading screen for every matchup with a tip.','Share links: send a friend a link that opens straight to a comparison, like Ahri vs Zed.'],notes:[
+  'New: Tier list on the Champions page. Pick a position to see every champion played there ranked S, A, B, C and D. Each is scored on its high-rank win rate this patch (close to 50% when there are few games) and on this site\'s 1v1 duels at minutes 10 and 20 against the five champions played most there. Tap a champion for its page.',
+  'New: lane by lane in Enemy team. Type in both teams from the loading screen, by position. Each lane shows who wins the 1v1 and when, the high-rank result of the matchup when there are enough games, and the items to buy, with "Compare items" to open it.',
+  'New: "Share this comparison" under every item comparison. The link (like …#vs=ahri.zed.mid) opens the site straight to that matchup and its two items.',
+  'Tutorial: new steps for the tier list, lane by lane and share links.']},
  {version:'0.3.4',date:'2026-12-15',title:'Search suggestions, what to buy next, enemy team and more',
   brief:['Search suggestions as you type, with help for typos and nicknames.','What to buy: enter your gold and items, get your next buy.','Enemy team: who to watch out for and when they get strong.','Build paths: the cheap parts of each item first.','Recent searches: tap one to run it again.','This "What\'s new" box, once per update.'],notes:[
   'New: suggestions as you type in "Ask in your own words". They narrow with each letter: champions, nicknames, positions and whole matchups like "Ahri vs Zed", with your most common lane opponents first. Typos are fine. Use the arrow keys and Enter, or tap one. The champion and item searches now also forgive typos ("yasou", "infinty edge").',

@@ -655,21 +655,23 @@ function shopBought(){const d=loadShop(),r=shopResult;if(!r||!r.steps)return;con
  const own=[];r.steps.forEach(x=>{if(!x.buy)return;if(x.kind==='combine'){for(const k of x.kids)take(r.steps[k].dd);}arr.push(refOf(x.dd));});
  d.have=arr;d.gold=r.left;saveJson('lbl:shop',d);shopResult=null;draftView();runShop();toast('Updated your items and gold.');}
 // ---- The enemy team in short. ----
-let enemyResult=null;
-function loadEnemy(){const d=loadJson('lbl:enemyTeam',{enemies:[]});let e=Array.isArray(d.enemies)?d.enemies:[];if(!e.some(Boolean))e=loadDraft().enemies;const ids=new Set(E.ROSTER_LIST.map(c=>c.id));return {enemies:Array.from({length:5},(_,i)=>ids.has(e[i])?e[i]:'')};}
+let enemyResult=null;const LANES5=['top','jungle','mid','bot','support'];
+function loadEnemy(){const d=loadJson('lbl:enemyTeam',{enemies:[],you:[]});let e=Array.isArray(d.enemies)?d.enemies:[];if(!e.some(Boolean))e=loadDraft().enemies;const y=Array.isArray(d.you)?d.you:[];const ids=new Set(E.ROSTER_LIST.map(c=>c.id));const fix=a=>Array.from({length:5},(_,i)=>ids.has(a[i])?a[i]:'');return {enemies:fix(e),you:fix(y)};}
 function enemyView(P){const d=loadEnemy();
  P.innerHTML=`<div class="section-label">DRAFT HELPER / ENEMY TEAM</div>${draftTabs()}<h1>What is their<br><em>team about?</em></h1>
- <p class="disc-lead">Enter the enemy champions. You get their damage type, who to watch out for, when they get strong, and what helps against them.</p>
- <div class="draft-form"><div class="draft-col"><b>Enemy team</b>${d.enemies.map((x,i)=>`<select data-enemyteam="${i}" aria-label="Enemy ${i+1}">${champOptions(x,'Enemy '+(i+1))}</select>`).join('')}</div></div>
+ <p class="disc-lead">In a game? Type in the champions from the loading screen. Their team alone gives their damage type, who to watch out for, when they get strong and what helps. Add your team too for every lane matchup with a tip.</p>
+ <div class="draft-form"><div class="draft-col"><b>Their team</b>${d.enemies.map((x,i)=>`<select data-enemyteam="${i}" aria-label="Their ${POOL_ROLES[LANES5[i]]}">${champOptions(x,'Their '+POOL_ROLES[LANES5[i]])}</select>`).join('')}</div>
+ <div class="draft-col"><b>Your team (optional)</b>${d.you.map((x,i)=>`<select data-yourteam="${i}" aria-label="Your ${POOL_ROLES[LANES5[i]]}">${champOptions(x,'Your '+POOL_ROLES[LANES5[i]])}</select>`).join('')}</div></div>
  <div class="disc-buttons"><button class="button-primary" data-action="enemy-run" ${d.enemies.some(Boolean)?'':'disabled'}>Sum up their team</button></div><div id="draftResults">${enemyResult?enemyHtml(enemyResult):''}</div>`;}
 function runEnemy(){const d=loadEnemy(),DR=window.LabDraft;if(!DR)return;const box=$('draftResults');if(box)box.innerHTML='<p class="disc-lead">Sizing up their team…</p>';
- setTimeout(()=>{try{enemyResult=DR.enemyTeam(d.enemies.filter(Boolean));}catch(e){enemyResult=null;}if($('draftResults'))$('draftResults').innerHTML=enemyResult?enemyHtml(enemyResult):'<p class="disc-caveat">Could not sum up this team.</p>';},30);}
+ setTimeout(()=>{try{enemyResult=DR.enemyTeam(d.enemies.filter(Boolean));if(enemyResult&&DR.gameOverview&&d.you.some(Boolean))enemyResult.lanes=DR.gameOverview(d.you,d.enemies).rows;}catch(e){enemyResult=null;}if($('draftResults'))$('draftResults').innerHTML=enemyResult?enemyHtml(enemyResult):'<p class="disc-caveat">Could not sum up this team.</p>';},30);}
 function enemyHtml(r){const RN=POOL_ROLES;
  return `<div class="enemy-sum"><p class="draft-sum"><b>${safe(r.damage)}.</b> ${safe(r.when)}</p>
  ${r.watch.length?`<h3>Watch out for</h3><ul>${r.watch.map(w=>`<li><b>${safe(w.name)}</b>: ${safe(w.why)}</li>`).join('')}</ul>`:''}
  ${r.spikes.length?`<h3>When they get strong</h3><ol class="enemy-spikes">${r.spikes.map(x=>`<li><b>Minute ${x.minute}</b> ${safe(x.name)}: ${safe(x.why.join(', '))}</li>`).join('')}</ol>`:''}
  ${r.tips.length?`<h3>What helps</h3><ul>${r.tips.map(x=>`<li>${safe(x)}</li>`).join('')}</ul>`:''}
- <div class="team-rows">${r.foes.map(f=>`<div class="team-row"><img class="roster-face" src="${img('champion',f.portrait)}" alt=""><div class="team-main"><strong>${safe(f.name)} <small>${RN[f.role]||''} · ${f.damage} damage</small></strong><span>${safe(f.labels.join(' · ')||'Not enough duels to judge')}</span></div><button class="button-secondary" data-action="champ-open" data-id="${safe(f.id)}">Page</button></div>`).join('')}</div>
+ ${r.lanes&&r.lanes.length?`<h3>Lane by lane</h3><div class="lane-rows">${r.lanes.map(l=>`<div class="lane-row"><div class="lane-pair"><img class="roster-face" src="${img('champion',l.youPortrait)}" alt=""><b>${safe(l.youName)}</b><span>vs</span><b>${safe(l.foeName)}</b><img class="roster-face" src="${img('champion',l.foePortrait)}" alt=""><small>${RN[l.role]}</small></div><p>${safe(l.verdict)}.${l.meta?` High-rank games: you win ${l.meta.winRate}% of ${l.meta.games}.`:''}</p>${l.core?`<p class="lane-tip"><b>Items:</b> ${safe(l.core)}${l.alt?`, and ${safe(l.alt)} against ${safe(l.foeName)}`:''}.</p>`:''}<div class="disc-buttons"><button class="button-secondary" data-action="lane-compare" data-me="${safe(l.you)}" data-foe="${safe(l.foe)}" data-role="${l.role}">Compare items</button></div></div>`).join('')}</div>`:''}
+ <h3>Their champions</h3><div class="team-rows">${r.foes.map(f=>`<div class="team-row"><img class="roster-face" src="${img('champion',f.portrait)}" alt=""><div class="team-main"><strong>${safe(f.name)} <small>${RN[f.role]||''} · ${f.damage} damage</small></strong><span>${safe(f.labels.join(' · ')||'Not enough duels to judge')}</span></div><button class="button-secondary" data-action="champ-open" data-id="${safe(f.id)}">Page</button></div>`).join('')}</div>
  <div class="disc-buttons"><button class="button-secondary" data-action="enemy-draft">Pick against this team</button></div>
  <p class="disc-caveat">Strength and power spikes come from this site's 1v1 duels against champions in the same position, with typical builds by minute. They leave out teamfights, crowd control between several players and positioning, so treat them as a guide.</p></div>`;}
 // ---- Smart search history: your recent searches on this device, one tap to run again. ----
@@ -701,6 +703,14 @@ function acMove(boxId,step){const st=acState[boxId],ul=$(boxId+'Ac'),el=$(boxId+
 function acPick(boxId,i){const st=acState[boxId],el=$(boxId+'Input');if(!st||!st.list[i]||!el)return;const x=st.list[i];
  if(x.kind==='role'||x.kind==='word'){el.value=x.text+' ';el.focus();acRender(el);smartInput(el);return;}
  el.value=x.text;acClose(boxId);clearTimeout(smartTimer);smartRun(boxId,x.text,true);}
+
+// ---- Share links that open straight to a comparison: #vs=ahri.zed.mid ----
+function vsLink(me,foe,role){return location.href.split('#')[0]+'#vs='+[me,foe,role].filter(Boolean).join('.');}
+function parseVs(hash){const m=/^#vs=([a-z0-9]+)\.([a-z0-9]+)(?:\.(top|jungle|mid|bot|support))?$/.exec(String(hash||''));if(!m)return null;const ids=new Set(E.ROSTER_LIST.map(c=>c.id));
+ if(!ids.has(m[1])||!ids.has(m[2])||m[1]===m[2])return null;return {me:m[1],foe:m[2],role:m[3]||''};}
+function openVs(v){if(!v)return false;const C={};for(const c of E.ROSTER_LIST)C[c.id]=c;navigate('lab');
+ const text=`${C[v.me].name}${v.role?' '+v.role:''} vs ${C[v.foe].name}`;const inp=$('smartLabInput');if(!inp)return false;inp.value=text;smartRun('smartLab',text,false);
+ const box=$('smartLab');if(box)box.scrollIntoView({block:'start'});return true;}
 // ---- Smart search: plain phrases, nicknames and typos; matchups show the two items to compare right away. ----
 const smartState={};
 function renderSmart(boxId){const box=$(boxId);if(!box||!window.LabSmartSearch)return;if(box.dataset.ready)return;box.dataset.ready='1';
@@ -740,12 +750,28 @@ function smartMatchupHtml(me,foe,role){const DR=window.LabDraft,C={};for(const c
  const card=(x,d,b,tag)=>`<div class="smart-item">${itemVisual(x.id)}<div><small>${tag}</small><strong>${safe(x.name)}</strong><span>${safe(x.why)}</span><em>With it: ${verdict(d,b)}.</em></div></div>`;
  return head+`<div class="smart-items">${card(mi.core,res.duel&&res.duel.a,res.burst&&res.burst.a,'USUAL FIRST ITEM')}${card(mi.alt,res.duel&&res.duel.b,res.burst&&res.burst.b,'AGAINST '+C[foe].name.toUpperCase())}</div>
  <p class="smart-note">Both at level ${res.level} with the rest of the usual build for minute ${minute}. Results come from this site's duel and burst models; "not modeled" means that part isn't simulated for this pair.</p>
- <div class="disc-buttons"><button class="button-primary" data-action="smart-lab">Open this comparison in the lab</button><button class="button-secondary" data-action="smart-quick" data-role="${role}" data-foe="${safe(foe)}">Quick pick vs ${safe(C[foe].name)}</button><button class="button-secondary" data-action="champ-open" data-id="${safe(me)}">${safe(C[me].name)}'s page</button></div>`;}
+ <div class="disc-buttons"><button class="button-primary" data-action="smart-lab">Open this comparison in the lab</button><button class="button-secondary" data-action="smart-quick" data-role="${role}" data-foe="${safe(foe)}">Quick pick vs ${safe(C[foe].name)}</button><button class="button-secondary" data-action="champ-open" data-id="${safe(me)}">${safe(C[me].name)}'s page</button><button class="button-secondary" data-action="vs-share" data-me="${safe(me)}" data-foe="${safe(foe)}" data-role="${role}">Share this comparison</button></div><div class="share-slot"></div>`;}
 
 // ---- Champion pages: build, runes, power, counters and matchups for one champion. ----
 let champSpike=null;
+// ---- Tier lists: per position, from high-rank win rates and this site's duels. ----
+const tierCache={};
+function tierView(P){const q=loadJson('lbl:tier',{role:'mid'}),RN=POOL_ROLES;
+ P.innerHTML=`<div class="section-label">CHAMPIONS / TIER LIST</div>${champTabs('tier')}<h1>Tier list<br><em>by position.</em></h1>
+ <div class="draft-roles tier-roles">${Object.entries(RN).map(([k,v])=>`<button class="draft-role ${q.role===k?'active':''}" data-action="tier-role" data-role="${k}">${v}</button>`).join('')}</div><div id="tierBody"></div>`;
+ runTier(q.role);}
+function runTier(role){const box=$('tierBody'),DR=window.LabDraft;if(!box||!DR||!DR.tierList)return;
+ if(tierCache[role]){box.innerHTML=tierHtml(tierCache[role]);return;}
+ box.innerHTML='<p class="disc-lead">Ranking every champion in this position…</p>';
+ setTimeout(()=>{let r=null;try{r=DR.tierList(role);}catch(e){r=null;}if(r)tierCache[role]=r;if($('tierBody')&&loadJson('lbl:tier',{role:'mid'}).role===role)$('tierBody').innerHTML=r?tierHtml(r):'<p class="disc-caveat">Could not build this tier list.</p>';},30);}
+function tierHtml(r){const RN=POOL_ROLES;
+ const row=x=>`<button class="tier-row" data-action="champ-open" data-id="${safe(x.id)}" data-role="${r.role}"><img class="roster-face" src="${img('champion',x.portrait)}" alt=""><span class="tier-main"><strong>${safe(x.name)}</strong><small>${x.winRate!=null?`Wins ${x.winRate}% of ${x.games} high-rank games`:x.games?`Only ${x.games} high-rank games this patch`:'No high-rank games this patch'}${x.duels?` · wins ${x.duelWins} of ${x.duels} lane duels`:''}</small></span></button>`;
+ return `${r.tiers.filter(g=>g.rows.length).map(g=>`<div class="tier-group"><div class="tier-badge tier-${g.tier}">${g.tier}</div><div class="tier-rows">${g.rows.map(row).join('')}</div></div>`).join('')}
+ <p class="disc-caveat">${r.count} champions played ${RN[r.role]==='Support'?'as support':'in the '+RN[r.role].toLowerCase()+' position'}. Each is scored on its high-rank win rate on patch ${safe(r.patch||'?')} (Challenger and Grandmaster games from Riot's match data; with few games it counts as close to 50%) and on this site's 1v1 duels at minutes 10 and 20 against the five champions played most here (${safe(r.opponents.join(', '))}). Tiers go by rank: the top 10% are S, then 20% A, 40% B, 20% C and the last 10% D. Tap a champion for its page.</p>`;}
+function champTabs(cur){return `<div class="draft-tabs" role="tablist"><button role="tab" aria-selected="${cur==='look'}" class="draft-role ${cur==='look'?'active':''}" data-action="champ-tab" data-tab="look">Look up</button><button role="tab" aria-selected="${cur==='tier'}" class="draft-role ${cur==='tier'?'active':''}" data-action="champ-tab" data-tab="tier">Tier list</button></div>`;}
 function champView(){const P=$('champPanel');if(!P)return;const c=loadJson('lbl:champ',{id:'',role:''}),DR=window.LabDraft,C={};for(const x of E.ROSTER_LIST)C[x.id]=x;
- P.innerHTML=`<div class="section-label">CHAMPIONS</div><h1>Look up<br><em>any champion.</em></h1><section class="smart-search panel" id="smartChamp"></section>
+ if(loadJson('lbl:champTab',{tab:'look'}).tab==='tier')return tierView(P);
+ P.innerHTML=`<div class="section-label">CHAMPIONS</div>${champTabs('look')}<h1>Look up<br><em>any champion.</em></h1><section class="smart-search panel" id="smartChamp"></section>
  <div class="draft-form"><div class="draft-col"><b>Champion</b><select data-champ="id" aria-label="Champion">${champOptions(c.id,'Choose a champion')}</select></div></div><div id="champBody"></div>`;
  renderSmart('smartChamp');if(c.id&&C[c.id])champBody(c.id,c.role);}
 function champBody(id,roleIn){const DR=window.LabDraft,C={};for(const x of E.ROSTER_LIST)C[x.id]=x;const ch=C[id],RN=POOL_ROLES,box=$('champBody');if(!box||!ch)return;
@@ -1273,7 +1299,7 @@ function handleAction(b){const action=b.dataset.action;
  if(action==='draft-bans'){runBans();return}
  if(action==='quick-role'){const q=loadJson('lbl:quick',{role:'mid',foe:''});q.role=b.dataset.role;saveJson('lbl:quick',q);quickResult=null;draftView();return}
  if(action==='quick-run'){runQuick();return}
- if(action==='champ-open'){const c=loadJson('lbl:champ',{id:'',role:''});c.id=b.dataset.id;c.role=b.dataset.role||'';saveJson('lbl:champ',c);navigate('champions');return}
+ if(action==='champ-open'){saveJson('lbl:champTab',{tab:'look'});const c=loadJson('lbl:champ',{id:'',role:''});c.id=b.dataset.id;c.role=b.dataset.role||'';saveJson('lbl:champ',c);navigate('champions');return}
  if(action==='champ-role'){saveJson('lbl:champ',{id:b.dataset.id,role:b.dataset.role});champBody(b.dataset.id,b.dataset.role);return}
  if(action==='champ-vs'){const sel=document.querySelector('select[data-champ="vs"]');if(sel)sel.value=b.dataset.foe;champVs(b.dataset.id,b.dataset.foe,b.dataset.role);const v=$('champVs');if(v)v.scrollIntoView({behavior:'smooth',block:'start'});return}
  if(action==='champ-pool'){const p=loadPool();if(!p[b.dataset.role].includes(b.dataset.id))p[b.dataset.role].push(b.dataset.id);saveJson('lbl:pool',p);toast('Added to your '+POOL_ROLES[b.dataset.role]+' pool.');return}
@@ -1287,6 +1313,13 @@ function handleAction(b){const action=b.dataset.action;
  if(action==='pool-remove'){const p=loadPool();p[b.dataset.role]=p[b.dataset.role].filter(x=>x!==b.dataset.id);saveJson('lbl:pool',p);draftResult=null;draftView();const d=document.querySelector('.draft-pool');if(d)d.open=true;return}
  if(action==='spk-role'){const m=loadJson('lbl:spikes',{id:'',role:'mid'});m.role=b.dataset.role;saveJson('lbl:spikes',m);spikeResult=null;draftView();return}
  if(action==='spk-run'){const m=loadJson('lbl:spikes',{id:'',role:'mid'});const box=$('draftResults');if(box)box.innerHTML='<p class="disc-lead">Running duels through the game…</p>';setTimeout(()=>{try{spikeResult=window.LabDraft.powerSpikes(m.id,m.role);}catch(e){spikeResult=null;}if($('draftResults'))$('draftResults').innerHTML=spikesHtml(spikeResult);},30);return}
+ if(action==='champ-tab'){saveJson('lbl:champTab',{tab:b.dataset.tab});champView();if(window.LabTour&&window.LabTour.maybeAutoStartPage)window.LabTour.maybeAutoStartPage();return}
+ if(action==='tier-role'){saveJson('lbl:tier',{role:b.dataset.role});document.querySelectorAll('.tier-roles .draft-role').forEach(x=>x.classList.toggle('active',x.dataset.role===b.dataset.role));runTier(b.dataset.role);return}
+ if(action==='vs-share'){const link=vsLink(b.dataset.me,b.dataset.foe,b.dataset.role);const slot=b.closest('.disc-buttons')&&b.closest('.disc-buttons').nextElementSibling;
+  if(slot&&slot.classList.contains('share-slot'))slot.innerHTML=`<div class="share-row"><input readonly aria-label="Comparison link" value="${safe(link)}" onclick="this.select()"><button class="button-secondary" data-action="vs-copy">Copy</button></div>${location.protocol==='file:'?'<p class="small-note">You opened a saved copy of the site, so this link only works on this computer.</p>':''}`;
+  copyText(link,'Comparison link copied.');return}
+ if(action==='lane-compare'){openVs({me:b.dataset.me,foe:b.dataset.foe,role:b.dataset.role});return}
+ if(action==='vs-copy'){const i=b.parentElement.querySelector('input');if(i)copyText(i.value,'Comparison link copied.');return}
  if(action==='shop-role'){const d=loadShop();d.role=b.dataset.role;saveJson('lbl:shop',d);shopResult=null;draftView();return}
  if(action==='shop-run'){runShop();return}
  if(action==='shop-remove'){const d=loadShop();d.have.splice(Number(b.dataset.i),1);saveJson('lbl:shop',d);shopResult=null;draftView();return}
@@ -1426,6 +1459,7 @@ function wire(){
   if(el?.dataset?.duelRune){s.runes={...(s.runes||{}),[el.dataset.duelRune]:el.value};update();viewDuel();return;}
   if(el?.dataset?.shop){const d=loadShop(),k=el.dataset.shop;if(k==='gold'){d.gold=Math.max(0,Math.min(20000,Math.floor(Number(el.value)||0)));saveJson('lbl:shop',d);if(shopResult)runShop();return;}
    if(k==='add'){if(el.value&&d.have.length<12)d.have.push(el.value);}else{d[k]=el.value;if(k==='me')d.role='';}saveJson('lbl:shop',d);shopResult=null;draftView();return;}
+  if(el?.dataset?.yourteam!=null){const d=loadEnemy();d.you[Number(el.dataset.yourteam)]=el.value;saveJson('lbl:enemyTeam',d);enemyResult=null;draftView();return;}
   if(el?.dataset?.enemyteam!=null){const d=loadEnemy();d.enemies[Number(el.dataset.enemyteam)]=el.value;saveJson('lbl:enemyTeam',d);enemyResult=null;draftView();return;}
   if(el?.dataset?.quick){const q=loadJson('lbl:quick',{role:'mid',foe:''});q[el.dataset.quick]=el.value;saveJson('lbl:quick',q);quickResult=null;draftView();return;}
   if(el?.dataset?.champ==='id'){saveJson('lbl:champ',{id:el.value,role:''});champBody(el.value,'');return;}
@@ -1518,7 +1552,7 @@ function wire(){
 document.addEventListener('click',e=>{const b=e.target.closest('[data-action]');if(b)handleAction(b);if(e.target===$('modalRoot'))closeModal()});
  [['yiLevel','level',1,20],['apRange','ap',0,null],['apInput','ap',0,null],['hpRange','hpPct',5,100],['meditate','meditate'],['shieldReady','shieldState'],['physicalFollowUp','physicalFollowUp']].forEach(([id,key,min,max])=>{$(id).addEventListener(id==='meditate'||id==='shieldReady'||id==='physicalFollowUp'||id.endsWith('Rank')?'change':'input',e=>{const previous=s[key];if(key==='meditate'&&E.player(s).id!=='yi')return;if(key==='ap'){const entered=Number(e.target.value);if(!e.target.value.trim()||!Number.isFinite(entered)||entered<0){return;}s[powerKey()]=E.apValue(entered,s[powerKey()]);}else s[key]=min!==undefined?E.clamp(e.target.value,min,max):e.target.value;if(key==='shieldState')s.shieldState=S.shieldState(s.shieldState);if(key==='physicalFollowUp')s.physicalFollowUp=S.followUpValue(s.physicalFollowUp);if(key==='level'){if(s.enemyLevelLinked!==false)s.veigarLevel=s.level;Object.assign(s,autoRanks());}update();});});
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('modalRoot').hidden)closeModal();if(e.key==='/'&&!e.ctrlKey&&document.activeElement?.tagName!=='INPUT'&&!modalTarget){e.preventDefault();showModal('test');}});
- window.addEventListener('hashchange',()=>{if(location.hash.startsWith('#experiment=')&&openShared(location.hash.slice(12)))toast('Opened shared experiment.');});
+ window.addEventListener('hashchange',()=>{if(location.hash.startsWith('#experiment=')&&openShared(location.hash.slice(12)))toast('Opened shared experiment.');else if(location.hash.startsWith('#vs='))openVs(parseVs(location.hash));});
 }
 // Embedded (the hosted artifact page) has no sw.js beside it and blocks outside requests; the weekly update job keeps that copy current.
 const LAB_FRAMED=(()=>{try{return window.top!==window.self}catch{return true}})();
@@ -1550,6 +1584,7 @@ function maybeWhatsNew(){const PN=window.LabPatchNotes;if(!PN)return;const retur
  <div class="wn-buttons"><button class="button-secondary" data-action="wn-more">Read more</button><button class="button-primary" data-action="wn-ok">Got it</button></div></div>`;
  const ok=$('modalRoot').querySelector('.button-primary');if(ok)ok.focus({preventScroll:true});}
 applyMode(viewMode());restoreState();wire();update();navigate('lab');renderFavCount();
+if(location.hash.startsWith('#vs='))setTimeout(()=>openVs(parseVs(location.hash)),50);
 setTimeout(maybeWhatsNew,900);window.LabWhatsNew={entries:whatsNewEntries,show:maybeWhatsNew};
 // Data Dragon: the bundled patch is the verified model. Online, check whether Riot shipped a newer
 // patch; if so, say so plainly (the model is never silently re-labelled or mixed with new numbers).

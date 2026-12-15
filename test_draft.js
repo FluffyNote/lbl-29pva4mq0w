@@ -100,6 +100,13 @@ assert.equal(D.rank({role:'top',allies:[],enemies:[]}).picks.length,0);
  const e=D.enemyTeam(['zed','darius','jinx','leona','leesin']);assert.equal(e.foes.length,5);assert(/physical/i.test(e.damage));
  assert(e.spikes.every((x,i,a)=>!i||a[i-1].minute<=x.minute));assert(e.tips.some(x=>/Armor/.test(x)));
  assert.equal(D.enemyTeam([]),null);}
+// Tier lists and lane by lane.
+{const t=D.tierList('mid');assert(t.count>=5);assert.deepEqual(t.tiers.map(g=>g.tier),['S','A','B','C','D']);
+ const all=t.tiers.flatMap(g=>g.rows);assert.equal(all.length,t.count);assert(all.every((r,i)=>r.rank===i+1));assert(all.every((r,i)=>!i||all[i-1].score>=r.score));
+ assert(t.tiers[0].rows.length>=1&&t.tiers[0].rows.length<=Math.ceil(t.count*.1)+1);
+ const g=D.gameOverview(['garen','leesin','ahri','jinx','leona'],['darius','viego','zed','caitlyn','nautilus']);assert.equal(g.rows.length,5);
+ assert.deepEqual(g.rows.map(r=>r.role),['top','jungle','mid','bot','support']);assert(g.rows.every(r=>r.verdict&&r.core));
+ assert.equal(D.gameOverview(['garen'],['']).rows.length,0);}
 // The real meta file, whatever it holds today.
 {global.LabMeta=REAL_META;assert(REAL_META&&typeof REAL_META.builds==='object');
  for(const [c,ps] of Object.entries(REAL_META.builds))for(const [p,r] of Object.entries(ps)){assert(['top','jungle','mid','bot','support'].includes(p),p);assert(r.games>0&&Array.isArray(r.items));}

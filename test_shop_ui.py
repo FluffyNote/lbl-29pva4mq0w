@@ -51,7 +51,7 @@ with sync_playwright() as p:
             if not pg.locator('.tour-box').count():break
             titles.append(pg.locator('.tour-box h3').inner_text());pg.locator('.tour-next').click();pg.wait_for_timeout(80)
         for need in ['Enemy team','What to buy next','Your gold and items','Bot lane 2 v 2','Patch alerts']:assert need in titles,titles
-        assert pg.locator('.draft-tabs [aria-selected="true"]').get_attribute('data-mode')=='quick'
+        assert pg.locator('#draftPanel .draft-tabs [aria-selected="true"]').get_attribute('data-mode')=='quick'
         assert pg.evaluate("document.documentElement.scrollWidth<=window.innerWidth+1"),'no sideways scroll'
         assert not errors,errors
         ctx.close()

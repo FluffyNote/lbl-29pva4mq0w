@@ -511,6 +511,38 @@ function enemyTeam(enemies,opts={}){const C=byId(),heal=HEALERS();
  if(tanks.length>=2)tips.push(`Armor or magic penetration against their tanks (${tanks.join(', ')}).`);
  const spikes=foes.filter(f=>f.spike).sort((a,b)=>a.spike.minute-b.spike.minute).map(f=>({name:f.name,minute:f.spike.minute,why:f.spike.why}));
  return {foes,damage,nAD,nAP,watch,when,tips,spikes};}
-const API={buildPath,nextBuy,enemyTeam,matchupItems,plainLabels,counters,buildAt,patchAlerts,powerSpikes,SPIKE_MINUTES,runePages,matchup,suggestBans,botDuo,suggestTeam,metaStrength,rank,itemPlan,metaFor,META_MIN_GAMES,duelAt,teamFit,plays,POSITIONS,LANE_MINUTES,TEAM_MINUTE};
+
+/* Tier list for a position: every champion played there, ranked on high-rank win rate this patch
+ * (pulled toward 50% when there are few games) and this site's 1v1 duels at minutes 10 and 20 against the
+ * five champions played most in that position. Tiers are by rank: top 10% S, next 20% A, 40% B, 20% C, last 10% D. */
+const TIER_CUTS=[['S',.10],['A',.30],['B',.70],['C',.90],['D',1]];
+function tierList(role,opts={}){role=POSITIONS[role]?role:'mid';const C=byId(),M=META()||{};
+ let pool=E.ROSTER_LIST.filter(c=>A.MODELS[c.id]&&realPick(c.id,role)).map(c=>c.id);
+ if(pool.length<5)pool=E.ROSTER_LIST.filter(c=>A.MODELS[c.id]&&plays(c.id,role)).map(c=>c.id);
+ const opps=pool.map(id=>({id,g:(metaRowAny(C[id].portrait,role)||{}).games||0})).sort((a,b)=>b.g-a.g||a.id.localeCompare(b.id)).slice(0,opts.opponents||5).map(x=>x.id);
+ const rows=pool.map(id=>{const c=C[id];const d=[];for(const o of opps){if(o===id)continue;for(const m of [10,20]){const r=duelAt(id,o,m,role,role);if(r)d.push(r.margin);}}
+  const duel=d.length?clamp(50+avg(d)/2,0,100):null,wins=d.filter(x=>x>0).length;
+  const ms=metaStrength(id,role),enough=ms&&ms.games>=META_MIN_GAMES;
+  // Few games pull the win rate part toward 50% (metaStrength), so a champion is not ranked on duels alone.
+  const mscore=ms?ms.score:50,score=duel!=null?.6*mscore+.4*duel:mscore;
+  return {id,name:c.name,portrait:c.portrait,score,duel,duelWins:wins,duels:d.length,games:ms?ms.games:0,winRate:enough?ms.winRate:null,pickShare:ms?Math.round(ms.pickShare*10)/10:0,data:enough?'meta':'duels'};});
+ rows.sort((a,b)=>b.score-a.score||a.name.localeCompare(b.name));
+ const n=rows.length;rows.forEach((r,i)=>{r.rank=i+1;r.tier=TIER_CUTS.find(([,q])=>(i+1)/n<=q+1e-9)[0];});
+ const tiers=TIER_CUTS.map(([t])=>({tier:t,rows:rows.filter(r=>r.tier===t)}));
+ return {role,patch:M.patch||null,games:M.games||0,opponents:opps.map(o=>C[o].name),tiers,count:n};}
+
+/* Lane by lane for a whole game typed in from the loading screen: both teams in position order
+ * (top, jungle, mid, bot, support). Each pair gets this site's lane duels at minutes 5 to 25, the
+ * high-rank result of the matchup when there are 10+ games, and the two items to compare. */
+const LANE_ORDER=['top','jungle','mid','bot','support'];
+function gameOverview(you,foe){const C=byId(),rows=[];
+ LANE_ORDER.forEach((role,i)=>{const a=(you||[])[i],b=(foe||[])[i];if(!a||!b||!C[a]||!C[b])return;
+  const m=matchup(a,b,role)||{duels:[]};const wins=m.duels.filter(d=>d.margin>0).map(d=>d.minute),loses=m.duels.filter(d=>d.margin<0).map(d=>d.minute);
+  const verdict=!m.duels.length?'1v1 not modeled for this pair':!loses.length?`You win the 1v1 at every minute checked`:!wins.length?`You lose the 1v1 at every minute checked: play safe`:wins[0]<loses[0]?`You are stronger early (minute ${wins[0]}), weaker from minute ${loses[0]}`:`You are weaker early, stronger from minute ${wins[0]}`;
+  let items=null;try{items=matchupItems(a,b,role);}catch(e){items=null;}
+  rows.push({role,you:a,foe:b,youName:C[a].name,foeName:C[b].name,youPortrait:C[a].portrait,foePortrait:C[b].portrait,verdict,
+   meta:m.meta&&m.meta.games>=10?m.meta:null,core:items&&items.core?items.core.name:null,alt:items&&items.alt?items.alt.name:null,altWhy:items&&items.alt?items.alt.why:null});});
+ return {rows};}
+const API={gameOverview,LANE_ORDER,tierList,buildPath,nextBuy,enemyTeam,matchupItems,plainLabels,counters,buildAt,patchAlerts,powerSpikes,SPIKE_MINUTES,runePages,matchup,suggestBans,botDuo,suggestTeam,metaStrength,rank,itemPlan,metaFor,META_MIN_GAMES,duelAt,teamFit,plays,POSITIONS,LANE_MINUTES,TEAM_MINUTE};
 root.LabDraft=API;if(typeof module!=='undefined')module.exports=API;
 })(typeof window!=='undefined'?window:globalThis);

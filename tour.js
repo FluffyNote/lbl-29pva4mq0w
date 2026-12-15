@@ -5,7 +5,7 @@
 'use strict';
 const STEPS=[
  {sel:null,title:'Welcome to League Build Lab',text:'This site shows what really happens in a fight. Will you survive the enemy\'s burst? How much damage do you deal? Would one item change the outcome? This short tour shows you how to use it.'},
- {sel:'#smartLab',title:'The search box',text:'Type what you want in your own words, like “I\'m Ahri, he\'s Zed”, “Garen top vs Darius” or “counter Yasuo”. Suggestions appear as you type and narrow with each letter; nicknames (MF, TF) and typos work. For a matchup it shows the two items worth comparing, and one tap opens the fight in the lab. Your recent searches show under the box.'},
+ {sel:'#smartLab',title:'The search box',text:'Type what you want in your own words, like “I\'m Ahri, he\'s Zed”, “Garen top vs Darius” or “counter Yasuo”. Suggestions appear as you type and narrow with each letter; nicknames (MF, TF) and typos work. For a matchup it shows the two items worth comparing, and one tap opens the fight in the lab. Your recent searches show under the box, and “Share this comparison” gives a link that opens straight to it.'},
  {sel:'.rail-link[data-view="draft"]',title:'Draft',text:'Picking in champion select? Quick pick gives one answer for your lane against one enemy. Full draft finds the champion that fits your whole team and beats theirs, suggests your whole team or bans, and keeps your champion pool. Also: the bot lane 2 v 2 and patch alerts.'},
  {sel:'.rail-link[data-view="champions"]',title:'Champions',text:'One page per champion: its build and runes from high-rank games, who gives it trouble, its good matchups, and when it is strongest.'},
  {sel:'.encounter-duel',title:'Your matchup',text:'You on the left, the enemy on the right. Tap either champion to change it at any time.'},
@@ -26,14 +26,15 @@ const STEPS=[
  {sel:'#feedbackLink',title:'Tell us what you think',text:'Found a bug or have an idea? Send feedback here. You can replay this tour anytime from the Help button.'}
 ];
 const DRAFT_STEPS=[
- {sel:'.draft-tabs',title:'Six draft tools',text:'Quick pick, Full draft, Enemy team, What to buy, Bot lane 2 v 2 and Patch alerts. This tour opens each one for you; tap a tab anytime to switch.'},
+ {sel:'#draftPanel .draft-tabs',title:'Six draft tools',text:'Quick pick, Full draft, Enemy team, What to buy, Bot lane 2 v 2 and Patch alerts. This tour opens each one for you; tap a tab anytime to switch.'},
  {mode:'quick',sel:'select[data-quick="foe"]',title:'Quick pick',text:'Choose your position above, then the enemy you will face, and press “Show my pick”. You get one champion with its runes and items. “More” shows the full reasons.'},
  {mode:'draft',sel:'.draft-form',title:'Full draft',text:'Your position, your teammates, the enemy team and your lane opponent. Fill in as much or as little as you know: even only your teammates works.'},
  {mode:'draft',sel:'.draft-pool',title:'My champion pool',text:'Add the champions you play in each position. With the box ticked, every suggestion sticks to your pool.'},
  {mode:'draft',sel:'[data-action="draft-run"]',title:'Find my best pick',text:'Ranks every champion for your position on four things: the lane duel, what your team is missing (the synergy part), how it fights the enemy team (the counter part), and high-rank win rates. Each pick lists six items with why, a build path for each item (cheap parts first), and the high-rank rune page.'},
  {mode:'draft',sel:'[data-action="draft-team"]',title:'Suggest my whole team',text:'Builds a full team from what you know, even from one enemy pick. Each pick also fits the ones before it.'},
  {mode:'draft',sel:'[data-action="draft-bans"]',title:'Suggest bans',text:'Champions that beat your teammates or your best picks, or that are strong this patch, with the reasons.'},
- {mode:'enemy',sel:'select[data-enemyteam="0"]',title:'Enemy team',text:'Enter their champions and press “Sum up their team”. You get their damage type, who to watch out for, when each of them gets strong, and what helps against them. “Pick against this team” sends them to Full draft.'},
+ {mode:'enemy',sel:'select[data-enemyteam="0"]',title:'Enemy team',text:'In a game, type in their champions from the loading screen and press “Sum up their team”: their damage type, who to watch out for, when each of them gets strong, and what helps against them. “Pick against this team” sends them to Full draft.'},
+ {mode:'enemy',sel:'select[data-yourteam="0"]',title:'Lane by lane',text:'Add your own team too, by position, for every lane matchup: who wins the 1 v 1 and when, high-rank results, and the items to buy. “Compare items” opens that matchup.'},
  {mode:'shop',sel:'select[data-shop="me"]',title:'What to buy next',text:'Mid-game in the shop? Choose your champion, your position and, if you like, your lane opponent.'},
  {mode:'shop',sel:'.shop-gold',title:'Your gold and items',text:'Type the gold you have and add the items and parts you own. “What should I buy?” shows the next item of your build and marks each part “now”, “later” or “have”. After buying, tap “I bought these” and your items and gold update.'},
  {mode:'duo',sel:'select[data-duo="you"]',title:'Bot lane 2 v 2',text:'Pick both duos and a game minute to see who wins the 2 v 2, who dies when and the health left. It is an estimate and says what it leaves out.'},
@@ -42,6 +43,7 @@ const DRAFT_STEPS=[
 const CHAMP_STEPS=[
  {sel:'#smartChamp',title:'Search',text:'Type a champion, or a whole matchup like “MF bot vs Jinx”. Typos and nicknames are fine.'},
  {sel:'select[data-champ="id"]',title:'Pick a champion',text:'Or choose one from the list.'},
+ {sel:'#champPanel [data-tab="tier"]',title:'Tier list',text:'Every champion in each position, ranked S to D on high-rank win rates this patch and this site\'s lane duels. Tap a champion for its page.'},
  {sel:'.champ-labels',title:'In plain words',text:'Short labels like “Scales late” or “Strong early, falls off”, and its high-rank win rate.'},
  {sel:'#champMain .draft-items',title:'Build and runes',text:'The build high-rank players use (or the usual build for its class), with why, and the most used rune page.'},
  {sel:'#champMain .build-path',title:'Build paths',text:'Under each item: the parts to buy, cheapest first, and the gold to combine them. Prices are Riot\'s for this patch.'},
@@ -55,8 +57,8 @@ let idx=-1,box=null,ring=null;
 const store={get:k=>{try{return localStorage.getItem(k)}catch{return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch{}}};
 function esc(t){return String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'})[c]);}
 function visible(el){if(!el)return false;const r=el.getBoundingClientRect();return r.width>0&&r.height>0;}
-const curMode=()=>{const a=document.querySelector('.draft-tabs [aria-selected="true"]');return a?a.dataset.mode:null;};
-const toMode=m=>{if(!m||curMode()===m)return;const b=document.querySelector(`.draft-tabs [data-mode="${m}"]`);if(b)b.click();};
+const curMode=()=>{const a=document.querySelector('#draftPanel .draft-tabs [aria-selected="true"]');return a?a.dataset.mode:null;};
+const toMode=m=>{if(!m||curMode()===m)return;const b=document.querySelector(`#draftPanel .draft-tabs [data-mode="${m}"]`);if(b)b.click();};
 let startMode=null;
 // Steps with a mode open that draft tab first, so the tour covers every tool.
 function steps(){return (SETS[pageNow()]||STEPS).filter(s=>!s.sel||(s.mode&&pageNow()==='draft')||visible(document.querySelector(s.sel)));}
