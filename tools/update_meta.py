@@ -1,0 +1,244 @@
+#!/usr/bin/env python3
+"""Meta builds from Riot's official match data (Riot Games API, match-v5).
+
+Samples ranked solo games of Challenger and Grandmaster players, keeps a running count per champion and
+position for the current patch, and writes data/meta_builds.js: the items and boots each champion ends
+games with most often, how many games that is, and the win rate. Counts restart when a new patch
+arrives. Item order is not known from match results, so items are listed by how often they are built.
+
+Needs a Riot API key in the RIOT_API_KEY environment variable (a free Personal API key from
+developer.riotgames.com, saved as a repository secret). Without a key it changes nothing and exits.
+
+Usage:
+  python3 -I tools/update_meta.py                       # live: Riot API, then write the files
+  python3 -I tools/update_meta.py --fixture DIR         # offline: DIR/items.json + DIR/matches/*.json (tests)
+Environment: META_PLATFORMS (default "euw1,kr"), META_MAX_REQUESTS (default 450), META_OUT_DIR (default data).
+A Personal API key allows 100 requests every 2 minutes, so the live run paces itself at one request
+every 1.25 seconds and stops after META_MAX_REQUESTS (about 10 minutes).
+"""
+import json, os, sys, time, urllib.request, urllib.error, datetime
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+OUT = Path(os.environ.get('META_OUT_DIR') or ROOT / 'data')
+COUNTS = OUT / 'meta_counts.json'
+BUILDS = OUT / 'meta_builds.js'
+REGION = {'euw1': 'europe', 'eun1': 'europe', 'tr1': 'europe', 'ru': 'europe', 'kr': 'asia', 'jp1': 'asia',
+          'na1': 'americas', 'br1': 'americas', 'la1': 'americas', 'la2': 'americas', 'oc1': 'sea', 'vn2': 'sea'}
+POS = {'TOP': 'top', 'JUNGLE': 'jungle', 'MIDDLE': 'mid', 'BOTTOM': 'bot', 'UTILITY': 'support'}
+MAX_SEEN = 20000
+MIN_GAMES = 1  # every champion with games is written; the site decides how many games it trusts
+
+
+def patch_of(game_version):
+    parts = str(game_version or '').split('.')
+    return '.'.join(parts[:2]) if len(parts) >= 2 and parts[0].isdigit() and parts[1].isdigit() else None
+
+
+def item_kinds(items_json):
+    """Split Data Dragon items into finished items and boots (tier 2 and up, upgrades folded to tier 2)."""
+    data = items_json.get('data', {})
+    finished, boots_base = set(), {}
+    for iid, it in data.items():
+        if not isinstance(it, dict):
+            continue
+        tags = set(it.get('tags') or [])
+        gold = (it.get('gold') or {})
+        maps = it.get('maps') or {}
+        if maps and not maps.get('11', False):
+            continue  # Summoner's Rift only
+        frm = [str(x) for x in (it.get('from') or [])]
+        if 'Boots' in tags and iid != '1001':
+            # tier 2 boots come from 1001; upgrades come from a tier 2 boot
+            if '1001' in frm:
+                boots_base[iid] = iid
+            continue
+        if 'Consumable' in tags or 'Trinket' in tags or not gold.get('purchasable', True):
+            continue
+        if gold.get('total', 0) >= 2200 and not it.get('into'):
+            finished.add(iid)
+    for iid, it in data.items():  # tier 3 boots fold into the tier 2 they upgrade
+        if isinstance(it, dict) and 'Boots' in (it.get('tags') or []) and iid not in boots_base:
+            for f in it.get('from') or []:
+                if str(f) in boots_base:
+                    boots_base[iid] = str(f)
+    return finished, boots_base
+
+
+def empty_counts(patch):
+    return {'patch': patch, 'seen': [], 'games': 0, 'champs': {}, 'platforms': [], 'updated': None}
+
+
+def add_match(counts, match, finished, boots_base):
+    info = (match or {}).get('info') or {}
+    meta = (match or {}).get('metadata') or {}
+    mid = meta.get('matchId')
+    if not mid or mid in counts['seen'] or info.get('queueId') != 420:
+        return False
+    patch = patch_of(info.get('gameVersion'))
+    if patch != counts['patch']:
+        return False
+    if (info.get('gameDuration') or 0) < 15 * 60:  # remakes and early surrenders say little about builds
+        return False
+    counts['seen'].append(mid)
+    counts['games'] += 1
+    for p in info.get('participants') or []:
+        champ, pos = p.get('championName'), POS.get(p.get('teamPosition'))
+        if not champ or not pos:
+            continue
+        row = counts['champs'].setdefault(champ, {}).setdefault(pos, {'games': 0, 'wins': 0, 'items': {}, 'boots': {}})
+        row['games'] += 1
+        row['wins'] += 1 if p.get('win') else 0
+        got = set()
+        for k in range(6):
+            iid = str(p.get(f'item{k}') or 0)
+            if iid in finished and iid not in got:
+                got.add(iid)
+                row['items'][iid] = row['items'].get(iid, 0) + 1
+            elif iid in boots_base:
+                b = boots_base[iid]
+                row['boots'][b] = row['boots'].get(b, 0) + 1
+    return True
+
+
+def write_builds(counts):
+    out = {}
+    for champ, poss in sorted(counts['champs'].items()):
+        for pos, r in poss.items():
+            g = r['games']
+            if g < MIN_GAMES:
+                continue
+            top = sorted(r['items'].items(), key=lambda x: (-x[1], x[0]))[:10]
+            boots = sorted(r['boots'].items(), key=lambda x: (-x[1], x[0]))[:3]
+            out.setdefault(champ, {})[pos] = {
+                'games': g, 'winRate': round(100 * r['wins'] / g, 1) if g else None,
+                'items': [[int(i), round(100 * c / g)] for i, c in top],
+                'boots': [[int(i), round(100 * c / g)] for i, c in boots]}
+    body = {'patch': counts['patch'], 'updated': counts['updated'], 'games': counts['games'],
+            'platforms': counts['platforms'], 'source': 'Riot Games API (match-v5), ranked solo Challenger and Grandmaster games',
+            'builds': out}
+    BUILDS.write_text('/* Meta builds from Riot match data. Generated by tools/update_meta.py: do not edit by hand. */\n'
+                      '(function(root){const META=' + json.dumps(body, separators=(',', ':'), ensure_ascii=True) +
+                      ';root.LabMeta=META;if(typeof module!=="undefined")module.exports=META;})(typeof window!=="undefined"?window:globalThis);\n')
+
+
+class Api:
+    def __init__(self, key, budget):
+        self.key, self.left, self.last = key, budget, 0.0
+
+    def get(self, url):
+        if self.left <= 0:
+            raise StopIteration
+        for attempt in range(4):
+            wait = 1.25 - (time.time() - self.last)
+            if wait > 0:
+                time.sleep(wait)
+            self.last = time.time()
+            self.left -= 1
+            req = urllib.request.Request(url, headers={'X-Riot-Token': self.key, 'User-Agent': 'league-build-lab-meta'})
+            try:
+                with urllib.request.urlopen(req, timeout=20) as r:
+                    return json.loads(r.read().decode('utf-8'))
+            except urllib.error.HTTPError as e:
+                if e.code == 429:
+                    time.sleep(min(130, int(e.headers.get('Retry-After') or 10)))
+                    continue
+                if e.code in (500, 502, 503, 504):
+                    time.sleep(5)
+                    continue
+                if e.code in (401, 403):
+                    raise SystemExit('Riot API refused the key (expired or wrong). Nothing changed.')
+                return None
+            except (urllib.error.URLError, TimeoutError):
+                time.sleep(5)
+        return None
+
+
+def ddragon_items():
+    with urllib.request.urlopen('https://ddragon.leagueoflegends.com/api/versions.json', timeout=20) as r:
+        v = json.loads(r.read().decode('utf-8'))[0]
+    with urllib.request.urlopen(f'https://ddragon.leagueoflegends.com/cdn/{v}/data/en_US/item.json', timeout=30) as r:
+        return v, json.loads(r.read().decode('utf-8'))
+
+
+def load_counts():
+    try:
+        return json.loads(COUNTS.read_text())
+    except (OSError, ValueError):
+        return None
+
+
+def save(counts, platforms):
+    counts['seen'] = counts['seen'][-MAX_SEEN:]
+    counts['platforms'] = sorted(set(counts.get('platforms') or []) | set(platforms))
+    counts['updated'] = datetime.datetime.now(datetime.timezone.utc).strftime('%Y-%m-%d')
+    COUNTS.write_text(json.dumps(counts, separators=(',', ':')))
+    write_builds(counts)
+
+
+def run_fixture(d):
+    d = Path(d)
+    finished, boots = item_kinds(json.loads((d / 'items.json').read_text()))
+    matches = [json.loads(p.read_text()) for p in sorted((d / 'matches').glob('*.json'))]
+    newest = max((patch_of(m['info']['gameVersion']) for m in matches), key=lambda p: [int(x) for x in p.split('.')])
+    counts = load_counts()
+    if not counts or counts.get('patch') != newest:
+        counts = empty_counts(newest)
+    n = sum(add_match(counts, m, finished, boots) for m in matches)
+    save(counts, ['fixture'])
+    print(f'meta: {n} new games, {counts["games"]} this patch ({newest})')
+
+
+def run_live():
+    key = os.environ.get('RIOT_API_KEY', '').strip()
+    if not key:
+        print('meta: no RIOT_API_KEY set, keeping the current meta builds')
+        return
+    platforms = [p.strip() for p in os.environ.get('META_PLATFORMS', 'euw1,kr').split(',') if p.strip() in REGION]
+    api = Api(key, int(os.environ.get('META_MAX_REQUESTS', '450')))
+    _, items = ddragon_items()
+    finished, boots = item_kinds(items)
+    counts = load_counts()
+    new = 0
+    start = int(time.time()) - 3 * 86400
+    try:
+        for plat in platforms:
+            players = []
+            for tier in ('challengerleagues', 'grandmasterleagues'):
+                lg = api.get(f'https://{plat}.api.riotgames.com/lol/league/v4/{tier}/by-queue/RANKED_SOLO_5x5') or {}
+                players += [e.get('puuid') for e in lg.get('entries') or [] if e.get('puuid')]
+            per_platform = api.left // max(1, len(platforms) - platforms.index(plat))
+            stop_at = api.left - per_platform
+            for puuid in players:
+                if api.left <= stop_at:
+                    break
+                ids = api.get(f'https://{REGION[plat]}.api.riotgames.com/lol/match/v5/matches/by-puuid/{puuid}/ids'
+                              f'?queue=420&type=ranked&startTime={start}&start=0&count=5') or []
+                for mid in ids:
+                    if api.left <= stop_at:
+                        break
+                    if counts and mid in counts['seen']:
+                        continue
+                    m = api.get(f'https://{REGION[plat]}.api.riotgames.com/lol/match/v5/matches/{mid}')
+                    if not m:
+                        continue
+                    p = patch_of((m.get('info') or {}).get('gameVersion'))
+                    if not p:
+                        continue
+                    if not counts or [int(x) for x in p.split('.')] > [int(x) for x in counts['patch'].split('.')]:
+                        counts = empty_counts(p)  # a new patch: start counting again
+                    new += add_match(counts, m, finished, boots)
+    except StopIteration:
+        pass
+    if counts:
+        save(counts, platforms)
+        print(f'meta: {new} new games, {counts["games"]} this patch ({counts["patch"]})')
+    else:
+        print('meta: no games found, nothing changed')
+
+
+if __name__ == '__main__':
+    if len(sys.argv) == 3 and sys.argv[1] == '--fixture':
+        run_fixture(sys.argv[2])
+    else:
+        run_live()

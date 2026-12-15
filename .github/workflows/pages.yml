@@ -37,6 +37,12 @@ jobs:
       - name: Flag champions whose ability numbers changed on the wiki
         if: github.event_name != 'push'
         run: sh tools/check_drift.sh || echo "Wiki check skipped (wiki unreachable); keeping earlier flags"
+      - name: Count meta builds from high-rank games (needs the RIOT_API_KEY secret; skipped without it)
+        if: github.event_name != 'push'
+        env:
+          RIOT_API_KEY: ${{ secrets.RIOT_API_KEY }}
+          META_PLATFORMS: euw1,kr
+        run: python3 -I tools/update_meta.py || echo "Meta update skipped; keeping the earlier meta builds"
       - name: Save the updated patch data back to the repository
         if: github.event_name != 'push'
         run: |

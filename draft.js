@@ -89,6 +89,55 @@ const BOOT_NAME={steelcaps:'Plated Steelcaps',mercs:"Mercury's Treads",sorcs:"So
 function statLine(it){const p=[];if(it.ad)p.push('attack damage');if(it.ap)p.push('ability power');if(it.as)p.push('attack speed');if(it.crit)p.push('crit');if(it.lethality)p.push('lethality');
  if(it.hp)p.push('health');if(it.armor)p.push('armor');if(it.mr)p.push('magic resist');if(it.ah)p.push('haste');if(it.mana)p.push('mana');return p.join(', ');}
 const HEALERS=()=>{const H=root.LabHeals||req('./data/ability_heals.js');return H&&H.HEALS?new Set(Object.keys(H.HEALS)):new Set();};
+// Meta builds (data/meta_builds.js): what Challenger and Grandmaster players end games with this patch,
+// counted from Riot's match data by tools/update_meta.py. Used as the base when there are enough games.
+const META_MIN_GAMES=20;
+const META=()=>root.LabMeta||req('./data/meta_builds.js')||{builds:{}};
+function metaFor(portrait,role){const M=META(),b=M&&M.builds||{};const key=Object.keys(b).find(k=>k.toLowerCase()===String(portrait).toLowerCase());
+ const row=key&&b[key][role];return row&&row.games>=META_MIN_GAMES?{...row,patch:M.patch,updated:M.updated}:null;}
+const DD_BOOT={3047:'steelcaps',3111:'mercs',3020:'sorcs',3006:'berserkers',3158:'lucidity',3009:'swiftness'};
+// Counter items for this enemy team, most important first: [item name, reason].
+function counterWants(o){const {kind,prof,foes,nAD,nAP,healers,tanks,crits,names}=o,out=[];if(!foes.length||kind==='enchanter')return out;
+ if(healers.length)out.push([kind==='tank'?'Thornmail':kind==='fighter'?'Chempunk Chainsword':prof.dmg==='ap'?'Morellonomicon':prof.crit?'Mortal Reminder':'Chempunk Chainsword',`Grievous Wounds cuts healing from ${names(healers)}`]);
+ const armorFirst=nAD>=nAP,mixed=Math.abs(nAD-nAP)<=1,side=armorFirst?`their team deals mostly physical damage (${nAD} of ${foes.length})`:`their team deals mostly magic damage (${nAP} of ${foes.length})`;
+ if(kind==='tank'){
+  if(mixed)out.push(["Jak'Sho, The Protean",`Armor and magic resist: their damage is mixed (${nAD} physical, ${nAP} magic)`]);
+  else if(armorFirst)out.push(crits.length?["Randuin's Omen",`Armor, and less crit damage from ${names(crits)}: ${side}`]:["Frozen Heart",`Armor, and slows their attackers: ${side}`]);
+  else out.push(["Force of Nature",`Magic resist: ${side}`],["Kaenic Rookern",`Magic resist and a shield: ${side}`]);
+ }else if(kind==='fighter'||kind==='apFighter'){
+  if(!mixed)out.push(armorFirst?(kind==='fighter'?["Death's Dance",`Armor and delayed damage: ${side}`]:["Zhonya's Hourglass",`Armor and a stasis: ${side}`]):(kind==='fighter'?["Maw of Malmortius",`Magic resist and a shield: ${side}`]:["Spirit Visage",`Magic resist and more healing: ${side}`]));
+ }else{
+  if(tanks.length>=2)out.push(prof.dmg==='ap'?['Void Staff',`Magic penetration against their tanks (${names(tanks)})`]:[prof.crit?"Lord Dominik's Regards":"Serylda's Grudge",`Armor penetration against their tanks (${names(tanks)})`]);
+  if(!mixed||nAD+nAP>=3)out.push(prof.dmg==='ap'?(armorFirst?["Zhonya's Hourglass",`Armor and a stasis: ${side}`]:["Banshee's Veil",`Magic resist and a spell shield: ${side}`]):(!armorFirst&&prof.melee?["Maw of Malmortius",`Magic resist and a shield: ${side}`]:["Guardian Angel",'A second life against their burst']));
+ }
+ return out;}
+function metaPlan(o){const {c,role,kind,kindName,prof,plan,by,inv,foes,nAD,nAP,ccHeavy,metaRow}=o;
+ const byDd={};for(const it of Object.values(E.ITEMS))if(it&&it.dd&&!byDd[it.dd])byDd[it.dd]=it;
+ const where=`${metaRow.games} high-rank ${c.name} ${POSITIONS[role].toLowerCase()} games (patch ${metaRow.patch})`;
+ const clash=(it,list)=>inv&&list.some(b=>b.id!==it.id&&inv.conflicts(it.id,b.id,E.ITEMS));
+ const base=[];for(const [dd,pct] of metaRow.items){const it=byDd[dd];if(!it||base.some(b=>b.it.id===it.id)||clash(it,base.map(b=>b.it)))continue;base.push({it,pct,why:`Meta: built in ${pct}% of ${where}`});if(base.length>=5)break;}
+ for(const name of plan.items){if(base.length>=5)break;const it=by[name];if(!it||base.some(b=>b.it.id===it.id)||clash(it,base.map(b=>b.it))||F.misfit(prof,it,18,base.map(b=>b.it)))continue;base.push({it,pct:0,why:`Usual item for ${kindName} (the meta data had no more common items)`});}
+ // Counter swaps: the first two meta items stay (the core that makes the champion work); at most two others change.
+ let swaps=0;const MAX_SWAPS=2;
+ for(const [name,reason] of counterWants(o)){const it=by[name];if(!it)continue;
+  const have=base.find(b=>b.it.id===it.id);if(have){have.why+=`. Also good here: ${reason}`;have.good=true;continue;}
+  if(swaps>=MAX_SWAPS)continue;
+  // Swap out the item that helps least here: one whose only resist is the wrong kind for this enemy team, else the least built.
+  const wrong=b=>(nAP>=nAD+2&&b.it.armor>0&&!(b.it.mr>0))||(nAD>=nAP+2&&b.it.mr>0&&!(b.it.armor>0));
+  const cand=base.map((b,i)=>({b,i})).filter(({b,i})=>i>=2&&!b.counter&&!b.good&&!clash(it,base.filter((_,j)=>j!==i).map(x=>x.it)));
+  cand.sort((x,y)=>(wrong(y.b)-wrong(x.b))||((x.b.pct||0)-(y.b.pct||0))||(y.i-x.i));
+  const vi=cand.length?cand[0].i:-1;
+  if(vi<0)continue;const v=base[vi];
+  base[vi]={it,pct:null,counter:true,why:`Counter: ${reason}. Swapped in for ${v.it.name}${v.pct?` (built in ${v.pct}%)`:''}`};swaps++;}
+ // Boots: the meta pick, unless the enemy team calls for armor or tenacity.
+ const mb=(metaRow.boots||[]).find(([dd])=>DD_BOOT[dd]);let boots=mb?DD_BOOT[mb[0]]:plan.boots,bootWhy=mb?`Meta: bought in ${mb[1]}% of ${where}`:`Usual boots for ${kindName}`;
+ if(foes.length&&!['enchanter','marksman','onhit','mage'].includes(kind)){
+  const want=ccHeavy>=3||nAP>=nAD+3?'mercs':nAD>=nAP+3&&(kind==='tank'||kind==='fighter'||prof.melee)?'steelcaps':null;
+  if(want&&want!==boots){const was=BOOT_NAME[boots]||boots;boots=want;bootWhy=`Counter: ${want==='mercs'?(ccHeavy>=3?`shorter stuns and slows, ${ccHeavy} enemies have a lot of crowd control`:'magic resist, their team deals mostly magic damage'):'armor, their team deals mostly physical damage'}. Swapped in for ${was}`;}}
+ const slots=[];const bootSlot={boots,name:BOOT_NAME[boots]||boots,what:BOOT_WHAT[boots]||'',why:bootWhy};
+ base.forEach((b,i)=>{if(i===1)slots.push(bootSlot);slots.push({id:b.it.id,name:b.it.name,what:WHAT[b.it.name]||statLine(b.it),why:b.why,counter:!!b.counter});});
+ if(base.length<2)slots.push(bootSlot);slots.forEach((x,i)=>x.slot=i+1);
+ return {kind,slots,basedOnEnemies:foes.length>0,source:'meta',meta:{games:metaRow.games,winRate:metaRow.winRate,patch:metaRow.patch,updated:metaRow.updated}};}
 function itemPlan(id,role,allies,enemies){
  const C=byId(),c=C[id];if(!c)return null;
  const melee=(E.threatStats(id)||{}).melee,prof=F.profile(c.portrait,melee),kind=F.buildKind(prof),plan=F.BUILDS[kind];
@@ -105,6 +154,8 @@ function itemPlan(id,role,allies,enemies){
   if(kind!=='enchanter'&&F.misfit(prof,it,18,chosen))return false;if(inv&&chosen.some(b=>inv.conflicts(it.id,b.id,E.ITEMS)))return false;return true;};
  const add=(name,reason)=>{if(chosen.length>=5||!ok(name))return false;chosen.push(by[name]);why[by[name].id]=reason;return true;};
  const kindName={tank:'tanks',fighter:'fighters',apFighter:'magic damage fighters',mage:'mages',apAssassin:'magic damage assassins',adAssassin:'assassins',marksman:'marksmen',onhit:'on-hit attackers',apOnhit:'on-hit mages',critFighter:'crit fighters',enchanter:'enchanters'}[kind]||'this class';
+ const metaRow=metaFor(c.portrait,role);
+ if(metaRow)return metaPlan({c,role,kind,kindName,prof,plan,by,inv,foes,nAD,nAP,healers,tanks,ccHeavy,crits,names,metaRow});
  // Slots 1 and 2: the class core.
  const core=plan.items.filter(n=>ok(n)).slice(0,2);
  for(const n of core)add(n,`Core item for ${kindName} like ${c.name}${chosen.length===0?': buy it first':''}`);
@@ -150,7 +201,7 @@ function itemPlan(id,role,allies,enemies){
  chosen.forEach((it,i)=>{if(i===1)slots.push({slot:0,boots,name:BOOT_NAME[boots]||boots,what:BOOT_WHAT[boots]||'',why:bootWhy});slots.push(item(it,0));});
  if(chosen.length<2)slots.push({slot:0,boots,name:BOOT_NAME[boots]||boots,what:BOOT_WHAT[boots]||'',why:bootWhy});
  slots.forEach((x,i)=>x.slot=i+1);
- return {kind,slots,basedOnEnemies:foes.length>0};
+ return {kind,slots,basedOnEnemies:foes.length>0,source:'rules'};
 }
 /* opts: {role, allies:[ids], enemies:[ids], lane:id or '', exclude:[ids], limit}
  * Returns {picks:[{id,name,score,lane,team,vsTeam,laneRows,vsRows,reasons,setup}], considered, skipped} */
@@ -181,6 +232,6 @@ function rank(opts){
  out.sort((a,b)=>b.score-a.score);
  return {picks:out.slice(0,opts.limit||5),all:out,lane,considered:pool.length,skipped,role,teamOnly:!enemies.length};
 }
-const API={rank,itemPlan,duelAt,teamFit,plays,POSITIONS,LANE_MINUTES,TEAM_MINUTE};
+const API={rank,itemPlan,metaFor,META_MIN_GAMES,duelAt,teamFit,plays,POSITIONS,LANE_MINUTES,TEAM_MINUTE};
 root.LabDraft=API;if(typeof module!=='undefined')module.exports=API;
 })(typeof window!=='undefined'?window:globalThis);

@@ -1,0 +1,19 @@
+// Meta updater: counts Riot match results per champion and position for the newest patch (offline fixture).
+const assert=require('assert'),fs=require('fs'),os=require('os'),path=require('path'),cp=require('child_process');
+const dir=fs.mkdtempSync(path.join(os.tmpdir(),'meta-'));
+const run=()=>cp.execFileSync('python3',['-I',path.join(__dirname,'tools','update_meta.py'),'--fixture',path.join(__dirname,'tests','fixtures','meta')],{env:{...process.env,META_OUT_DIR:dir}}).toString();
+run();
+const load=()=>{const f=path.join(dir,'meta_builds.js');delete require.cache[f];return require(f);};
+let M=load();
+assert.equal(M.patch,'16.24');assert.equal(M.games,2,'remake and older patch left out');
+const m=M.builds.Malphite.top;assert.equal(m.games,2);assert.equal(m.winRate,50);
+assert.deepEqual(m.items[0],[3068,100]);assert(m.items.some(x=>x[0]===3075&&x[1]===100));
+assert(!m.items.some(x=>x[0]===2003||x[0]===3340),'no potions or trinkets');
+assert.deepEqual(m.boots[0],[3047,100],'Armored Advance folds into Plated Steelcaps');
+assert.equal(M.builds.Ahri.mid.boots[0][0],3020);
+// Running again does not count the same games twice.
+run();M=load();assert.equal(M.games,2);
+// No key, live mode: nothing changes and it exits cleanly.
+const out=cp.execFileSync('python3',['-I',path.join(__dirname,'tools','update_meta.py')],{env:{...process.env,META_OUT_DIR:dir,RIOT_API_KEY:''}}).toString();
+assert(/no RIOT_API_KEY/.test(out));
+console.log('test_meta_tool: ok');

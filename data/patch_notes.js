@@ -3,6 +3,10 @@
  * shown next to it. */
 (function(root){
 const NOTES=[
+ {version:'0.2.8',date:'2026-12-15',title:'Meta builds plus counter items in the Draft tab',notes:[
+  'The item box in the Draft tab now starts from the meta build: the items Challenger and Grandmaster players end games with on the current patch, counted from Riot\'s official match data. Each item says how often it was built and in how many games.',
+  'On top of that, up to two slots are swapped for counter items against the enemy team (anti-heal, armor or magic resist, penetration, a safety item), marked "counter" with the reason and the meta item they replace. The first two meta items always stay. Boots switch only when the enemy team clearly calls for it.',
+  'The meta data updates every day and restarts counting on each new patch. Until a champion has at least 20 games in its position, the box uses the rules of thumb from 0.2.7.']},
  {version:'0.2.7',date:'2026-12-15',title:'Draft: team-only picks and items for the draft',notes:[
   'The Draft tab now works with only your team entered. Put in your position and teammates, and it suggests what your team is missing: for example a top laner for Jarvan IV, Talon, Ashe and Seraphine gets tanky magic damage picks like Maokai, Gragas, Zac and Malphite, because that team is mostly AD with no frontline.',
   'The team score is finer now: AD and AP balance, frontline, crowd control and damage are each weighed by how badly your team lacks them.',

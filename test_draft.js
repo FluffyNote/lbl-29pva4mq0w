@@ -27,4 +27,14 @@ assert.equal(D.rank({role:'top',allies:[],enemies:[]}).picks.length,0);
  assert(p.slots.some(x=>x.name==='Thornmail'&&/Darius/.test(x.why)),'anti-heal against Darius');
  const ap=D.itemPlan('malphite','top',[],['lux','syndra','brand','vladimir','zed']);assert(ap.slots.some(x=>x.boots==='mercs'));assert(ap.slots.some(x=>/Force of Nature|Kaenic|Spirit Visage/.test(x.name)));
  const vex=D.itemPlan('vex','mid',[],['zed']);assert(vex.slots.some(x=>x.name==="Luden's Echo"),'Vex builds as a mage');}
+// Meta builds: the meta items are the base, the first two stay, and at most two slots become counter items.
+{const saved=global.LabMeta;global.LabMeta={patch:'16.24',updated:'2026-12-15',games:500,builds:{Malphite:{top:{games:120,winRate:51,items:[[3068,80],[3075,62],[6665,40],[3143,33],[4401,30]],boots:[[3047,70]]}}}};
+ const few=D.itemPlan('vex','mid',[],[]);assert.equal(few.source,'rules','no meta row: rules of thumb');
+ const calm=D.itemPlan('malphite','top',[],[]);assert.equal(calm.source,'meta');assert.deepEqual(calm.slots.map(x=>x.name),['Sunfire Aegis','Plated Steelcaps','Thornmail',"Jak'Sho, The Protean","Randuin's Omen",'Force of Nature']);
+ assert(calm.slots.every(x=>/^Meta:/.test(x.why)));
+ const ap=D.itemPlan('malphite','top',[],['lux','syndra','brand','vladimir','leona']);
+ assert.equal(ap.slots[0].name,'Sunfire Aegis');assert(ap.slots.filter(x=>/^Counter:/.test(x.why)&&x.id).length<=2);
+ assert(ap.slots.some(x=>x.boots==='mercs'&&/Swapped in for Plated Steelcaps/.test(x.why)));
+ assert(!ap.slots.some(x=>x.name==="Randuin's Omen"),'the armor-only meta item goes first against an AP team');
+ global.LabMeta=saved;}
 console.log('test_draft: ok');
