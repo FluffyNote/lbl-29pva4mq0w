@@ -20,8 +20,9 @@ with sync_playwright() as p:
             route.fulfill(status=200,headers={'Access-Control-Allow-Origin':'*','Content-Type':'application/json'},body=json.dumps(body))
         pg.route('https://lbl-live.test.workers.dev/**',answer)
         pg.goto(URL);pg.wait_for_function('!!window.__LAB_TEST__',timeout=30000)
-        pg.locator('.rail-link[data-view="draft"]').click()
-        assert pg.locator('.live-box').count()==0,'hidden until the server is set up'
+        assert pg.evaluate('window.LabLiveConfig.url').startswith('https://')
+        pg.evaluate("window.LabLiveConfig.url=''");pg.locator('.rail-link[data-view="draft"]').click()
+        assert pg.locator('.live-box').count()==0,'hidden when no server is set'
         pg.evaluate("window.LabLiveConfig.url='https://lbl-live.test.workers.dev'");pg.locator('[data-action="draft-mode"][data-mode="enemy"]').click()
         assert pg.locator('.live-box').is_visible()
         pg.fill('[data-live="id"]','bad');pg.locator('[data-action="live-find"]').click();assert 'Name#TAG' in pg.locator('#liveMsg').inner_text()

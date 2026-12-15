@@ -3,6 +3,10 @@
  * shown next to it. */
 (function(root){
 const NOTES=[
+ {version:'0.3.9',date:'2026-12-15',title:'Find my game',
+  brief:['Find my game: type your Riot ID while you are in a game and both teams fill in by themselves (Draft, then Enemy team).','Every lane matchup with its tip appears right below.'],notes:[
+  'New: "Find my game" in Draft, Enemy team. Type your Riot ID (Name#TAG) and region while you are in a game, from the loading screen on. Both teams fill in by themselves, positions are guessed from each champion\'s usual role and Smite (change any of them), and every lane matchup with its tip appears below. Only champions are read from the game: no other players\' names.',
+  'Tutorial: a new step for Find my game.']},
  {version:'0.3.8',date:'2026-12-15',quiet:true,title:'Live game server check, retried',notes:[
   'Behind the scenes: the live game server check now waits for a new server to come online and retries.']},
  {version:'0.3.7',date:'2026-12-15',quiet:true,title:'Checking the live game server',notes:[
