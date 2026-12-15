@@ -3,6 +3,15 @@
  * shown next to it. */
 (function(root){
 const NOTES=[
+ {version:'0.3.4',date:'2026-12-15',title:'Search suggestions, what to buy next, enemy team and more',
+  brief:['Search suggestions as you type, with help for typos and nicknames.','What to buy: enter your gold and items, get your next buy.','Enemy team: who to watch out for and when they get strong.','Build paths: the cheap parts of each item first.','Recent searches: tap one to run it again.','This "What\'s new" box, once per update.'],notes:[
+  'New: suggestions as you type in "Ask in your own words". They narrow with each letter: champions, nicknames, positions and whole matchups like "Ahri vs Zed", with your most common lane opponents first. Typos are fine. Use the arrow keys and Enter, or tap one. The champion and item searches now also forgive typos ("yasou", "infinty edge").',
+  'New: "What to buy" in the Draft tab. Enter your champion, your gold and the items you have. It shows the next item of your build (high-rank or the usual class build, with swaps for your lane opponent) and marks each part "now", "later" or "have". "I bought these" updates your items and gold.',
+  'New: "Enemy team" in the Draft tab. Enter their champions for their damage type, who to watch out for, when each of them gets strong, and what helps against them. "Pick against this team" sends them to Full draft.',
+  'New: build paths. Under each item in the draft and on champion pages, the parts to buy, cheapest first, and the gold to combine them. Recipes and prices are Riot\'s for this patch.',
+  'New: recent searches. "Ask in your own words" remembers your last 8 searches on this device. Tap one to run it again, or clear them.',
+  'New: a short "What\'s new" box the first time you open the site after an update. "Got it" closes it; "Read more" opens these patch notes.',
+  'Tutorial: the search box step now says what it does, and the Draft tour opens each tab in turn, so it covers all six tools, including the two new ones.']},
  {version:'0.3.3',date:'2026-12-15',title:'A simpler site: smart search, quick pick, champion pages and more',notes:[
   'New: "Ask in your own words" at the top of the lab and the Champions page. Type things like "Ahri mid vs Zed", "I\'m Garen, he\'s Darius", "MF bot against Jinx" or "counter Yasuo". Nicknames (MF, TF, J4, Cait, Vlad…) and small typos ("Yasou") work, and when a word isn\'t recognised it offers the closest champions. For a matchup it shows the two items worth comparing right away (your usual first item and the best one against that enemy) with who wins the 1v1 and whether you survive the burst with each.',
   'Simpler lab: in the simple view you only pick two champions and a game minute. Items, levels and your position fill in for you from high-rank builds (or the usual class build when there is no data). "Customize everything" opens the full editor.',

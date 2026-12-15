@@ -379,3 +379,27 @@ body.simple .lab-grid{grid-template-columns:minmax(237px,320px) minmax(0,1fr)}
 .champ-head{display:flex;gap:12px;align-items:flex-start;margin:12px 0}.champ-head .roster-face{width:64px;height:64px;border-radius:12px}.champ-head h2{margin:0 0 6px}
 .champ-labels{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.chip{font-size:12px;border:1px solid #3a4558;border-radius:999px;padding:3px 10px;color:#eef2f7;background:#1a2333}
 .champ-h{font-size:15px;margin:18px 0 6px;color:#eef2f7}.button-secondary.small{font-size:12px;padding:6px 10px;margin-left:auto;align-self:center}
+/* 0.3.4: build paths, what to buy next, enemy team, search history */
+.build-path{margin-top:4px}.build-path>summary{cursor:pointer;font-size:11.5px;color:#e2c98f}
+.build-path ol{margin:4px 0 2px;padding-left:18px;display:block}.build-path li{display:list-item;font-size:12px;color:#c9d2df}.build-path li em{color:#8f9bb0;font-style:normal}
+.shop-gold{width:100%;box-sizing:border-box;padding:9px 10px;border-radius:8px;border:1px solid #3a4558;background:#121a27;color:#eef2f7;font:inherit;font-size:15px}
+.shop-have{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}.shop-have small{color:#8f9bb0}button.chip{cursor:pointer}
+.shop-steps{list-style:none;padding:0;margin:10px 0;display:flex;flex-direction:column;gap:6px}
+.shop-steps li{display:flex;align-items:center;gap:8px;font-size:13px;color:#cfd6e0;background:#141c29;border:1px solid #263043;border-radius:8px;padding:7px 10px}
+.shop-steps li em{margin-left:auto;color:#8f9bb0;font-style:normal;white-space:nowrap}.shop-steps li.have{opacity:.7}
+.shop-tag{font-style:normal;font-size:10.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;border-radius:999px;padding:2px 8px;flex:0 0 auto}
+.shop-tag.now{background:#e2c98f;color:#1a1408}.shop-tag.later{border:1px solid #3a4558;color:#8f9bb0}.shop-tag.have{border:1px solid #4f7a5e;color:#9fd3ae}
+.draft-setup s{color:#6f7b8f}
+.enemy-sum h3{font-size:14px;color:#eef2f7;margin:16px 0 6px}.enemy-sum ul,.enemy-sum ol{margin:0;padding-left:20px;color:#cfd6e0;font-size:13px;line-height:1.6}
+.enemy-sum .team-row .button-secondary{margin-left:auto;align-self:center;font-size:12px;padding:6px 10px}.enemy-sum .team-main small{color:#8f9bb0;font-weight:400}
+.smart-hist{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:4px}.smart-hist>span{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#8f9bb0}
+.smart-hist .chip{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.smart-row{position:relative}
+.smart-ac{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:40;list-style:none;margin:0;padding:4px;background:#121a27;border:1px solid #3a4558;border-radius:10px;box-shadow:0 10px 28px rgba(0,0,0,.45);max-height:320px;overflow-y:auto}
+.smart-ac-item{display:flex;align-items:center;gap:9px;padding:8px 9px;border-radius:7px;cursor:pointer;color:#eef2f7;font-size:14px;min-height:28px}
+.smart-ac-item img{width:26px;height:26px;border-radius:6px;flex:0 0 26px;background:#1a2333}.smart-ac-item .ac-dot{width:26px;text-align:center;color:#8f9bb0;flex:0 0 26px}
+.smart-ac-item .ac-text{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.smart-ac-item small{color:#8f9bb0;font-size:11px}
+.smart-ac-item[aria-selected="true"],.smart-ac-item:hover{background:#243049}
+.whats-new{max-width:460px}.wn-body{padding:6px 24px 4px;color:#cfd6e0;font-size:14px;line-height:1.6}.wn-body h3{font-size:15px;color:#eef2f7;margin:10px 0 6px}.wn-body ul{margin:0;padding-left:20px}
+.wn-buttons{display:flex;gap:10px;justify-content:flex-end;padding:14px 24px 20px}.wn-buttons button{min-width:120px}
+@media (max-width:520px){.wn-buttons button{flex:1;min-width:0}}

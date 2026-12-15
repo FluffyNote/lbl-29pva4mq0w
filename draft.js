@@ -435,6 +435,82 @@ function counters(id,role,opts={}){const C=byId(),c=C[id];if(!c)return null;cons
   if(duel==null&&!(v&&v[0]>=10))continue;rows.push({id:o,name:C[o].name,portrait:C[o].portrait,score,why});}
  rows.sort((a,b)=>a.score-b.score);const n=opts.limit||5;
  return {trouble:rows.slice(0,n).filter(x=>x.score<0),easy:rows.slice(-n).reverse().filter(x=>x.score>0),checked:rows.length};}
-const API={matchupItems,plainLabels,counters,buildAt,patchAlerts,powerSpikes,SPIKE_MINUTES,runePages,matchup,suggestBans,botDuo,suggestTeam,metaStrength,rank,itemPlan,metaFor,META_MIN_GAMES,duelAt,teamFit,plays,POSITIONS,LANE_MINUTES,TEAM_MINUTE};
+
+/* ---- Build paths, what to buy next, and the enemy team in short. ---- */
+// Recipes and prices come from Riot's Data Dragon item list for this patch (data/items_catalog.js).
+const CAT=()=>root.LabItemCatalog||req('./data/items_catalog.js')||{ITEMS:[],PARTS:{},BOOTS:{}};
+const BOOT_DD={steelcaps:3047,mercs:3111,sorcs:3020,berserkers:3006,lucidity:3158,swiftness:3009};
+function recipeOf(dd){dd=Number(dd);const K=CAT(),it=(K.ITEMS||[]).find(x=>x.dd===dd);
+ if(it)return {dd,name:it.name,cost:it.cost,from:it.from||[]};const p=(K.PARTS||{})[dd]||(K.BOOTS||{})[dd];return p?{dd,name:p.name,cost:p.cost,from:p.from||[]}:null;}
+function ddOf(ref){if(typeof ref==='number')return ref;const s=String(ref||'');if(s.startsWith('boot:'))return BOOT_DD[s.slice(5)]||null;
+ if(/^i?\d+$/.test(s)&&!E.ITEMS[s])return Number(s.replace('i',''));const it=E.ITEMS[s];return it&&it.dd?it.dd:null;}
+// Cheap parts first: each part's own parts (cheapest first), then the gold to combine them.
+// owned: a Map of dd -> count of parts you already hold; those steps are marked "have" and cost nothing.
+function buildPath(ref,owned){const dd=ddOf(ref),top=dd&&recipeOf(dd);if(!top)return null;const have=new Map(owned||[]);const steps=[];
+ const walk=(r,isTop)=>{if(!isTop&&have.get(r.dd)>0){have.set(r.dd,have.get(r.dd)-1);steps.push({dd:r.dd,name:r.name,cost:r.cost,kind:'have'});return steps.length-1;}
+  const parts=(r.from||[]).map(recipeOf).filter(Boolean).sort((a,b)=>a.cost-b.cost||a.name.localeCompare(b.name));
+  if(!parts.length){steps.push({dd:r.dd,name:r.name,cost:r.cost,kind:'part'});return steps.length-1;}
+  const kids=parts.map(p=>walk(p,false));const combine=r.cost-parts.reduce((a,p)=>a+p.cost,0);
+  steps.push({dd:r.dd,name:r.name,cost:Math.max(0,combine),kind:'combine',total:r.cost,kids});return steps.length-1;};
+ walk(top,true);
+ // Order: parts you hold, then the cheapest parts, and each combine as soon as its parts are in.
+ const leaves=steps.map((x,i)=>i).filter(i=>steps[i].kind!=='combine').sort((a,b)=>(steps[a].kind==='have'?-1:0)-(steps[b].kind==='have'?-1:0)||steps[a].cost-steps[b].cost||a-b);
+ const order=[],placed=new Set();const flush=()=>{let more=true;while(more){more=false;steps.forEach((x,i)=>{if(x.kind==='combine'&&!placed.has(i)&&x.kids.every(k=>placed.has(k))){placed.add(i);order.push(i);more=true;}});}};
+ for(const i of leaves){placed.add(i);order.push(i);flush();}
+ const pos=new Map(order.map((i,n)=>[i,n]));const out=order.map(i=>steps[i].kind==='combine'?{...steps[i],kids:steps[i].kids.map(k=>pos.get(k))}:steps[i]);
+ const left=out.filter(x=>x.kind!=='have').reduce((a,x)=>a+x.cost,0);
+ return {dd,name:top.name,cost:top.cost,steps:out,left};}
+const countMap=list=>{const m=new Map();for(const d of list)if(d)m.set(d,(m.get(d)||0)+1);return m;};
+/* What to buy next: the next item in your usual build (high-rank meta when there is enough data,
+ * otherwise the class build, with swaps for the enemies you name), and which parts fit your gold now. */
+function nextBuy(o){const plan=itemPlan(o.me,o.role,[],(o.foes||[]).filter(Boolean));if(!plan)return null;
+ const K=CAT(),bootsDd=new Set(Object.keys(K.BOOTS||{}).map(Number).filter(d=>d!==1001));
+ const haveDd=(o.have||[]).map(ddOf).filter(Boolean),gold=Math.max(0,Math.floor(Number(o.gold)||0));
+ const finished=new Set(haveDd.filter(d=>{const r=recipeOf(d);return r&&!(K.PARTS||{})[d]&&d!==1001;}));
+ const hasBoots=haveDd.some(d=>bootsDd.has(d));
+ const slots=plan.slots.map(x=>({...x,dd:x.boots?BOOT_DD[x.boots]:ddOf(x.id)})).filter(x=>x.dd);
+ const done=slots.filter(x=>x.boots?hasBoots:finished.has(x.dd));
+ const todo=slots.filter(x=>!(x.boots?hasBoots:finished.has(x.dd)));
+ const base={plan:slots.map(x=>({name:x.name,done:done.includes(x)})),source:plan.source,gold};
+ if(!todo.length)return {...base,finished:true};
+ const target=todo[0],path=buildPath(target.dd,countMap(haveDd.filter(d=>!finished.has(d)&&!bootsDd.has(d))));
+ if(!path)return {...base,target:{name:target.name,why:target.why},path:null};
+ const bought=new Set();let left=gold;
+ path.steps.forEach((st,i)=>{if(st.kind==='have')return;const ready=st.kind!=='combine'||st.kids.every(k=>path.steps[k].kind==='have'||bought.has(k));
+  if(ready&&st.cost<=left){bought.add(i);left-=st.cost;}});
+ const steps=path.steps.map((st,i)=>({...st,buy:bought.has(i)}));const spend=gold-left;
+ const complete=steps.every(x=>x.kind==='have'||x.buy);
+ const next=todo[1]?{name:todo[1].name}:null;
+ return {...base,target:{name:target.name,why:target.why,cost:path.cost,boots:!!target.boots},steps,spend,left,stillNeed:path.left-spend,complete,next};}
+/* The enemy team in short: damage type, who wins the most 1v1s in this site's duels, crowd control,
+ * healing, and when each of them gets strong (their biggest power spike). */
+function enemyTeam(enemies,opts={}){const C=byId(),heal=HEALERS();
+ const foes=(enemies||[]).filter(id=>C[id]).map(id=>{const c=C[id],d=info(id)||{};
+  const roles=(d.pos||[]).map(p=>Object.keys(POSITIONS).find(k=>POSITIONS[k]===p)).filter(Boolean);
+  const pos=roles.map(r=>({r,g:(metaRowAny(c.portrait,r)||{}).games||0})).sort((a,b)=>b.g-a.g)[0];const role=pos?pos.r:'mid';
+  let sp=null;try{sp=powerSpikes(id,role,{opponents:opts.opponents||5});}catch(e){sp=null;}
+  const score=sp&&sp.points.length?avg(sp.points.map(p=>p.score)):null;
+  return {id,name:c.name,portrait:c.portrait,role,damage:d.adaptive==='Magic'?'magic':'physical',control:d.control||0,tough:d.toughness||0,
+   heals:heal.has(c.portrait),labels:plainLabels(sp),spike:sp&&sp.spikes[0]?{minute:sp.spikes[0].to,why:sp.spikes[0].why}:null,score};});
+ if(!foes.length)return null;
+ const nAD=foes.filter(f=>f.damage==='physical').length,nAP=foes.length-nAD;
+ const damage=foes.length===1?`${foes[0].name} deals ${foes[0].damage} damage`:nAD>=nAP+2?`Mostly physical damage (${nAD} of ${foes.length})`:nAP>=nAD+2?`Mostly magic damage (${nAP} of ${foes.length})`:`Mixed damage (${nAD} physical, ${nAP} magic)`;
+ const watch=[];const scored=foes.filter(f=>f.score!=null).sort((a,b)=>b.score-a.score);
+ if(scored[0]&&scored[0].score>=55)watch.push({id:scored[0].id,name:scored[0].name,why:"the strongest in their lane in this site's duels"});
+ for(const f of foes)if(f.control>=3&&!watch.some(w=>w.id===f.id))watch.push({id:f.id,name:f.name,why:'a lot of crowd control'});
+ for(const f of foes)if(f.heals&&!watch.some(w=>w.id===f.id))watch.push({id:f.id,name:f.name,why:'heals a lot'});
+ const early=foes.filter(f=>f.labels.some(l=>/^Strong early/.test(l))),late=foes.filter(f=>f.labels.includes('Scales late'));
+ const when=early.length>=2&&early.length>late.length?`They are strongest early (${early.map(f=>f.name).join(', ')}): play safe early, and fight more as the game goes on.`
+  
+  :late.length>=2&&late.length>early.length?`They get stronger late (${late.map(f=>f.name).join(', ')}): push your lead early, before they scale.`
+  :`No clear early or late team: watch each champion's spike below.`;
+ const tips=[];const tanks=foes.filter(f=>f.tough>=3).map(f=>f.name),healers=foes.filter(f=>f.heals).map(f=>f.name),cc=foes.filter(f=>f.control>=3).length;
+ if(nAD>=nAP+2)tips.push('Armor helps most: most of their damage is physical.');else if(nAP>=nAD+2)tips.push('Magic resist helps most: most of their damage is magic.');
+ if(healers.length)tips.push(`Grievous Wounds cuts healing from ${healers.join(', ')}.`);
+ if(cc>=2)tips.push(`Mercury's Treads or Cleanse: ${cc} of them have a lot of crowd control.`);
+ if(tanks.length>=2)tips.push(`Armor or magic penetration against their tanks (${tanks.join(', ')}).`);
+ const spikes=foes.filter(f=>f.spike).sort((a,b)=>a.spike.minute-b.spike.minute).map(f=>({name:f.name,minute:f.spike.minute,why:f.spike.why}));
+ return {foes,damage,nAD,nAP,watch,when,tips,spikes};}
+const API={buildPath,nextBuy,enemyTeam,matchupItems,plainLabels,counters,buildAt,patchAlerts,powerSpikes,SPIKE_MINUTES,runePages,matchup,suggestBans,botDuo,suggestTeam,metaStrength,rank,itemPlan,metaFor,META_MIN_GAMES,duelAt,teamFit,plays,POSITIONS,LANE_MINUTES,TEAM_MINUTE};
 root.LabDraft=API;if(typeof module!=='undefined')module.exports=API;
 })(typeof window!=='undefined'?window:globalThis);

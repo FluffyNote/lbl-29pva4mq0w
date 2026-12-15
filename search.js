@@ -55,6 +55,10 @@ function keys(name,aliases){
   aliases:(aliases[name]||[]).map(norm).filter(Boolean)};
  cache.set(k,out);return out;
 }
+// Damerau-Levenshtein distance (swapped letters count as one), capped at max+1.
+function dist(a,b,max){if(Math.abs(a.length-b.length)>max)return max+1;const d=[];for(let i=0;i<=a.length;i++)d[i]=[i];for(let j=0;j<=b.length;j++)d[0][j]=j;
+ for(let i=1;i<=a.length;i++){let best=Infinity;for(let j=1;j<=b.length;j++){const c=a[i-1]===b[j-1]?0:1;d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+c);
+  if(i>1&&j>1&&a[i-1]===b[j-2]&&a[i-2]===b[j-1])d[i][j]=Math.min(d[i][j],d[i-2][j-2]+1);best=Math.min(best,d[i][j]);}if(best>max)return max+1;}return d[a.length][b.length];}
 function near(a,b){if(a===b)return true;let diff=0;for(let i=0;i<a.length;i++)if(a[i]!==b[i]&&++diff>1)return false;return true;}
 // Score how well `query` matches `name` (0 = no match; higher is better).
 function score(query,name,aliases){
@@ -73,6 +77,8 @@ function score(query,name,aliases){
  if(k.aliases.some(a=>a.includes(q)))return 50;
  // Small typos: one letter off at the start of a word ("brute" finds The Brutalizer).
  if(qc.length>=4&&[...k.words,k.compact].some(w=>w.length>=qc.length&&near(w.slice(0,qc.length),qc)))return 40;
+ // Typos anywhere: swapped, missing or extra letters ("yasou", "infinty edge", "rabadons deathcp").
+ if(qc.length>=4){const max=qc.length<=5?1:2;if([k.compact,...k.words].some(w=>dist(qc,w,max)<=max||(w.length>qc.length&&dist(qc,w.slice(0,qc.length),max)<=max)))return 30;}
  return 0;
 }
 function rank(query,list,nameOf,aliases){

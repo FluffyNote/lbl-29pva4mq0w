@@ -84,6 +84,22 @@ assert.equal(D.rank({role:'top',allies:[],enemies:[]}).picks.length,0);
  assert.deepEqual(D.plainLabels({points:[{minute:3,score:30},{minute:6,score:30},{minute:9,score:30},{minute:25,score:60},{minute:30,score:62},{minute:35,score:64}],spikes:[]}).slice(0,1),['Scales late']);
  const c=D.counters('darius','top');assert(c.checked>5&&c.trouble.every(x=>x.score<0)&&c.easy.every(x=>x.score>0));
  const b5=D.buildAt('darius','top',5),b25=D.buildAt('darius','top',25);assert(b25.items.length>b5.items.length&&b25.level>b5.level);}
+// Build paths, what to buy next and the enemy team.
+{const p=D.buildPath('zhonya');assert(p&&p.steps.length>=3);assert.equal(p.steps.reduce((a,x)=>a+x.cost,0),p.cost);
+ p.steps.forEach((x,i)=>{if(x.kind==='combine')assert(x.kids.every(k=>k<i),'combine after its parts');});
+ const parts=p.steps.filter(x=>x.kind==='part');assert(parts[0].cost<=parts[parts.length-1].cost,'cheap parts first');
+ const m=D.buildPath('boot:mercs');assert.equal(m.name,"Mercury's Treads");assert.equal(m.steps[m.steps.length-1].kind,'combine');
+ const owned=D.buildPath('zhonya',new Map([[1052,1]]));assert.equal(owned.steps.filter(x=>x.kind==='have').length,1);assert.equal(owned.left,p.cost-400);
+ const z=D.nextBuy({me:'ahri',role:'mid',foes:['zed'],have:[],gold:0});assert(z.target&&z.spend===0&&!z.complete);
+ const rich=D.nextBuy({me:'ahri',role:'mid',foes:['zed'],have:[],gold:20000});assert(rich.complete&&rich.left===20000-rich.target.cost);
+ const first=rich.target.name,id=Object.values(E.ITEMS).find(i=>i.name===first).id;
+ const after=D.nextBuy({me:'ahri',role:'mid',foes:['zed'],have:[id],gold:500});assert.notEqual(after.target.name,first);assert(after.plan.find(x=>x.name===first).done);
+ assert(after.spend<=500&&after.left===500-after.spend);
+ const all=D.nextBuy({me:'ahri',role:'mid',foes:[],have:[],gold:0});const ids=[];for(const s of all.plan){const it=Object.values(E.ITEMS).find(i=>i.name===s.name);ids.push(it?it.id:'3020');}
+ const done=D.nextBuy({me:'ahri',role:'mid',foes:[],have:ids,gold:0});assert(done.finished,'every item owned: build complete');
+ const e=D.enemyTeam(['zed','darius','jinx','leona','leesin']);assert.equal(e.foes.length,5);assert(/physical/i.test(e.damage));
+ assert(e.spikes.every((x,i,a)=>!i||a[i-1].minute<=x.minute));assert(e.tips.some(x=>/Armor/.test(x)));
+ assert.equal(D.enemyTeam([]),null);}
 // The real meta file, whatever it holds today.
 {global.LabMeta=REAL_META;assert(REAL_META&&typeof REAL_META.builds==='object');
  for(const [c,ps] of Object.entries(REAL_META.builds))for(const [p,r] of Object.entries(ps)){assert(['top','jungle','mid','bot','support'].includes(p),p);assert(r.games>0&&Array.isArray(r.items));}

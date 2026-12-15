@@ -95,6 +95,43 @@ function parse(text){
  return {me:me?me.id:null,foe:foe?foe.id:null,role,foeRole:foeRole||role,intent,
   typos:found.filter(f=>f.how==='typo'||f.how==='start').map(f=>({word:f.word,id:f.id})),
   unknown:unknown.filter(u=>!STOP.has(u)).map(u=>({word:u,closest:closest(u)})),extra:found.filter(f=>f!==me&&f!==foe).map(f=>f.id)};}
-const API={parse,champFor,closest,NICK,ROLE};
+
+/* Autocomplete: suggestions for what is being typed, narrowing with each letter. The last word is completed
+ * as a champion (start of the name, nickname, part of the name, then small typos) or a position, and the
+ * words before it are kept. After one champion and "vs", the lane opponents seen most in high-rank games come first. */
+const ROLE_WORDS=['top','jungle','mid','bot','support'];
+function titleOf(id){const c=E.ROSTER[id]||E.ROSTER_LIST.find(x=>x.id===id);return c?c.name:id;}
+function champCompletions(p,n){const I=INDEX||buildIndex();const out=[],seen=new Set();const push=(id,how)=>{if(!seen.has(id)&&out.length<n){seen.add(id);out.push({id,how});}};
+ if(!p)return out;
+ for(const x of I.names)if(x.key.startsWith(p))push(x.id,'start');
+ for(const [k,id] of I.byKey)if(k.startsWith(p)&&k!==id)push(id,'nick');
+ if(p.length>=3)for(const x of I.names)if(x.key.includes(p))push(x.id,'part');
+ if(p.length>=3){const max=p.length<=4?1:2;const fz=I.names.map(x=>({id:x.id,d:Math.min(dist(p,x.key,max),x.key.length>p.length?dist(p,x.key.slice(0,p.length),max):max+1)})).filter(x=>x.d<=max).sort((a,b)=>a.d-b.d);for(const x of fz)push(x.id,'typo');}
+ return out;}
+function laneFoes(id,role){const M=root.LabMeta,c=E.ROSTER[id]||E.ROSTER_LIST.find(x=>x.id===id);if(!M||!M.builds||!c)return [];
+ const key=Object.keys(M.builds).find(k=>k.toLowerCase()===String(c.portrait).toLowerCase());if(!key)return [];const rows=M.builds[key];
+ const r=role&&rows[role]?rows[role]:Object.values(rows).sort((a,b)=>b.games-a.games)[0];if(!r||!r.vs)return [];
+ const byPortrait={};for(const x of E.ROSTER_LIST)byPortrait[String(x.portrait).toLowerCase()]=x.id;
+ return Object.entries(r.vs).sort((a,b)=>b[1][0]-a[1][0]).map(([k])=>byPortrait[k.toLowerCase()]).filter(Boolean);}
+function suggest(text,n=6){const raw=String(text||'').replace(/[’`]/g,"'").slice(0,200);if(!raw.trim())return [];
+ const endsSpace=/\s$/.test(raw),words=raw.trim().split(/\s+/),last=endsSpace?'':words[words.length-1],before=endsSpace?words:words.slice(0,-1);
+ const head=before.join(' '),lead=head?head+' ':'';const p=last.toLowerCase().replace(/[^a-z0-9]/g,'');
+ const r=parse(head);const out=[],seen=new Set();const add=(textOut,kind,id)=>{const k=textOut.toLowerCase();if(!seen.has(k)&&out.length<n){seen.add(k);out.push({text:textOut,kind,id:id||null});}};
+ const one=r.me||r.foe,lastTok=(before[before.length-1]||'').toLowerCase().replace(/[^a-z']/g,'').replace(/'/g,'');
+ const afterFoeWord=FOE_WORDS.has(lastTok);
+ // Right after "Ahri vs": her most common lane opponents.
+ if(!p&&one&&afterFoeWord&&!(r.me&&r.foe)){for(const id of laneFoes(one,r.role).filter(x=>x!==one).slice(0,n))add(lead+titleOf(id),'matchup',id);return out;}
+ // One champion typed and a space: offer a position and "vs".
+ if(!p&&one&&!(r.me&&r.foe)){const nm=titleOf(one);for(const id of laneFoes(one,r.role).filter(x=>x!==one).slice(0,3))add(`${head} vs ${titleOf(id)}`,'matchup',id);if(!r.role)for(const w of ['mid','top','jungle','bot','support'])add(`${head} ${w}`,'role');return out.slice(0,n);}
+ if(!p)return out;
+ if(one&&!r.role&&!afterFoeWord)for(const w of ROLE_WORDS)if(w.startsWith(p)&&p.length>=1)add(lead+w,'role');
+ if(one&&!afterFoeWord&&'vs'.startsWith(p))add(lead+'vs','word');
+ let comps=champCompletions(p,40).filter(c=>c.id!==one);
+ const strong=comps.filter(c=>c.how==='start'||c.how==='nick');if(strong.length&&p.length>=3)comps=comps.filter(c=>c.how!=='typo');
+ if(one){const lf=laneFoes(one,r.role),HOW=['start','nick','part','typo'],at=id=>{const i=lf.indexOf(id);return i<0?999:i;};comps=comps.map((c,i)=>({...c,i})).sort((a,b)=>HOW.indexOf(a.how)-HOW.indexOf(b.how)||at(a.id)-at(b.id)||a.i-b.i);}
+ const join=one&&!r.foe&&!afterFoeWord?lead+'vs ':lead;
+ for(const c of comps)add(join+titleOf(c.id),one?'matchup':'champion',c.id);
+ return out;}
+const API={parse,suggest,champFor,closest,NICK,ROLE};
 root.LabSmartSearch=API;if(typeof module!=='undefined')module.exports=API;
 })(typeof window!=='undefined'?window:globalThis);

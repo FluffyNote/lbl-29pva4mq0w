@@ -24,7 +24,7 @@ with sync_playwright() as p:
         pg.locator('[data-action="draft-run"]').click()
         pg.wait_for_selector('.draft-pick',timeout=30000)
         assert pg.locator('.draft-pick').count()==5
-        txt=pg.locator('#draftResults').inner_text();assert 'Darius' in txt and 'Lane' in txt and 'Items for this draft' in txt and pg.locator('.draft-pick').first.locator('.draft-items li').count()==6,txt[:300]
+        txt=pg.locator('#draftResults').inner_text();assert 'Darius' in txt and 'Lane' in txt and 'Items for this draft' in txt and pg.locator('.draft-pick').first.locator('.draft-items > ol > li').count()==6,txt[:300]
         # Whole team from what is known.
         pg.locator('[data-action="draft-team"]').click();pg.wait_for_selector('.team-row',timeout=30000)
         assert pg.locator('.team-row').count()==5;tt=pg.locator('#draftResults').inner_text();assert 'Suggested team' in tt and 'Your pick' in tt,tt[:300]

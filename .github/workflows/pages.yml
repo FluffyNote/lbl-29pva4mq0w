@@ -11,6 +11,15 @@ on:
   schedule:
     - cron: '33 6 * * *'
   workflow_dispatch:
+    inputs:
+      discord_test:
+        description: 'Send a test post to Discord'
+        type: boolean
+        default: false
+      discord_announce:
+        description: 'Post the current version to Discord again'
+        type: boolean
+        default: false
 permissions:
   contents: write
   pages: write
@@ -21,6 +30,8 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      alerts: ${{ steps.meta.outputs.alerts }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -38,11 +49,17 @@ jobs:
         if: github.event_name != 'push'
         run: sh tools/check_drift.sh || echo "Wiki check skipped (wiki unreachable); keeping earlier flags"
       - name: Count meta builds from high-rank games (needs the RIOT_API_KEY secret; skipped without it)
+        id: meta
         if: github.event_name != 'push'
         env:
           RIOT_API_KEY: ${{ secrets.RIOT_API_KEY }}
           META_PLATFORMS: euw1,kr
-        run: python3 -I tools/update_meta.py || echo "Meta update skipped; keeping the earlier meta builds"
+        run: |
+          before=$(sha256sum data/meta_prev.js | cut -d' ' -f1)
+          python3 -I tools/update_meta.py || echo "Meta update skipped; keeping the earlier meta builds"
+          after=$(sha256sum data/meta_prev.js | cut -d' ' -f1)
+          # A new League patch moves this patch's numbers into meta_prev.js: that is when patch alerts appear.
+          if [ "$before" != "$after" ]; then echo "alerts=1" >> "$GITHUB_OUTPUT"; else echo "alerts=0" >> "$GITHUB_OUTPUT"; fi
       - name: Save the updated patch data back to the repository
         if: github.event_name != 'push'
         run: |
@@ -67,3 +84,37 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v5
+  # Discord posts after the site is live: a new version, and patch alerts after a new League patch.
+  # Needs the DISCORD_WEBHOOK_URL secret; without it nothing is sent. A failed post never fails the update.
+  notify:
+    needs: [build, deploy]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Post a new version
+        if: github.event_name == 'push' && github.event.before != '0000000000000000000000000000000000000000'
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          git fetch -q --depth=1 origin "$BEFORE" && git show FETCH_HEAD:data/patch_notes.js > "$RUNNER_TEMP/old_patch_notes.js" && node tools/discord_notify.js release "$RUNNER_TEMP/old_patch_notes.js" || echo "Discord post skipped"
+      - name: Post patch alerts
+        if: needs.build.outputs.alerts == '1'
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        run: node tools/discord_notify.js alerts || echo "Discord post skipped"
+      - name: Test post
+        if: github.event_name == 'workflow_dispatch' && inputs.discord_test
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        run: node tools/discord_notify.js test || echo "Discord post skipped"
+      - name: Announce the current version (manual run)
+        if: github.event_name == 'workflow_dispatch' && inputs.discord_announce
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        run: node tools/discord_notify.js announce || echo "Discord post skipped"
