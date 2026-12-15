@@ -3,6 +3,12 @@
  * shown next to it. */
 (function(root){
 const NOTES=[
+ {version:'0.4.0',date:'2026-12-15',title:'Enemy ranks and counter picks in Find my game',
+  brief:['Find my game now shows each enemy\'s solo queue rank, win rate and top mastery champions.','Counter picks for your lane: the best picks against your lane opponent with these teams.'],notes:[
+  'New in Find my game: each enemy player\'s solo queue rank, LP and win rate, and their three highest mastery champions, under their champion. Player names are never shown.',
+  'New in Find my game: "Counter picks for your lane", the best picks for your position against your lane opponent with these teams, using the same scoring as Quick pick. "Compare" opens the matchup and its items.',
+  'Faster repeat lookups: the same Riot ID within a minute is answered without asking Riot again.',
+  'Tutorial: the Find my game step now covers ranks, top champions and counter picks.']},
  {version:'0.3.9',date:'2026-12-15',title:'Find my game',
   brief:['Find my game: type your Riot ID while you are in a game and both teams fill in by themselves (Draft, then Enemy team).','Every lane matchup with its tip appears right below.'],notes:[
   'New: "Find my game" in Draft, Enemy team. Type your Riot ID (Name#TAG) and region while you are in a game, from the loading screen on. Both teams fill in by themselves, positions are guessed from each champion\'s usual role and Smite (change any of them), and every lane matchup with its tip appears below. Only champions are read from the game: no other players\' names.',

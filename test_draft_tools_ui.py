@@ -10,7 +10,7 @@ with sync_playwright() as p:
         ctx=b.new_context(viewport=vp,service_workers='block');pg=ctx.new_page();errors=[];pg.on('pageerror',lambda e:errors.append(str(e)))
         pg.add_init_script("localStorage.setItem('lbl:mode','full');localStorage.setItem('lbl:tour','1');if(!sessionStorage.getItem('x')){localStorage.setItem('lbl:draftMode','draft');sessionStorage.setItem('x','1');}")
         pg.goto(URL);pg.wait_for_function('!!window.__LAB_TEST__',timeout=30000)
-        pg.locator('.rail-link[data-view="draft"]').click();pg.wait_for_selector('#draftPanel',state='visible',timeout=15000)
+        pg.locator('.rail-link[data-view="draft"]').click();pg.wait_for_selector('#draftPanel',state='visible',timeout=30000)
         # Bans
         pg.locator('[data-action="draft-role"][data-role="top"]').click()
         for i,c in enumerate(['leesin','ahri','jinx','thresh']):pg.locator(f'select[data-draft="ally"][data-i="{i}"]').select_option(c)

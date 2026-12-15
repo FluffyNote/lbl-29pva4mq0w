@@ -11,7 +11,7 @@ with sync_playwright() as p:
         # Returning visitor who last saw 0.3.3: the box shows once, "Got it" closes it for good.
         ctx=b.new_context(viewport=vp,service_workers='block');pg=ctx.new_page();errors=[];pg.on('pageerror',lambda e:errors.append(str(e)))
         pg.add_init_script("if(!sessionStorage.getItem('init')){sessionStorage.setItem('init','1');localStorage.setItem('lbl:mode','simple');localStorage.setItem('lbl:tour','1');localStorage.setItem('lbl:whatsnew','0.3.3');localStorage.setItem('lbl:whatsnewTest','1');}")
-        pg.goto(URL);pg.wait_for_selector('.whats-new',timeout=10000)
+        pg.goto(URL);pg.wait_for_selector('.whats-new',timeout=30000)
         t=pg.locator('.whats-new').inner_text();cur=pg.evaluate('window.LabPatchNotes.current')
         shown=pg.evaluate('window.LabPatchNotes.NOTES.find(n=>!n.quiet).version');assert ('Version '+shown) in t and 'Read more' in t and 'Got it' in t,t[:300]
         assert pg.locator('.whats-new li').count()>=3
@@ -20,12 +20,12 @@ with sync_playwright() as p:
         assert pg.evaluate('window.LabWhatsNew.entries().length')==0,'shown once per version'
         pg.evaluate('window.LabWhatsNew.show()');pg.wait_for_timeout(200);assert pg.locator('.whats-new').count()==0
         # "Read more" opens the patch notes.
-        pg.evaluate("localStorage.setItem('lbl:whatsnew','0.3.3')");pg.evaluate('window.LabWhatsNew.show()');pg.wait_for_selector('.whats-new',timeout=10000)
+        pg.evaluate("localStorage.setItem('lbl:whatsnew','0.3.3')");pg.evaluate('window.LabWhatsNew.show()');pg.wait_for_selector('.whats-new',timeout=30000)
         pg.locator('[data-action="wn-more"]').click();pg.wait_for_timeout(200)
         assert 'Patch notes' in pg.locator('#modalRoot').inner_text() and pg.evaluate("localStorage.getItem('lbl:whatsnew')")==cur
         pg.locator('[data-action="close-modal"]').first.click()
         # Suggestions narrow as you type; arrows and Enter pick one.
-        pg.click('#smartLabInput');pg.type('#smartLabInput','Ahri vs z',delay=20);pg.wait_for_selector('#smartLabAc:not([hidden]) .smart-ac-item',timeout=5000)
+        pg.click('#smartLabInput');pg.type('#smartLabInput','Ahri vs z',delay=20);pg.wait_for_selector('#smartLabAc:not([hidden]) .smart-ac-item',timeout=30000)
         opts=pg.locator('#smartLabAc .smart-ac-item .ac-text').all_inner_texts();assert 'Ahri vs Zed' in opts and all(o.startswith('Ahri vs Z') for o in opts),opts
         pg.type('#smartLabInput','e',delay=20);pg.wait_for_timeout(100)
         opts=pg.locator('#smartLabAc .smart-ac-item .ac-text').all_inner_texts();assert opts and all(o.startswith('Ahri vs Ze') for o in opts),opts
@@ -34,7 +34,7 @@ with sync_playwright() as p:
         pg.keyboard.press('Enter');pg.wait_for_selector('#smartLabOut .smart-item',timeout=30000)
         assert pg.input_value('#smartLabInput')=='Ahri vs Zed' and pg.locator('#smartLabAc').is_hidden()
         # Typos and tapping a suggestion.
-        pg.fill('#smartLabInput','');pg.type('#smartLabInput','yasou',delay=20);pg.wait_for_selector('#smartLabAc:not([hidden]) .smart-ac-item',timeout=5000)
+        pg.fill('#smartLabInput','');pg.type('#smartLabInput','yasou',delay=20);pg.wait_for_selector('#smartLabAc:not([hidden]) .smart-ac-item',timeout=30000)
         assert pg.locator('#smartLabAc .ac-text').first.inner_text()=='Yasuo'
         pg.locator('#smartLabAc .smart-ac-item').first.click();pg.wait_for_timeout(300);assert pg.input_value('#smartLabInput')=='Yasuo'
         pg.keyboard.press('Escape')

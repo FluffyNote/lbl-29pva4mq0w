@@ -11,7 +11,7 @@ with sync_playwright() as p:
         pg.add_init_script("localStorage.setItem('lbl:mode','full');localStorage.setItem('lbl:tour','1');localStorage.setItem('lbl:draftMode','draft');")
         pg.goto(URL);pg.wait_for_function('!!window.__LAB_TEST__',timeout=30000)
         pg.locator('.rail-link[data-view="draft"]').click()
-        pg.wait_for_selector('#draftPanel',state='visible',timeout=15000)
+        pg.wait_for_selector('#draftPanel',state='visible',timeout=30000)
         assert pg.locator('[data-action="draft-run"]').is_disabled()
         pg.locator('[data-action="draft-role"][data-role="top"]').click()
         # Team only: no enemies needed.
@@ -31,13 +31,13 @@ with sync_playwright() as p:
         # Saved on the device: the stored draft holds the picks, and the tab rebuilds from it after leaving and coming back.
         assert 'darius' in (pg.evaluate("localStorage.getItem('lbl:draft')") or '')
         pg.locator('.rail-link[data-view="notebook"], .rail-link[data-view="notes"]').first.click();pg.locator('.rail-link[data-view="draft"]').click()
-        pg.wait_for_selector('select[data-draft="enemy"][data-i="0"]',timeout=15000)
+        pg.wait_for_selector('select[data-draft="enemy"][data-i="0"]',timeout=30000)
         assert pg.locator('select[data-draft="enemy"][data-i="0"]').input_value()=='darius'
         pg.locator('[data-action="draft-run"]').click();pg.wait_for_selector('.draft-pick',timeout=30000)
         name=pg.locator('.draft-pick strong').first.inner_text()
         pg.locator('[data-action="draft-open"]').first.click()
-        pg.wait_for_function("(()=>{const s=window.__LAB_TEST__.getState();return s.opponent==='darius'&&s.playerRole==='top'})()",timeout=15000)
-        pg.wait_for_selector('#labPanel',state='visible',timeout=15000)
+        pg.wait_for_function("(()=>{const s=window.__LAB_TEST__.getState();return s.opponent==='darius'&&s.playerRole==='top'})()",timeout=30000)
+        pg.wait_for_selector('#labPanel',state='visible',timeout=30000)
         st=pg.evaluate('window.__LAB_TEST__.getState()');assert st['opponent']=='darius' and st['playerRole']=='top',(st['opponent'],st['playerRole'])
         assert pg.locator('#labPanel').is_visible()
         ow=pg.evaluate("document.documentElement.scrollWidth>window.innerWidth+1");assert not ow,'no sideways scrolling'

@@ -656,7 +656,7 @@ function shopBought(){const d=loadShop(),r=shopResult;if(!r||!r.steps)return;con
  d.have=arr;d.gold=r.left;saveJson('lbl:shop',d);shopResult=null;draftView();runShop();toast('Updated your items and gold.');}
 // ---- The enemy team in short. ----
 let enemyResult=null;const LANES5=['top','jungle','mid','bot','support'];
-function loadEnemy(){const d=loadJson('lbl:enemyTeam',{enemies:[],you:[]});let e=Array.isArray(d.enemies)?d.enemies:[];if(!e.some(Boolean))e=loadDraft().enemies;const y=Array.isArray(d.you)?d.you:[];const ids=new Set(E.ROSTER_LIST.map(c=>c.id));const fix=a=>Array.from({length:5},(_,i)=>ids.has(a[i])?a[i]:'');return {enemies:fix(e),you:fix(y)};}
+function loadEnemy(){const d=loadJson('lbl:enemyTeam',{enemies:[],you:[],live:null});let e=Array.isArray(d.enemies)?d.enemies:[];if(!e.some(Boolean))e=loadDraft().enemies;const y=Array.isArray(d.you)?d.you:[];const ids=new Set(E.ROSTER_LIST.map(c=>c.id));const fix=a=>Array.from({length:5},(_,i)=>ids.has(a[i])?a[i]:'');const live=d.live&&typeof d.live==='object'?d.live:null;return {enemies:fix(e),you:fix(y),live};}
 function enemyView(P){const d=loadEnemy();
  P.innerHTML=`<div class="section-label">DRAFT HELPER / ENEMY TEAM</div>${draftTabs()}<h1>What is their<br><em>team about?</em></h1>
  <p class="disc-lead">In a game? Type in the champions from the loading screen. Their team alone gives their damage type, who to watch out for, when they get strong and what helps. Add your team too for every lane matchup with a tip.</p>
@@ -665,14 +665,17 @@ function enemyView(P){const d=loadEnemy();
  <div class="draft-col"><b>Your team (optional)</b>${d.you.map((x,i)=>`<select data-yourteam="${i}" aria-label="Your ${POOL_ROLES[LANES5[i]]}">${champOptions(x,'Your '+POOL_ROLES[LANES5[i]])}</select>`).join('')}</div></div>
  <div class="disc-buttons"><button class="button-primary" data-action="enemy-run" ${d.enemies.some(Boolean)?'':'disabled'}>Sum up their team</button></div><div id="draftResults">${enemyResult?enemyHtml(enemyResult):''}</div>`;}
 function runEnemy(){const d=loadEnemy(),DR=window.LabDraft;if(!DR)return;const box=$('draftResults');if(box)box.innerHTML='<p class="disc-lead">Sizing up their team…</p>';
- setTimeout(()=>{try{enemyResult=DR.enemyTeam(d.enemies.filter(Boolean));if(enemyResult&&DR.gameOverview&&d.you.some(Boolean))enemyResult.lanes=DR.gameOverview(d.you,d.enemies).rows;}catch(e){enemyResult=null;}if($('draftResults'))$('draftResults').innerHTML=enemyResult?enemyHtml(enemyResult):'<p class="disc-caveat">Could not sum up this team.</p>';},30);}
+ setTimeout(()=>{try{enemyResult=DR.enemyTeam(d.enemies.filter(Boolean));if(enemyResult&&DR.gameOverview&&d.you.some(Boolean))enemyResult.lanes=DR.gameOverview(d.you,d.enemies).rows;
+  if(enemyResult&&d.live){enemyResult.players=d.live.players||{};const i=d.live.youIdx;const role=LANES5[i],foe=d.enemies[i];
+   if(role&&foe){try{const q=DR.rank({role,allies:d.you.filter((x,n)=>x&&n!==i),enemies:d.enemies.filter(Boolean),lane:foe,limit:4,pool:poolFor(role),exclude:[d.you[i]]});enemyResult.counter={role,foe,you:d.you[i],picks:q.picks.filter(p=>p.id!==d.you[i]).slice(0,3)};}catch(e){}}}}catch(e){enemyResult=null;}if($('draftResults'))$('draftResults').innerHTML=enemyResult?enemyHtml(enemyResult):'<p class="disc-caveat">Could not sum up this team.</p>';},30);}
 function enemyHtml(r){const RN=POOL_ROLES;
  return `<div class="enemy-sum"><p class="draft-sum"><b>${safe(r.damage)}.</b> ${safe(r.when)}</p>
  ${r.watch.length?`<h3>Watch out for</h3><ul>${r.watch.map(w=>`<li><b>${safe(w.name)}</b>: ${safe(w.why)}</li>`).join('')}</ul>`:''}
  ${r.spikes.length?`<h3>When they get strong</h3><ol class="enemy-spikes">${r.spikes.map(x=>`<li><b>Minute ${x.minute}</b> ${safe(x.name)}: ${safe(x.why.join(', '))}</li>`).join('')}</ol>`:''}
  ${r.tips.length?`<h3>What helps</h3><ul>${r.tips.map(x=>`<li>${safe(x)}</li>`).join('')}</ul>`:''}
  ${r.lanes&&r.lanes.length?`<h3>Lane by lane</h3><div class="lane-rows">${r.lanes.map(l=>`<div class="lane-row"><div class="lane-pair"><img class="roster-face" src="${img('champion',l.youPortrait)}" alt=""><b>${safe(l.youName)}</b><span>vs</span><b>${safe(l.foeName)}</b><img class="roster-face" src="${img('champion',l.foePortrait)}" alt=""><small>${RN[l.role]}</small></div><p>${safe(l.verdict)}.${l.meta?` High-rank games: you win ${l.meta.winRate}% of ${l.meta.games}.`:''}</p>${l.core?`<p class="lane-tip"><b>Items:</b> ${safe(l.core)}${l.alt?`, and ${safe(l.alt)} against ${safe(l.foeName)}`:''}.</p>`:''}<div class="disc-buttons"><button class="button-secondary" data-action="lane-compare" data-me="${safe(l.you)}" data-foe="${safe(l.foe)}" data-role="${l.role}">Compare items</button></div></div>`).join('')}</div>`:''}
- <h3>Their champions</h3><div class="team-rows">${r.foes.map(f=>`<div class="team-row"><img class="roster-face" src="${img('champion',f.portrait)}" alt=""><div class="team-main"><strong>${safe(f.name)} <small>${RN[f.role]||''} · ${f.damage} damage</small></strong><span>${safe(f.labels.join(' · ')||'Not enough duels to judge')}</span></div><button class="button-secondary" data-action="champ-open" data-id="${safe(f.id)}">Page</button></div>`).join('')}</div>
+ ${r.counter&&r.counter.picks.length?`<h3>Counter picks for your lane</h3><p class="disc-lead">Best ${POOL_ROLES[r.counter.role]} picks against ${safe(nameOf(r.counter.foe))} with these teams, for the next time you face them.</p><div class="team-rows">${r.counter.picks.map(p=>`<div class="team-row"><img class="roster-face" src="${img('champion',p.portrait)}" alt=""><div class="team-main"><strong>${safe(p.name)}</strong><span>${safe(p.reasons[0]||'')}</span></div><button class="button-secondary" data-action="lane-compare" data-me="${safe(p.id)}" data-foe="${safe(r.counter.foe)}" data-role="${r.counter.role}">Compare</button></div>`).join('')}</div>`:''}
+ <h3>Their champions</h3><div class="team-rows">${r.foes.map(f=>`<div class="team-row"><img class="roster-face" src="${img('champion',f.portrait)}" alt=""><div class="team-main"><strong>${safe(f.name)} <small>${RN[f.role]||''} · ${f.damage} damage</small></strong><span>${safe(f.labels.join(' · ')||'Not enough duels to judge')}</span>${playerLine(r.players&&r.players[f.id])}</div><button class="button-secondary" data-action="champ-open" data-id="${safe(f.id)}">Page</button></div>`).join('')}</div>
  <div class="disc-buttons"><button class="button-secondary" data-action="enemy-draft">Pick against this team</button></div>
  <p class="disc-caveat">Strength and power spikes come from this site's 1v1 duels against champions in the same position, with typical builds by minute. They leave out teamfights, crowd control between several players and positioning, so treat them as a guide.</p></div>`;}
 // ---- Smart search history: your recent searches on this device, one tap to run again. ----
@@ -713,6 +716,15 @@ function openVs(v){if(!v)return false;const C={};for(const c of E.ROSTER_LIST)C[
  const text=`${C[v.me].name}${v.role?' '+v.role:''} vs ${C[v.foe].name}`;const inp=$('smartLabInput');if(!inp)return false;inp.value=text;smartRun('smartLab',text,false);
  const box=$('smartLab');if(box)box.scrollIntoView({block:'start'});return true;}
 
+
+const nameOf=id=>{const c=E.ROSTER_LIST.find(x=>x.id===id);return c?c.name:id;};
+const TIER_NAME={IRON:'Iron',BRONZE:'Bronze',SILVER:'Silver',GOLD:'Gold',PLATINUM:'Platinum',EMERALD:'Emerald',DIAMOND:'Diamond',MASTER:'Master',GRANDMASTER:'Grandmaster',CHALLENGER:'Challenger'};
+function playerLine(p){if(!p)return '';const parts=[];const r=p.rank;
+ if(r&&r.tier==='UNRANKED')parts.push('Unranked in solo queue');
+ else if(r&&TIER_NAME[r.tier]){const apex=['MASTER','GRANDMASTER','CHALLENGER'].includes(r.tier);const g=(r.wins||0)+(r.losses||0);
+  parts.push(`${TIER_NAME[r.tier]}${apex?'':' '+safe(r.division)} ${r.lp} LP${g?` · ${r.wins}W ${r.losses}L (${Math.round(r.wins/g*100)}%)`:''}`);}
+ if(p.mastery&&p.mastery.length)parts.push('Top mastery: '+p.mastery.map(m=>safe(nameOf(m.id))).join(', '));
+ return parts.length?`<small class="player-line">${parts.join(' · ')}</small>`:'';}
 // ---- Find my game: a Riot ID in, both teams filled in from the live game (through the site's small server). ----
 const LIVE_REGIONS=[['euw1','EUW'],['eun1','EUNE'],['tr1','TR'],['na1','NA'],['kr','KR'],['br1','BR'],['la1','LAN'],['la2','LAS'],['oc1','OCE'],['jp1','JP'],['ru','RU'],['me1','ME'],['sg2','SEA'],['tw2','TW'],['vn2','VN']];
 function liveUrl(){const c=window.LabLiveConfig||{};return /^https:\/\/[a-z0-9.-]+\/?$/i.test(c.url||'')?c.url.replace(/\/$/,''):'';}
@@ -729,10 +741,14 @@ async function liveFind(){const l=loadJson('lbl:live',{id:'',region:'euw1'}),msg
  if(body&&body.error){$('liveMsg').textContent=LIVE_ERR[body.error]||'Could not reach Riot right now. Try again in a minute.';return;}
  if(!body||!body.inGame){$('liveMsg').textContent='You are not in a game right now. Try again once the loading screen is up.';return;}
  const K=window.LabChampKeys||{},byPortrait={};for(const c of E.ROSTER_LIST)byPortrait[c.portrait]=c.id;
- const conv=list=>(list||[]).map(p=>({id:byPortrait[K[String(p.championId)]]||'',smite:!!p.smite}));
+ const idOf=k=>byPortrait[K[String(k)]]||'';
+ const conv=list=>(list||[]).map(p=>({id:idOf(p.championId),smite:!!p.smite,you:!!p.you,rank:p.rank&&typeof p.rank==='object'?p.rank:null,mastery:Array.isArray(p.mastery)?p.mastery.map(m=>({id:idOf(m.championId),level:Number(m.level)||0,points:Number(m.points)||0})).filter(m=>m.id):null}));
  const mine=body.team==='red'?'red':'blue',theirs=mine==='red'?'blue':'red';const you=conv(body.teams[mine]),foe=conv(body.teams[theirs]);
  const DR=window.LabDraft,place=arr=>DR.assignPositions(arr.map(x=>x.id).filter(Boolean),arr.filter(x=>x.smite).map(x=>x.id));
- const d=loadEnemy();d.you=place(you);d.enemies=place(foe);saveJson('lbl:enemyTeam',d);enemyResult=null;draftView();
+ const d=loadEnemy();d.you=place(you);d.enemies=place(foe);
+ // Rank and top mastery for each enemy, by champion; and which position is yours (for counter picks).
+ const players={};for(const x of foe)if(x.id)players[x.id]={rank:x.rank,mastery:x.mastery};const me=you.find(x=>x.you);
+ d.live={players,youIdx:me&&me.id?d.you.indexOf(me.id):-1};saveJson('lbl:enemyTeam',d);enemyResult=null;draftView();
  const unknown=[...you,...foe].filter(x=>!x.id).length;
  if($('liveMsg'))$('liveMsg').textContent=`Found your game (minute ${body.minutes}). Positions are a guess from each champion's usual role and Smite; change any of them below.${unknown?` ${unknown} champion${unknown>1?'s are':' is'} too new for this site.`:''}`;
  runEnemy();}
