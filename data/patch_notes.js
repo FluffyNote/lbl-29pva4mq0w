@@ -3,6 +3,8 @@
  * shown next to it. */
 (function(root){
 const NOTES=[
+ {version:'0.3.7',date:'2026-12-15',quiet:true,title:'Checking the live game server',notes:[
+  'Behind the scenes: each update now tests the live game server with a real lookup before the site uses it.']},
  {version:'0.3.6',date:'2026-12-15',quiet:true,title:'Groundwork for finding your live game',
   brief:['Behind the scenes: groundwork for looking up your live game by Riot ID. It switches on in a later update.'],notes:[
   'Behind the scenes: groundwork for "Find my game", which will fill in both teams from your Riot ID while you are in a game. It stays hidden until its server is switched on in a later update.']},

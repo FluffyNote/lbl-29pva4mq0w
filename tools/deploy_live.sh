@@ -12,6 +12,14 @@ rm -f "$LOG"
 if [ -n "${RIOT_API_KEY:-}" ]; then
   printf '%s' "$RIOT_API_KEY" | (cd live && npx --yes wrangler@4 secret put RIOT_API_KEY) >/dev/null 2>&1 && echo "Live server: Riot key updated." || echo "Live server: could not update the Riot key."
 fi
+# A real lookup of a well-known public player: the server must answer with a game or "not in a game",
+# not an error. Only then does the site get the address (so "Find my game" never shows while broken).
+if [ -n "$URL" ]; then
+  sleep 8
+  ANSWER="$(curl -fsS -H 'Origin: https://fluffynote.github.io' "$URL/game?id=Hide%20on%20bush%23KR1&region=kr" 2>/dev/null | head -c 300 || true)"
+  echo "Live server check: $(printf '%s' "$ANSWER" | head -c 60)"
+  case "$ANSWER" in *'"inGame":'*) ;; *) echo "Live server: the check lookup failed; the site keeps Find my game hidden."; URL="";; esac
+fi
 if [ -n "$URL" ]; then
   printf '%s\n%s\n' "/* Live game lookup server address. Written by the \"Publish site\" workflow after it deploys the server; empty until then. */" \
     "(function(root){const CONFIG={url:\"$URL\"};root.LabLiveConfig=CONFIG;if(typeof module!=='undefined')module.exports=CONFIG;})(typeof window!=='undefined'?window:globalThis);" > data/live_config.js
