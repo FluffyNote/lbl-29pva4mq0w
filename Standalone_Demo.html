@@ -358,6 +358,14 @@ body.simple .lab-grid{grid-template-columns:minmax(237px,320px) minmax(0,1fr)}
 .rune-head{display:flex;gap:8px;align-items:center}.rune-head b{font-size:13px;color:#eef2f7;display:block}.rune-head small{font-size:11.5px;color:#8f9bb0}
 .rune-head .rune-ic{width:32px;height:32px}.rune-ic{width:16px;height:16px;vertical-align:-3px;margin-right:4px}
 .rune-tree{font-size:12.5px;color:#c9d2df;margin:3px 0}.rune-tree span{color:#e2c98f}
+.pool-use{display:flex;gap:8px;align-items:center;font-size:13px;margin:6px 0}
+.pool-row{display:flex;gap:10px;align-items:flex-start;margin:6px 0}.pool-row>b{flex:0 0 64px;font-size:12px;color:#e2c98f;padding-top:6px}
+.pool-chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-width:0}.pool-chips select{max-width:150px}
+.pool-chip{font-size:12px;border:1px solid #3a4558;background:#1a2333;color:#eef2f7;border-radius:999px;padding:4px 10px;cursor:pointer}
+.spike-chart{width:100%;height:auto;margin:8px 0;display:block}.spike-chart text{font-size:11px;fill:#8f9bb0}.spike-chart .lbl{fill:#8f9bb0}
+.spike-chart line.grid{stroke:#232c3b;stroke-width:1}.spike-chart line.mid{stroke:#55627a;stroke-dasharray:4 4}
+.spike-chart .line{fill:none;stroke:#e2c98f;stroke-width:2}.spike-chart .dot{fill:#e2c98f;stroke:#0f1622;stroke-width:2}.spike-chart .hit{fill:transparent}
+.spike-chart .pt:hover .dot{r:7}.bar-note{display:block;font-size:11px;color:#8f9bb0;margin:-4px 0 4px 0}
 
 </style>
 </head><body>
@@ -784,6 +792,11 @@ if(typeof module!=='undefined'&&module.exports)module.exports=api;
  * shown next to it. */
 (function(root){
 const NOTES=[
+ {version:'0.3.3',date:'2026-12-15',title:'Patch alerts, power spikes and your champion pool',notes:[
+  'New: Patch alerts in the Draft tab. When a new patch arrives, it lists what changed for each champion in high-rank games: win rate, most built item, keystone and how often it is played. It also lists champions whose ability numbers changed on the League Wiki and are being re-checked.',
+  'New: Power spikes in the Draft tab. Pick a champion and a position to see how it does in 1v1 duels from minute 3 to 35 against the champions most played there, where it spikes and why (a level or a finished item), and its high-rank win rate in short, medium and long games.',
+  'New: My champion pool. Add the champions you play in each position, and Find my best pick, Suggest my whole team and Suggest bans stick to them. Untick the box to see everyone again.',
+  'The daily update now keeps the last patch\'s numbers for the alerts and counts wins by game length.']},
  {version:'0.3.2',date:'2026-12-15',title:'Meta rune pages',notes:[
   'New: "Rune page (high-rank)" under each draft pick: the two rune pages high-rank players use most with that champion in that position this patch, with keystone, both trees, stat shards and how often each page was used. From Riot\'s match data.',
   'The pick\'s typical setup now shows the high-rank keystone when there is one.',
@@ -5264,6 +5277,10 @@ root.LabDraftData=DRAFT;if(typeof module!=="undefined")module.exports=DRAFT;})(t
 (function(root){const RUNES={"styles":{"8100":{"name":"Domination","icon":"perk-images/Styles/7200_Domination.png"},"8300":{"name":"Inspiration","icon":"perk-images/Styles/7203_Whimsy.png"},"8000":{"name":"Precision","icon":"perk-images/Styles/7201_Precision.png"},"8400":{"name":"Resolve","icon":"perk-images/Styles/7204_Resolve.png"},"8200":{"name":"Sorcery","icon":"perk-images/Styles/7202_Sorcery.png"}},"perks":{"8112":{"name":"Electrocute","icon":"perk-images/Styles/Domination/Electrocute/Electrocute.png","style":8100,"row":0},"8128":{"name":"Dark Harvest","icon":"perk-images/Styles/Domination/DarkHarvest/DarkHarvest.png","style":8100,"row":0},"9923":{"name":"Hail of Blades","icon":"perk-images/Styles/Domination/HailOfBlades/HailOfBlades.png","style":8100,"row":0},"8126":{"name":"Cheap Shot","icon":"perk-images/Styles/Domination/CheapShot/CheapShot.png","style":8100,"row":1},"8139":{"name":"Taste of Blood","icon":"perk-images/Styles/Domination/TasteOfBlood/GreenTerror_TasteOfBlood.png","style":8100,"row":1},"8143":{"name":"Sudden Impact","icon":"perk-images/Styles/Domination/SuddenImpact/SuddenImpact.png","style":8100,"row":1},"8137":{"name":"Sixth Sense","icon":"perk-images/Styles/Domination/SixthSense/SixthSense.png","style":8100,"row":2},"8140":{"name":"Grisly Mementos","icon":"perk-images/Styles/Domination/GrislyMementos/GrislyMementos.png","style":8100,"row":2},"8141":{"name":"Deep Ward","icon":"perk-images/Styles/Domination/DeepWard/DeepWard.png","style":8100,"row":2},"8135":{"name":"Treasure Hunter","icon":"perk-images/Styles/Domination/TreasureHunter/TreasureHunter.png","style":8100,"row":3},"8105":{"name":"Relentless Hunter","icon":"perk-images/Styles/Domination/RelentlessHunter/RelentlessHunter.png","style":8100,"row":3},"8106":{"name":"Ultimate Hunter","icon":"perk-images/Styles/Domination/UltimateHunter/UltimateHunter.png","style":8100,"row":3},"8351":{"name":"Glacial Augment","icon":"perk-images/Styles/Inspiration/GlacialAugment/GlacialAugment.png","style":8300,"row":0},"8360":{"name":"Unsealed Spellbook","icon":"perk-images/Styles/Inspiration/UnsealedSpellbook/UnsealedSpellbook.png","style":8300,"row":0},"8369":{"name":"First Strike","icon":"perk-images/Styles/Inspiration/FirstStrike/FirstStrike.png","style":8300,"row":0},"8306":{"name":"Hextech Flashtraption","icon":"perk-images/Styles/Inspiration/HextechFlashtraption/HextechFlashtraption.png","style":8300,"row":1},"8304":{"name":"Magical Footwear","icon":"perk-images/Styles/Inspiration/MagicalFootwear/MagicalFootwear.png","style":8300,"row":1},"8321":{"name":"Cash Back","icon":"perk-images/Styles/Inspiration/CashBack/CashBack2.png","style":8300,"row":1},"8313":{"name":"Triple Tonic","icon":"perk-images/Styles/Inspiration/PerfectTiming/AlchemistCabinet.png","style":8300,"row":2},"8352":{"name":"Time Warp Tonic","icon":"perk-images/Styles/Inspiration/TimeWarpTonic/TimeWarpTonic.png","style":8300,"row":2},"8345":{"name":"Biscuit Delivery","icon":"perk-images/Styles/Inspiration/BiscuitDelivery/BiscuitDelivery.png","style":8300,"row":2},"8347":{"name":"Cosmic Insight","icon":"perk-images/Styles/Inspiration/CosmicInsight/CosmicInsight.png","style":8300,"row":3},"8410":{"name":"Approach Velocity","icon":"perk-images/Styles/Resolve/ApproachVelocity/ApproachVelocity.png","style":8300,"row":3},"8316":{"name":"Jack Of All Trades","icon":"perk-images/Styles/Inspiration/JackOfAllTrades/JackofAllTrades2.png","style":8300,"row":3},"8005":{"name":"Press the Attack","icon":"perk-images/Styles/Precision/PressTheAttack/PressTheAttack.png","style":8000,"row":0},"8008":{"name":"Lethal Tempo","icon":"perk-images/Styles/Precision/LethalTempo/LethalTempoTemp.png","style":8000,"row":0},"8021":{"name":"Fleet Footwork","icon":"perk-images/Styles/Precision/FleetFootwork/FleetFootwork.png","style":8000,"row":0},"8010":{"name":"Conqueror","icon":"perk-images/Styles/Precision/Conqueror/Conqueror.png","style":8000,"row":0},"9101":{"name":"Absorb Life","icon":"perk-images/Styles/Precision/AbsorbLife/AbsorbLife.png","style":8000,"row":1},"9111":{"name":"Triumph","icon":"perk-images/Styles/Precision/Triumph.png","style":8000,"row":1},"8009":{"name":"Presence of Mind","icon":"perk-images/Styles/Precision/PresenceOfMind/PresenceOfMind.png","style":8000,"row":1},"9104":{"name":"Legend: Alacrity","icon":"perk-images/Styles/Precision/LegendAlacrity/LegendAlacrity.png","style":8000,"row":2},"9105":{"name":"Legend: Haste","icon":"perk-images/Styles/Precision/LegendHaste/LegendHaste.png","style":8000,"row":2},"9103":{"name":"Legend: Bloodline","icon":"perk-images/Styles/Precision/LegendBloodline/LegendBloodline.png","style":8000,"row":2},"8014":{"name":"Coup de Grace","icon":"perk-images/Styles/Precision/CoupDeGrace/CoupDeGrace.png","style":8000,"row":3},"8017":{"name":"Cut Down","icon":"perk-images/Styles/Precision/CutDown/CutDown.png","style":8000,"row":3},"8299":{"name":"Last Stand","icon":"perk-images/Styles/Sorcery/LastStand/LastStand.png","style":8000,"row":3},"8437":{"name":"Grasp of the Undying","icon":"perk-images/Styles/Resolve/GraspOfTheUndying/GraspOfTheUndying.png","style":8400,"row":0},"8439":{"name":"Aftershock","icon":"perk-images/Styles/Resolve/VeteranAftershock/VeteranAftershock.png","style":8400,"row":0},"8465":{"name":"Guardian","icon":"perk-images/Styles/Resolve/Guardian/Guardian.png","style":8400,"row":0},"8446":{"name":"Demolish","icon":"perk-images/Styles/Resolve/Demolish/Demolish.png","style":8400,"row":1},"8463":{"name":"Font of Life","icon":"perk-images/Styles/Resolve/FontOfLife/FontOfLife.png","style":8400,"row":1},"8401":{"name":"Shield Bash","icon":"perk-images/Styles/Resolve/MirrorShell/MirrorShell.png","style":8400,"row":1},"8429":{"name":"Conditioning","icon":"perk-images/Styles/Resolve/Conditioning/Conditioning.png","style":8400,"row":2},"8444":{"name":"Second Wind","icon":"perk-images/Styles/Resolve/SecondWind/SecondWind.png","style":8400,"row":2},"8473":{"name":"Bone Plating","icon":"perk-images/Styles/Resolve/BonePlating/BonePlating.png","style":8400,"row":2},"8451":{"name":"Overgrowth","icon":"perk-images/Styles/Resolve/Overgrowth/Overgrowth.png","style":8400,"row":3},"8453":{"name":"Revitalize","icon":"perk-images/Styles/Resolve/Revitalize/Revitalize.png","style":8400,"row":3},"8242":{"name":"Unflinching","icon":"perk-images/Styles/Sorcery/Unflinching/Unflinching.png","style":8400,"row":3},"8214":{"name":"Summon Aery","icon":"perk-images/Styles/Sorcery/SummonAery/SummonAery.png","style":8200,"row":0},"8229":{"name":"Arcane Comet","icon":"perk-images/Styles/Sorcery/ArcaneComet/ArcaneComet.png","style":8200,"row":0},"8230":{"name":"Stormraider's Surge","icon":"perk-images/Styles/Sorcery/PhaseRush/StormraidersSurgeRuneIcon2.png","style":8200,"row":0},"8992":{"name":"Deathfire Touch","icon":"perk-images/Styles/Sorcery/DeathfireTouch/DEATHFIRE_TOUCH_KEYSTONE.png","style":8200,"row":0},"8224":{"name":"Axiom Arcanist","icon":"perk-images/Styles/Sorcery/NullifyingOrb/Axiom_Arcanist.png","style":8200,"row":1},"8226":{"name":"Manaflow Band","icon":"perk-images/Styles/Sorcery/ManaflowBand/ManaflowBand.png","style":8200,"row":1},"8275":{"name":"Nimbus Cloak","icon":"perk-images/Styles/Sorcery/NimbusCloak/6361.png","style":8200,"row":1},"8210":{"name":"Transcendence","icon":"perk-images/Styles/Sorcery/Transcendence/Transcendence.png","style":8200,"row":2},"8234":{"name":"Celerity","icon":"perk-images/Styles/Sorcery/Celerity/CelerityTemp.png","style":8200,"row":2},"8233":{"name":"Absolute Focus","icon":"perk-images/Styles/Sorcery/AbsoluteFocus/AbsoluteFocus.png","style":8200,"row":2},"8237":{"name":"Scorch","icon":"perk-images/Styles/Sorcery/Scorch/Scorch.png","style":8200,"row":3},"8232":{"name":"Waterwalking","icon":"perk-images/Styles/Sorcery/Waterwalking/Waterwalking.png","style":8200,"row":3},"8236":{"name":"Gathering Storm","icon":"perk-images/Styles/Sorcery/GatheringStorm/GatheringStorm.png","style":8200,"row":3}},"shards":{"5008":"Adaptive Force","5005":"Attack Speed","5007":"Ability Haste","5010":"Move Speed","5001":"Health Scaling","5011":"Health","5013":"Tenacity and Slow Resist","5002":"Armor","5003":"Magic Resist"}};root.LabRunes=RUNES;if(typeof module!=="undefined")module.exports=RUNES;})(typeof window!=="undefined"?window:globalThis);
 
 </script><script>
+/* Meta numbers from the previous patch. Generated by tools/update_meta.py: do not edit by hand. */
+(function(root){const META={"patch":null,"games":0,"builds":{}};root.LabMetaPrev=META;if(typeof module!=="undefined")module.exports=META;})(typeof window!=="undefined"?window:globalThis);
+
+</script><script>
 /* League Build Lab — draft helper: which champion fits this draft best.
  * Scores every champion that plays your position on three things, all from the site's own models:
  *  1. Lane (50%): the 1v1 duel against your lane opponent at minutes 5, 10, 15 and 25, both sides with the
@@ -5500,10 +5517,12 @@ function rank(opts){
  const lane=opts.lane&&enemies.includes(opts.lane)?opts.lane:enemies.find(e=>plays(e,role))||'';
  const taken=new Set([...allies,...enemies,...(opts.exclude||[])]);
  if(!allies.length&&!enemies.length)return {picks:[],all:[],lane:'',considered:0,skipped:0,role};
- const pool=(opts.pool&&opts.pool.length?opts.pool:E.ROSTER_LIST.map(c=>c.id)).filter(id=>A.MODELS[id]&&plays(id,role)&&!taken.has(id));
+ // Your own champion pool for this position (any champion you put there counts, even off-position).
+ const own=Array.isArray(opts.pool)&&opts.pool.length;
+ const pool=(own?opts.pool:E.ROSTER_LIST.map(c=>c.id)).filter(id=>A.MODELS[id]&&(own||plays(id,role))&&!taken.has(id));
  // Keep to champions whose main position this is, or who are played here in high-rank games (no Yasuo bot
  // just because he wins a standing duel), when that leaves enough choice. opts.anyPosition turns this off.
- if(!opts.anyPosition){const main=pool.filter(id=>realPick(id,role));if(main.length>=5)pool.splice(0,pool.length,...main);}
+ if(!opts.anyPosition&&!own){const main=pool.filter(id=>realPick(id,role));if(main.length>=5)pool.splice(0,pool.length,...main);}
  const others=enemies.filter(e=>e!==lane),C=byId(),out=[];let skipped=0;
  for(const id of pool){
   const laneRows=lane?LANE_MINUTES.map(m=>duelAt(id,lane,m,role,role)).filter(Boolean):[];
@@ -5524,7 +5543,7 @@ function rank(opts){
   out.push({id,name:c.name,portrait:c.portrait,score,lane:laneRows.length?laneScore:null,team:allies.length?tf.score:null,vsTeam:vsRows.length?vsScore:null,meta:ms?ms.score:null,metaInfo:ms,laneRows,vsRows,reasons,
    runes:runePages(id,role),setup:{keystone:typ.keystone,damageRune:typ.damageRune,spells:typ.spells,why:typ.why,items:b.items,boots:b.boots},plan:itemPlan(id,role,allies,enemies)});}
  out.sort((a,b)=>b.score-a.score);
- return {picks:out.slice(0,opts.limit||5),all:out,lane,considered:pool.length,skipped,role,teamOnly:!enemies.length};
+ return {picks:out.slice(0,opts.limit||5),all:out,lane,considered:pool.length,skipped,role,teamOnly:!enemies.length,fromPool:!!own};
 }
 
 /* A whole team from what is known so far (even one enemy pick): one champion for every position that is
@@ -5566,7 +5585,7 @@ function matchup(a,b,role){const C=byId();if(!C[a]||!C[b])return null;
 function suggestBans(opts){const role=POSITIONS[opts.role]?opts.role:'mid',C=byId();
  const allies=(opts.allies||[]).filter(Boolean),enemies=(opts.enemies||[]).filter(Boolean);
  const allyRole={},used=new Set();for(const a of allies){const r=['top','jungle','mid','bot','support'].find(x=>plays(a,x)&&!used.has(x)&&x!==role);if(r){allyRole[a]=r;used.add(r);}}
- const mine=rank({role,allies,enemies,limit:3,mainOnly:true}).picks.map(p=>p.id);
+ const mine=rank({role,allies,enemies,limit:3,pool:opts.pool}).picks.map(p=>p.id);
  const out=[];
  for(const c of E.ROSTER_LIST){const x=c.id;if(!A.MODELS[x]||allies.includes(x)||enemies.includes(x)||mine.includes(x))continue;
   let threat=0;const reasons=[];
@@ -5611,7 +5630,52 @@ function botDuo(opts){const C=byId(),you=opts.you||[],foe=opts.foe||[],minute=op
  return {ready:true,minute,level:F.levelAt(minute),winner,time:Math.round(t*10)/10,events,
   left:[...you,...foe].map(id=>({id,name:C[id].name,side:you.includes(id)?'you':'enemy',hpPct:Math.max(0,Math.round(hp[id]/max[id]*100))})),
   rates:Object.fromEntries(Object.entries(rate).map(([k,v])=>[k,Math.round(v)]))};}
-const API={runePages,matchup,suggestBans,botDuo,suggestTeam,metaStrength,rank,itemPlan,metaFor,META_MIN_GAMES,duelAt,teamFit,plays,POSITIONS,LANE_MINUTES,TEAM_MINUTE};
+
+/* Patch change alerts: what moved for each champion between the previous patch and this one in
+ * high-rank games (win rate, most built item, keystone, how often it is played), plus champions whose
+ * ability numbers changed on the League Wiki since this site last checked them. */
+function patchAlerts(){const M=META()||{},P=root.LabMetaPrev||req('./data/meta_prev.js')||{},C=byId(),out=[];
+ const byPortrait={};for(const c of E.ROSTER_LIST)byPortrait[c.portrait.toLowerCase()]=c;
+ const R=RUNES(),itemName=dd=>{const it=Object.values(E.ITEMS).find(x=>x&&x.dd===dd);return it?it.name:'item '+dd;};
+ const ks=r=>r&&r.runes&&r.runes[0]?(R.perks[r.runes[0][0].split(':')[1].split(',')[0]]||{}).name:null;
+ if(P.patch&&M.patch&&P.patch!==M.patch)for(const [champ,ps] of Object.entries(M.builds||{})){const c=byPortrait[champ.toLowerCase()];if(!c)continue;
+  const prevKey=Object.keys(P.builds||{}).find(k=>k.toLowerCase()===champ.toLowerCase());
+  for(const [role,r] of Object.entries(ps)){if(r.games<15)continue;const q=prevKey&&P.builds[prevKey][role],notes=[];let w=0;
+   const shareNow=r.games/(M.games||1)*100,sharePrev=q?q.games/(P.games||1)*100:0;
+   if(!q||q.games<5){if(r.games>=20){notes.push(`Now played in this position: ${r.games} high-rank games this patch, almost none last patch`);w+=6;}}
+   else{const d=Math.round((r.winRate-q.winRate)*10)/10;
+    if(q.games>=20&&Math.abs(d)>=2.5){notes.push(`Win rate ${d>0?'up':'down'} from ${q.winRate}% to ${r.winRate}%`);w+=Math.abs(d);}
+    if(sharePrev>0&&(shareNow/sharePrev>=1.6||shareNow/sharePrev<=.6)&&q.games>=10){notes.push(`Played ${shareNow>sharePrev?'more':'less'} often: in ${shareNow.toFixed(1)}% of games, was ${sharePrev.toFixed(1)}%`);w+=2;}
+    const a=r.items&&r.items[0],b=q.items&&q.items[0];if(a&&b&&a[0]!==b[0]&&r.games>=20){notes.push(`Most built item changed from ${itemName(b[0])} to ${itemName(a[0])}`);w+=3;}
+    const k1=ks(r),k0=ks(q);if(k1&&k0&&k1!==k0&&r.games>=20){notes.push(`Most used keystone changed from ${k0} to ${k1}`);w+=3;}}
+   if(notes.length)out.push({id:c.id,name:c.name,portrait:c.portrait,role,notes,weight:w});}}
+ const REV=(root.LabAbilityReview&&root.LabAbilityReview.changed)||(()=>{try{return req('./data/ability_review.js').changed;}catch(e){return {};}})()||{};
+ const wiki=Object.entries(REV).filter(([id])=>C[id]).map(([id,names])=>({id,name:C[id].name,portrait:C[id].portrait,abilities:names}));
+ out.sort((x,y)=>y.weight-x.weight);
+ return {patch:M.patch||null,prevPatch:P.patch||null,ready:!!(P.patch&&M.patch&&P.patch!==M.patch),alerts:out,wiki};}
+
+/* Power spikes: how strong a champion is through the game in this site's duels (average result against
+ * the champions most played in its position, with typical builds and levels at each minute), what
+ * changed at each jump (a level or a finished item), and high-rank win rates by game length. */
+const SPIKE_MINUTES=[3,6,9,12,15,20,25,30,35];
+function powerSpikes(id,role,opts={}){const C=byId(),c=C[id];if(!c)return null;
+ const M=META()||{},keyOf=x=>metaKeyOf(x);
+ let opps=E.ROSTER_LIST.filter(o=>o.id!==id&&A.MODELS[o.id]&&realPick(o.id,role)).map(o=>({id:o.id,g:(metaRowAny(o.portrait,role)||{}).games||0}));
+ opps.sort((a,b)=>b.g-a.g||a.id.localeCompare(b.id));opps=opps.slice(0,opts.opponents||8).map(o=>o.id);
+ const melee=(E.threatStats(id)||{}).melee;
+ const points=SPIKE_MINUTES.map(m=>{const rows=opps.map(o=>duelAt(id,o,m,role,role)).filter(Boolean);const b=F.typicalBuild(c.portrait,melee,m,E.ITEMS);
+  return {minute:m,level:F.levelAt(m),score:rows.length?Math.round(50+avg(rows.map(r=>r.margin))/2):null,wins:rows.filter(r=>r.margin>0).length,of:rows.length,items:b.items.slice()};}).filter(p=>p.score!=null);
+ const spikes=[];for(let i=1;i<points.length;i++){const a=points[i-1],b=points[i],jump=b.score-a.score;if(jump<6)continue;
+  const why=[];for(const L of [6,11,16])if(a.level<L&&b.level>=L)why.push(`level ${L} (ultimate rank up)`);
+  const newItems=b.items.filter(x=>!a.items.includes(x)).map(x=>E.ITEMS[x]&&E.ITEMS[x].name).filter(Boolean);if(newItems.length)why.push(`finishes ${newItems.join(' and ')}`);
+  if(!why.length)why.push(`levels ${a.level} to ${b.level}`);
+  spikes.push({from:a.minute,to:b.minute,jump,why});}
+ spikes.sort((x,y)=>y.jump-x.jump);
+ const best=points.reduce((x,y)=>!x||y.score>x.score?y:x,null);
+ const r=metaRowAny(c.portrait,role),bl=r&&r.byLength;let byLength=null;
+ if(bl){const t=Object.values(bl).reduce((a,v)=>a+v[0],0);if(t>=META_MIN_GAMES)byLength=['early','mid','late'].filter(k=>bl[k]).map(k=>({bucket:k,games:bl[k][0],winRate:Math.round(bl[k][1]/bl[k][0]*1000)/10}));}
+ return {id,name:c.name,portrait:c.portrait,role,opponents:opps.map(o=>C[o].name),points,spikes:spikes.slice(0,3),best,byLength,patch:M.patch};}
+const API={patchAlerts,powerSpikes,SPIKE_MINUTES,runePages,matchup,suggestBans,botDuo,suggestTeam,metaStrength,rank,itemPlan,metaFor,META_MIN_GAMES,duelAt,teamFit,plays,POSITIONS,LANE_MINUTES,TEAM_MINUTE};
 root.LabDraft=API;if(typeof module!=='undefined')module.exports=API;
 })(typeof window!=='undefined'?window:globalThis);
 
@@ -6182,13 +6246,53 @@ const DRAFT_KEY='lbl:draft';let draftResult=null;
 function loadDraft(){let d={};try{d=JSON.parse(localStorage.getItem(DRAFT_KEY)||'{}')||{};}catch{}const ids=new Set(E.ROSTER_LIST.map(c=>c.id));const fix=(a,n)=>Array.from({length:n},(_,i)=>ids.has(a&&a[i])?a[i]:'');
  return {role:['top','jungle','mid','bot','support'].includes(d.role)?d.role:'mid',allies:fix(d.allies,4),enemies:fix(d.enemies,5),lane:ids.has(d.lane)?d.lane:''};}
 function saveDraft(d){try{localStorage.setItem(DRAFT_KEY,JSON.stringify(d));}catch{}}
-const DRAFT_MODES={draft:'Draft',matchup:'Matchup',duo:'Bot lane 2v2'};
+const DRAFT_MODES={draft:'Draft',matchup:'Matchup',duo:'Bot lane 2v2',spikes:'Power spikes',alerts:'Patch alerts'};
 function draftMode(){try{const m=localStorage.getItem('lbl:draftMode');return DRAFT_MODES[m]?m:'draft';}catch{return 'draft';}}
 function draftTabs(){const m=draftMode();return `<div class="draft-tabs" role="tablist">${Object.entries(DRAFT_MODES).map(([k,v])=>`<button role="tab" aria-selected="${m===k}" class="draft-role ${m===k?'active':''}" data-action="draft-mode" data-mode="${k}">${v}</button>`).join('')}</div>`;}
 const champOptions=(cur,label)=>`<option value="">${safe(label)}</option>${[...E.ROSTER_LIST].sort((a,b)=>a.name.localeCompare(b.name)).map(c=>`<option value="${safe(c.id)}" ${cur===c.id?'selected':''}>${safe(c.name)}</option>`).join('')}`;
 function loadJson(k,def){try{return {...def,...(JSON.parse(localStorage.getItem(k)||'{}')||{})};}catch{return def;}}
 function saveJson(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch{}}
 let muResult=null,duoResult=null;
+// My champion pool: the champions you play in each position; draft suggestions can stick to them.
+const POOL_ROLES={top:'Top',jungle:'Jungle',mid:'Mid',bot:'Bot',support:'Support'};
+function loadPool(){const ids=new Set(E.ROSTER_LIST.map(c=>c.id)),d=loadJson('lbl:pool',{});const out={use:d.use!==false};
+ for(const r of Object.keys(POOL_ROLES))out[r]=Array.isArray(d[r])?[...new Set(d[r].filter(x=>ids.has(x)))].slice(0,15):[];return out;}
+function poolFor(role){const p=loadPool();return p.use&&p[role].length?p[role]:null;}
+function poolBox(){const p=loadPool(),C={};for(const c of E.ROSTER_LIST)C[c.id]=c;const n=Object.keys(POOL_ROLES).reduce((a,r)=>a+p[r].length,0);
+ return `<details class="draft-items draft-pool" ${n?'':''}><summary>My champion pool${n?` (${n})`:''}</summary>
+ <p class="disc-caveat">Add the champions you play in each position. With the box below ticked, "Find my best pick", "Suggest my whole team" and "Suggest bans" only suggest from your pool for positions where you have one.</p>
+ <label class="pool-use"><input type="checkbox" data-pool-use ${p.use?'checked':''}> Only suggest champions from my pool</label>
+ ${Object.entries(POOL_ROLES).map(([r,label])=>`<div class="pool-row"><b>${label}</b><div class="pool-chips">${p[r].map(id=>`<button class="pool-chip" data-action="pool-remove" data-role="${r}" data-id="${safe(id)}" aria-label="Remove ${safe(C[id].name)} from ${label}">${safe(C[id].name)} ×</button>`).join('')}
+  <select data-pool-add="${r}" aria-label="Add a ${label} champion">${champOptions('','+ Add')}</select></div></div>`).join('')}</details>`;}
+function spikesView(P){const m=loadJson('lbl:spikes',{id:'',role:'mid'}),roles=Object.entries(POOL_ROLES);
+ P.innerHTML=`<div class="section-label">DRAFT HELPER / POWER SPIKES</div>${draftTabs()}<h1>When is this champion<br><em>strongest?</em></h1>
+ <p class="disc-lead">Pick a champion and a position. You get how it does in 1v1 duels through the game against the champions most played in that position, where it spikes and why, and how often it wins short and long high-rank games.</p>
+ <div class="draft-form"><div class="draft-col"><b>Position</b><div class="draft-roles">${roles.map(([k,v])=>`<button class="draft-role ${m.role===k?'active':''}" data-action="spk-role" data-role="${k}">${v}</button>`).join('')}</div>
+ <b>Champion</b><select data-spk="id" aria-label="Champion">${champOptions(m.id,'Champion')}</select></div></div>
+ <div class="disc-buttons"><button class="button-primary" data-action="spk-run" ${m.id?'':'disabled'}>Show power spikes</button></div><div id="draftResults">${spikeResult?spikesHtml(spikeResult):''}</div>`;}
+let spikeResult=null;
+function spikeChart(r){const W=640,H=220,L=36,Rt=12,T=14,B=30,x=i=>L+(W-L-Rt)*i/(r.points.length-1),y=v=>T+(H-T-B)*(1-v/100);
+ const path=r.points.map((p,i)=>`${i?'L':'M'}${x(i).toFixed(1)},${y(p.score).toFixed(1)}`).join('');
+ return `<svg class="spike-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Duel strength by game minute for ${safe(r.name)}">
+  ${[0,25,50,75,100].map(v=>`<line x1="${L}" x2="${W-Rt}" y1="${y(v)}" y2="${y(v)}" class="${v===50?'mid':'grid'}"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end">${v}</text>`).join('')}
+  <text x="${W-Rt}" y="${y(50)-5}" text-anchor="end" class="lbl">even</text>
+  ${r.points.map((p,i)=>`<text x="${x(i)}" y="${H-10}" text-anchor="middle">${p.minute}m</text>`).join('')}
+  <path d="${path}" class="line"/>
+  ${r.points.map((p,i)=>`<g class="pt"><circle cx="${x(i)}" cy="${y(p.score)}" r="12" class="hit"/><circle cx="${x(i)}" cy="${y(p.score)}" r="5" class="dot"/><title>Minute ${p.minute}, level ${p.level}: ${p.score} (wins ${p.wins} of ${p.of} duels)</title></g>`).join('')}</svg>`;}
+function spikesHtml(r){if(!r||!r.points.length)return '<p class="disc-caveat">This champion\'s duels are not modeled in this position.</p>';
+ const BL={early:'Under 25 minutes',mid:'25 to 32 minutes',late:'Over 32 minutes'};
+ return `<p class="draft-sum"><b>${safe(r.name)}</b> is strongest around <b>minute ${r.best.minute}</b> (level ${r.best.level}) in this site's duels.</p>
+ ${spikeChart(r)}
+ <p class="disc-caveat">Duel strength: 50 is even, above 50 wins on average. Each point is the average 1v1 result against ${r.opponents.map(safe).join(', ')}, everyone with the typical build and level for that minute.</p>
+ ${r.spikes.length?`<ul class="draft-why">${r.spikes.map(s=>`<li>Spike from minute ${s.from} to ${s.to} (+${s.jump}): ${safe(s.why.join(', '))}</li>`).join('')}</ul>`:'<p class="disc-caveat">No sharp spike: it grows (or fades) steadily.</p>'}
+ ${r.byLength?`<p class="draft-setup"><b>High-rank win rate by game length</b> (patch ${safe(r.patch)}):</p><div class="duo-left">${r.byLength.map(b=>`<div class="draft-bar"><span>${BL[b.bucket]}</span><i><em style="width:${Math.max(2,b.winRate)}%"></em></i><b>${b.winRate}%</b></div><small class="bar-note">${b.games} games</small>`).join('')}</div>`:`<p class="disc-caveat">High-rank win rates by game length show once at least 20 games of ${safe(r.name)} in this position are counted (from the next daily update on).</p>`}`;}
+function alertsView(P){const DR=window.LabDraft;const a=DR?DR.patchAlerts():null;const RN=POOL_ROLES;
+ P.innerHTML=`<div class="section-label">DRAFT HELPER / PATCH ALERTS</div>${draftTabs()}<h1>What changed<br><em>this patch?</em></h1>
+ ${!a?'<p>Patch alerts could not load.</p>':`${a.ready?`<p class="disc-lead">Changes in high-rank games from patch ${safe(a.prevPatch)} to ${safe(a.patch)}, biggest first.</p>
+ ${a.alerts.length?`<div class="team-rows">${a.alerts.slice(0,40).map(x=>`<div class="team-row"><img class="roster-face" src="${img('champion',x.portrait)}" alt=""><div class="team-main"><strong>${safe(x.name)} <small>${RN[x.role]}</small></strong>${x.notes.map(n=>`<span>${safe(n)}</span>`).join('')}</div></div>`).join('')}</div>`:'<p class="disc-caveat">No big changes yet. Alerts need at least 15 games this patch, so check back after a few daily updates.</p>'}`
+ :`<p class="disc-lead">Patch ${safe(a.patch||'—')} is the first patch with high-rank data here. When the next patch arrives, this page compares the two: win rates, most built items, keystones and how often each champion is played.</p>`}
+ ${a.wiki.length?`<p class="draft-setup"><b>Ability numbers changed on the League Wiki</b> since this site last checked them. Duels with these champions show a warning until they are re-checked:</p><ul class="draft-why">${a.wiki.map(w=>`<li><b>${safe(w.name)}</b>: ${w.abilities.map(safe).join(', ')}</li>`).join('')}</ul>`:''}`}`;}
+
 function matchupView(P){const m=loadJson('lbl:matchup',{a:'',b:'',role:'top'}),roles=Object.entries({top:'Top',jungle:'Jungle',mid:'Mid',bot:'Bot',support:'Support'});
  P.innerHTML=`<div class="section-label">DRAFT HELPER / MATCHUP</div>${draftTabs()}<h1>How does this<br><em>matchup go?</em></h1>
  <p class="disc-lead">Pick two champions and the position. You get the high-rank win rate between them this patch (from Riot's match data) and this site's own 1v1 duel at four points in the game.</p>
@@ -6213,7 +6317,7 @@ function duoHtml(r){if(!r.ready)return `<p class="disc-caveat">${safe(r.reason)}
  <ol class="duo-events">${r.events.map(e=>`<li class="${e.side==='you'?'loss':'win'}">${e.t} s: ${safe(e.name)} dies</li>`).join('')}</ol>
  <div class="duo-left">${r.left.map(x=>`<div class="draft-bar"><span>${safe(x.name)}${x.side==='you'?'':' (them)'}</span><i><em style="width:${Math.max(0,x.hpPct)}%"></em></i><b>${x.hpPct}%</b></div>`).join('')}</div>
  <p class="disc-caveat">How this works: it runs the four 1v1 duels between the duos (the same duel as the Duel screen) to get how fast each champion takes health off each enemy, after healing. Then both sides focus whichever enemy they can kill fastest. It does not model crowd control between the four, peel, shields or heals on an ally, or positioning, so a support's real value is usually higher than shown.</p>`;}
-function draftView(){if(draftMode()==='matchup')return matchupView($('draftPanel'));if(draftMode()==='duo')return duoView($('draftPanel'));
+function draftView(){if(draftMode()==='matchup')return matchupView($('draftPanel'));if(draftMode()==='spikes')return spikesView($('draftPanel'));if(draftMode()==='alerts')return alertsView($('draftPanel'));if(draftMode()==='duo')return duoView($('draftPanel'));
  const d=loadDraft(),DR=window.LabDraft;const P=$('draftPanel');if(!DR){P.innerHTML='<p>The draft helper could not load.</p>';return;}
  const champs=[...E.ROSTER_LIST].sort((a,b)=>a.name.localeCompare(b.name));
  const sel=(attr,i,cur,label)=>`<select data-draft="${attr}" data-i="${i}" aria-label="${safe(label)}"><option value="">${safe(label)}</option>${champs.map(c=>`<option value="${safe(c.id)}" ${cur===c.id?'selected':''}>${safe(c.name)}</option>`).join('')}</select>`;
@@ -6227,13 +6331,13 @@ function draftView(){if(draftMode()==='matchup')return matchupView($('draftPanel
   <div class="draft-col"><b>Enemy team (optional)</b>${d.enemies.map((x,i)=>sel('enemy',i,x,'Enemy '+(i+1))).join('')}
    <b>Your lane opponent</b><select data-draft="lane" aria-label="Your lane opponent"><option value="">Guess from positions</option>${chosen.map(id=>`<option value="${safe(id)}" ${d.lane===id?'selected':''}>${safe(E.ROSTER_LIST.find(c=>c.id===id).name)}</option>`).join('')}</select></div>
  </div>
- <div class="disc-buttons"><button class="button-primary" data-action="draft-run" ${anyone?'':'disabled'}>Find my best pick</button><button class="button-secondary" data-action="draft-team">Suggest my whole team</button><button class="button-secondary" data-action="draft-bans">Suggest bans</button><button class="button-secondary" data-action="draft-clear">Clear</button></div>
+ ${poolBox()}<div class="disc-buttons"><button class="button-primary" data-action="draft-run" ${anyone?'':'disabled'}>Find my best pick</button><button class="button-secondary" data-action="draft-team">Suggest my whole team</button><button class="button-secondary" data-action="draft-bans">Suggest bans</button><button class="button-secondary" data-action="draft-clear">Clear</button></div>
  <div id="draftResults">${draftResult?draftResultsHtml(draftResult):anyone?'':'<p class="disc-caveat">Add at least one teammate or enemy to start.</p>'}</div>
  <p class="disc-caveat">How the score works: lane 50% (the 1v1 duel against your lane opponent at minutes 5, 10, 15 and 25, both with the typical build, level, runes and spells for that minute), your team 25% (AD and AP balance, a frontline and crowd control, from the League Wiki's champion ratings), the enemy team 25% (the 1v1 duel at minute 15 against each other enemy). With only your team entered, the score is your team part alone; with only enemies, it is the lane and enemy parts. Once high-rank games are collected, a meta part (25%) adds each champion's win rate this patch from Riot's match data. A standing duel leaves out dodging, range and teamfights. Positions come from the League Wiki.</p>`;}
 function draftResultsHtml(r){const O2=window.LabOffense,C={};for(const c of E.ROSTER_LIST)C[c.id]=c;
  if(!r.picks.length)return '<p class="disc-caveat">No champion for this position could be scored against this draft.</p>';
  const bar=(label,v)=>`<div class="draft-bar"><span>${label}</span><i><em style="width:${Math.max(2,Math.min(100,v)).toFixed(0)}%"></em></i><b>${Math.round(v)}</b></div>`;
- return `<p class="draft-sum">Best ${safe({top:'top',jungle:'jungle',mid:'mid',bot:'bot',support:'support'}[r.role])} picks${r.lane?` against <b>${safe(C[r.lane].name)}</b>`:''}${!r.lane&&r.teamOnly?' for your team':''} out of ${r.considered} champions.</p>`+r.picks.map((p,n)=>`<div class="draft-pick">
+ return `<p class="draft-sum">Best ${safe({top:'top',jungle:'jungle',mid:'mid',bot:'bot',support:'support'}[r.role])} picks${r.lane?` against <b>${safe(C[r.lane].name)}</b>`:''}${!r.lane&&r.teamOnly?' for your team':''}${r.fromPool?' from your pool':''} out of ${r.considered} champions.</p>`+r.picks.map((p,n)=>`<div class="draft-pick">
   <div class="draft-head"><span class="suggestion-rank">${n+1}</span><img class="roster-face" src="${img('champion',p.portrait)}" alt=""><div><strong>${safe(p.name)}</strong><small>Score ${Math.round(p.score)} of 100</small></div></div>
   ${p.lane!=null?bar('Lane',p.lane):''}${p.team!=null?bar('Your team',p.team):''}${p.vsTeam!=null?bar('Enemy team',p.vsTeam):''}${p.meta!=null?bar('Meta',p.meta):''}
   <ul class="draft-why">${p.reasons.map(x=>`<li>${safe(x)}</li>`).join('')}</ul>
@@ -6257,11 +6361,11 @@ function bansHtml(b){const C={};for(const c of E.ROSTER_LIST)C[c.id]=c;if(!b.ban
  return `<p class="draft-sum">Suggested bans for your team${b.mine.length?`, with ${b.mine.map(m=>safe(C[m].name)).join(', ')} as your likely picks`:''}.</p><div class="team-rows">${b.bans.map((x,i)=>`<div class="team-row"><b class="team-role">Ban ${i+1}</b><img class="roster-face" src="${img('champion',x.portrait)}" alt=""><div class="team-main"><strong>${safe(x.name)}</strong>${x.reasons.map(r=>`<span>${safe(r)}</span>`).join('')}</div></div>`).join('')}</div>
  <p class="disc-caveat">A ban scores higher when the champion beats your teammates 1v1 in their positions (this site's duel at minute 15, plus high-rank results when there are 10 or more games), beats your best picks for your position, or wins a lot of high-rank games this patch.</p>`;}
 function runBans(){const d=loadDraft(),DR=window.LabDraft;if(!DR)return;const box=$('draftResults');if(box)box.innerHTML='<p class="disc-lead">Checking which champions beat your team…</p>';
- setTimeout(()=>{let b;try{b=DR.suggestBans({role:d.role,allies:d.allies,enemies:d.enemies,limit:5});}catch(e){b=null;}draftResult=null;if($('draftResults'))$('draftResults').innerHTML=b?bansHtml(b):'<p class="disc-caveat">Bans could not be suggested for this draft.</p>';},30);}
+ setTimeout(()=>{let b;try{b=DR.suggestBans({role:d.role,allies:d.allies,enemies:d.enemies,limit:5,pool:poolFor(d.role)});}catch(e){b=null;}draftResult=null;if($('draftResults'))$('draftResults').innerHTML=b?bansHtml(b):'<p class="disc-caveat">Bans could not be suggested for this draft.</p>';},30);}
 function runTeam(){const d=loadDraft(),DR=window.LabDraft;if(!DR)return;const box=$('draftResults');if(box)box.innerHTML='<p class="disc-lead">Building a team, one position at a time…</p>';
- setTimeout(()=>{let t;try{t=DR.suggestTeam({allies:d.allies,enemies:d.enemies});}catch(e){t=null;}draftResult=null;if($('draftResults'))$('draftResults').innerHTML=t?teamResultsHtml(t):'<p class="disc-caveat">The team could not be built for this draft.</p>';},30);}
+ setTimeout(()=>{let t;try{t=DR.suggestTeam({allies:d.allies,enemies:d.enemies,pool:Object.fromEntries(Object.keys(POOL_ROLES).map(r=>[r,poolFor(r)]))});}catch(e){t=null;}draftResult=null;if($('draftResults'))$('draftResults').innerHTML=t?teamResultsHtml(t):'<p class="disc-caveat">The team could not be built for this draft.</p>';},30);}
 function runDraft(){const d=loadDraft(),DR=window.LabDraft;if(!DR)return;const box=$('draftResults');if(box)box.innerHTML='<p class="disc-lead">Running duels for every champion in this position…</p>';
- setTimeout(()=>{try{draftResult=DR.rank({role:d.role,allies:d.allies,enemies:d.enemies,lane:d.lane,limit:5});}catch(e){draftResult={picks:[],considered:0,role:d.role,lane:''};}if($('draftResults'))$('draftResults').innerHTML=draftResultsHtml(draftResult);},30);}
+ setTimeout(()=>{try{draftResult=DR.rank({role:d.role,allies:d.allies,enemies:d.enemies,lane:d.lane,limit:5,pool:poolFor(d.role)});}catch(e){draftResult={picks:[],considered:0,role:d.role,lane:''};}if($('draftResults'))$('draftResults').innerHTML=draftResultsHtml(draftResult);},30);}
 function noteView(){const notes=getNotes();$('notebookPanel').innerHTML=`<div class="section-label">YOUR EXPERIMENT JOURNAL / LOCAL</div><h1>Keep the discoveries<br><em>worth revisiting.</em></h1><p class="lead">Every experiment records its patch, champion levels, spell choices and build branch. Saves stay in this browser—no account needed.</p>${notes.length?`<div class="notebook-list">${notes.map((n,i)=>`<article class="note-card"><div class="note-index">EXPERIMENT ${String(i+1).padStart(2,'0')} <span style="float:right;color:#7d8ba0">${safe(n.date)}</span></div><h3>${safe(n.name)}</h3><p>${safe(n.desc)} · Patch ${safe(n.state&&n.state.patch||'26.21')}</p><div class="note-actions"><button data-action="load-note" data-id="${safe(n.id)}">Load experiment →</button><button data-action="delete-note" data-id="${safe(n.id)}">Remove</button></div></article>`).join('')}</div>`:`<div class="empty-note"><div style="font-size:42px;color:#cab37b">✧</div><h3>Your notebook is ready.</h3><p>When you find a build change that interests you, save it from the Lab.</p><button class="button-primary" data-action="nav" data-view="lab">Start experimenting →</button></div>`}`;}
 function methodView(){const enemy=E.encounter(s),hero=E.player(s);const support=E.getSupport(s);
  const links=E.SOURCES.map(src=>`<a href="${safe(src.url)}" target="_blank" rel="noopener noreferrer">${safe(src.label)} ↗</a>`).join('');
@@ -6650,6 +6754,9 @@ function handleAction(b){const action=b.dataset.action;
  if(action==='draft-run'){runDraft();return}
  if(action==='draft-team'){runTeam();return}
  if(action==='draft-bans'){runBans();return}
+ if(action==='pool-remove'){const p=loadPool();p[b.dataset.role]=p[b.dataset.role].filter(x=>x!==b.dataset.id);saveJson('lbl:pool',p);draftResult=null;draftView();const d=document.querySelector('.draft-pool');if(d)d.open=true;return}
+ if(action==='spk-role'){const m=loadJson('lbl:spikes',{id:'',role:'mid'});m.role=b.dataset.role;saveJson('lbl:spikes',m);spikeResult=null;draftView();return}
+ if(action==='spk-run'){const m=loadJson('lbl:spikes',{id:'',role:'mid'});const box=$('draftResults');if(box)box.innerHTML='<p class="disc-lead">Running duels through the game…</p>';setTimeout(()=>{try{spikeResult=window.LabDraft.powerSpikes(m.id,m.role);}catch(e){spikeResult=null;}if($('draftResults'))$('draftResults').innerHTML=spikesHtml(spikeResult);},30);return}
  if(action==='draft-mode'){try{localStorage.setItem('lbl:draftMode',b.dataset.mode);}catch{}draftView();return}
  if(action==='mu-role'){const m=loadJson('lbl:matchup',{a:'',b:'',role:'top'});m.role=b.dataset.role;saveJson('lbl:matchup',m);muResult=null;draftView();return}
  if(action==='mu-run'){const m=loadJson('lbl:matchup',{a:'',b:'',role:'top'});const box=$('draftResults');if(box)box.innerHTML='<p class="disc-lead">Running the duels…</p>';setTimeout(()=>{try{muResult=window.LabDraft.matchup(m.a,m.b,m.role);}catch(e){muResult=null;}if($('draftResults'))$('draftResults').innerHTML=matchupHtml(muResult);},30);return}
@@ -6770,6 +6877,9 @@ function wire(){
   if(el?.dataset?.jungle){if(el.dataset.jungle==='pet')setPet(el.value,s.jungle.pet==='none'?0:s.jungle.stage);else setPet(s.jungle.pet,Number(el.value));update();viewInventory();return;}
   if(el?.hasAttribute?.('data-skill-order')){s.skillOrder=/^[QWE]{2}$/.test(el.value)?el.value:'auto';update();if(document.querySelector('.duel-runes'))viewDuel();return;}
   if(el?.dataset?.duelRune){s.runes={...(s.runes||{}),[el.dataset.duelRune]:el.value};update();viewDuel();return;}
+  if(el&&el.dataset&&'poolAdd' in el.dataset){const p=loadPool(),r=el.dataset.poolAdd;if(el.value&&!p[r].includes(el.value))p[r].push(el.value);saveJson('lbl:pool',p);draftResult=null;draftView();const d=document.querySelector('.draft-pool');if(d)d.open=true;return;}
+  if(el&&el.dataset&&'poolUse' in el.dataset){const p=loadPool();p.use=el.checked;saveJson('lbl:pool',p);draftResult=null;draftView();const d=document.querySelector('.draft-pool');if(d)d.open=true;return;}
+  if(el?.dataset?.spk){const m=loadJson('lbl:spikes',{id:'',role:'mid'});m[el.dataset.spk]=el.value;saveJson('lbl:spikes',m);spikeResult=null;draftView();return;}
   if(el?.dataset?.mu){const m=loadJson('lbl:matchup',{a:'',b:'',role:'top'});m[el.dataset.mu]=el.value;saveJson('lbl:matchup',m);muResult=null;draftView();return;}
   if(el?.dataset?.duo){const d=loadJson('lbl:duo',{you:['',''],foe:['',''],minute:10});if(el.dataset.duo==='minute')d.minute=Number(el.value);else d[el.dataset.duo][Number(el.dataset.i)]=el.value;saveJson('lbl:duo',d);duoResult=null;draftView();return;}
   if(el?.dataset?.draft){const d=loadDraft(),i=Number(el.dataset.i);if(el.dataset.draft==='ally')d.allies[i]=el.value;else if(el.dataset.draft==='enemy'){d.enemies[i]=el.value;if(d.lane&&!d.enemies.includes(d.lane))d.lane='';}else d.lane=el.value;saveDraft(d);draftResult=null;draftView();return;}

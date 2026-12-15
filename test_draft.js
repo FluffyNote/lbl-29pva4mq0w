@@ -60,6 +60,19 @@ assert.equal(D.rank({role:'top',allies:[],enemies:[]}).picks.length,0);
 {const saved=global.LabMeta;require('./data/runes_catalog.js');global.LabMeta={patch:'16.24',games:100,builds:{Malphite:{top:{games:30,winRate:50,items:[],boots:[],runes:[['8400:8437,8446,8444,8242|8000:9111,8014|5008,5008,5011',60,18],['broken',10,3]]}}}};
  const rp=D.runePages('malphite','top');assert.equal(rp.pages.length,1);assert.equal(rp.pages[0].keystone.name,'Grasp of the Undying');assert.equal(rp.pages[0].secondary.style.name,'Precision');assert.deepEqual(rp.pages[0].shards,['Adaptive Force','Adaptive Force','Health']);
  assert.equal(D.runePages('garen','top'),null);global.LabMeta=saved;}
+// Champion pool: only your champions, even off-position.
+{const r=D.rank({role:'top',allies:['jarvaniv'],enemies:['darius'],pool:['garen','teemo','ahri'],limit:5});assert(r.fromPool);assert.deepEqual(r.picks.map(p=>p.id).sort(),['ahri','garen','teemo']);
+ const t=D.suggestTeam({allies:[],enemies:['jinx'],pool:{bot:['ezreal','varus'],top:null}});assert(['ezreal','varus'].includes(t.rows.find(x=>x.role==='bot').pick.id));}
+// Power spikes and patch alerts.
+{const p=D.powerSpikes('jinx','bot');assert.equal(p.points.length,D.SPIKE_MINUTES.length);assert(p.opponents.length>=5&&!p.opponents.includes('Jinx'));assert(p.points.every(x=>x.score>=0&&x.score<=100));assert(p.best);
+ assert(p.spikes.every(s=>s.jump>=6&&s.why.length));
+ const savedM=global.LabMeta,savedP=global.LabMetaPrev;
+ global.LabMeta={patch:'16.25',games:1000,builds:{Malphite:{top:{games:60,winRate:55,items:[[3075,70]],boots:[]}},Garen:{top:{games:40,winRate:50,items:[],boots:[]}}}};
+ global.LabMetaPrev={patch:'16.24',games:1000,builds:{Malphite:{top:{games:50,winRate:50,items:[[3068,80]]}},Garen:{top:{games:2,winRate:50,items:[]}}}};
+ const a=D.patchAlerts();assert(a.ready);assert.equal(a.alerts[0].name,'Malphite');assert(a.alerts[0].notes.some(n=>/up from 50% to 55%/.test(n)));assert(a.alerts[0].notes.some(n=>/Sunfire Aegis to Thornmail/.test(n)));
+ assert(a.alerts.some(x=>x.name==='Garen'&&/Now played/.test(x.notes[0])));
+ global.LabMetaPrev={patch:null,builds:{}};assert.equal(D.patchAlerts().ready,false);
+ global.LabMeta=savedM;global.LabMetaPrev=savedP;}
 // The real meta file, whatever it holds today.
 {global.LabMeta=REAL_META;assert(REAL_META&&typeof REAL_META.builds==='object');
  for(const [c,ps] of Object.entries(REAL_META.builds))for(const [p,r] of Object.entries(ps)){assert(['top','jungle','mid','bot','support'].includes(p),p);assert(r.games>0&&Array.isArray(r.items));}

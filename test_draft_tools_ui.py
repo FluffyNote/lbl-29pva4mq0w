@@ -32,6 +32,27 @@ with sync_playwright() as p:
         pg.locator('[data-action="duo-run"]').click();pg.wait_for_selector('.duo-events',timeout=30000)
         t=pg.locator('#draftResults').inner_text();assert 'minute 15' in t and 'Estimate' in t and 'dies' in t,t[:300]
         assert pg.locator('.duo-left .draft-bar').count()==4
+        # Power spikes.
+        pg.locator('[data-action="draft-mode"][data-mode="spikes"]').click();pg.wait_for_selector('select[data-spk="id"]')
+        pg.locator('[data-action="spk-role"][data-role="bot"]').click();pg.locator('select[data-spk="id"]').select_option('jinx')
+        pg.locator('[data-action="spk-run"]').click();pg.wait_for_selector('.spike-chart',timeout=60000)
+        t=pg.locator('#draftResults').inner_text();assert 'strongest around' in t and 'Duel strength' in t,t[:300]
+        assert pg.locator('.spike-chart .dot').count()==9
+        # Patch alerts.
+        pg.locator('[data-action="draft-mode"][data-mode="alerts"]').click();pg.wait_for_selector('text=What changed')
+        t=pg.locator('#draftPanel').inner_text();assert 'patch' in t.lower(),t[:300]
+        # My champion pool: add two bot champions, suggestions stick to them, remove one.
+        pg.locator('[data-action="draft-mode"][data-mode="draft"]').click();pg.wait_for_selector('[data-action="draft-run"]')
+        pg.locator('[data-action="draft-role"][data-role="bot"]').click()
+        pg.locator('.draft-pool summary').click()
+        pg.locator('select[data-pool-add="bot"]').select_option('ezreal');pg.locator('select[data-pool-add="bot"]').select_option('varus')
+        assert pg.locator('.pool-chip').count()==2 and pg.locator('.draft-pool').evaluate('d=>d.open')
+        pg.locator('[data-action="draft-run"]').click();pg.wait_for_selector('.draft-pick',timeout=60000)
+        names=sorted(pg.locator('.draft-pick strong').all_inner_texts());assert names==['Ezreal','Varus'],names
+        assert 'from your pool' in pg.locator('.draft-sum').inner_text()
+        pg.locator('[data-action="pool-remove"][data-id="varus"]').click();assert pg.locator('.pool-chip').count()==1
+        pg.locator('input[data-pool-use]').uncheck();pg.locator('[data-action="draft-run"]').click();pg.wait_for_selector('.draft-pick',timeout=60000)
+        assert pg.locator('.draft-pick').count()==5
         # Back to the draft form.
         pg.locator('[data-action="draft-mode"][data-mode="draft"]').click();pg.wait_for_selector('[data-action="draft-run"]')
         ow=pg.evaluate("document.documentElement.scrollWidth>window.innerWidth+1");assert not ow,'no sideways scrolling'

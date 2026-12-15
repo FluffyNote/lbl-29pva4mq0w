@@ -563,13 +563,53 @@ const DRAFT_KEY='lbl:draft';let draftResult=null;
 function loadDraft(){let d={};try{d=JSON.parse(localStorage.getItem(DRAFT_KEY)||'{}')||{};}catch{}const ids=new Set(E.ROSTER_LIST.map(c=>c.id));const fix=(a,n)=>Array.from({length:n},(_,i)=>ids.has(a&&a[i])?a[i]:'');
  return {role:['top','jungle','mid','bot','support'].includes(d.role)?d.role:'mid',allies:fix(d.allies,4),enemies:fix(d.enemies,5),lane:ids.has(d.lane)?d.lane:''};}
 function saveDraft(d){try{localStorage.setItem(DRAFT_KEY,JSON.stringify(d));}catch{}}
-const DRAFT_MODES={draft:'Draft',matchup:'Matchup',duo:'Bot lane 2v2'};
+const DRAFT_MODES={draft:'Draft',matchup:'Matchup',duo:'Bot lane 2v2',spikes:'Power spikes',alerts:'Patch alerts'};
 function draftMode(){try{const m=localStorage.getItem('lbl:draftMode');return DRAFT_MODES[m]?m:'draft';}catch{return 'draft';}}
 function draftTabs(){const m=draftMode();return `<div class="draft-tabs" role="tablist">${Object.entries(DRAFT_MODES).map(([k,v])=>`<button role="tab" aria-selected="${m===k}" class="draft-role ${m===k?'active':''}" data-action="draft-mode" data-mode="${k}">${v}</button>`).join('')}</div>`;}
 const champOptions=(cur,label)=>`<option value="">${safe(label)}</option>${[...E.ROSTER_LIST].sort((a,b)=>a.name.localeCompare(b.name)).map(c=>`<option value="${safe(c.id)}" ${cur===c.id?'selected':''}>${safe(c.name)}</option>`).join('')}`;
 function loadJson(k,def){try{return {...def,...(JSON.parse(localStorage.getItem(k)||'{}')||{})};}catch{return def;}}
 function saveJson(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch{}}
 let muResult=null,duoResult=null;
+// My champion pool: the champions you play in each position; draft suggestions can stick to them.
+const POOL_ROLES={top:'Top',jungle:'Jungle',mid:'Mid',bot:'Bot',support:'Support'};
+function loadPool(){const ids=new Set(E.ROSTER_LIST.map(c=>c.id)),d=loadJson('lbl:pool',{});const out={use:d.use!==false};
+ for(const r of Object.keys(POOL_ROLES))out[r]=Array.isArray(d[r])?[...new Set(d[r].filter(x=>ids.has(x)))].slice(0,15):[];return out;}
+function poolFor(role){const p=loadPool();return p.use&&p[role].length?p[role]:null;}
+function poolBox(){const p=loadPool(),C={};for(const c of E.ROSTER_LIST)C[c.id]=c;const n=Object.keys(POOL_ROLES).reduce((a,r)=>a+p[r].length,0);
+ return `<details class="draft-items draft-pool" ${n?'':''}><summary>My champion pool${n?` (${n})`:''}</summary>
+ <p class="disc-caveat">Add the champions you play in each position. With the box below ticked, "Find my best pick", "Suggest my whole team" and "Suggest bans" only suggest from your pool for positions where you have one.</p>
+ <label class="pool-use"><input type="checkbox" data-pool-use ${p.use?'checked':''}> Only suggest champions from my pool</label>
+ ${Object.entries(POOL_ROLES).map(([r,label])=>`<div class="pool-row"><b>${label}</b><div class="pool-chips">${p[r].map(id=>`<button class="pool-chip" data-action="pool-remove" data-role="${r}" data-id="${safe(id)}" aria-label="Remove ${safe(C[id].name)} from ${label}">${safe(C[id].name)} ×</button>`).join('')}
+  <select data-pool-add="${r}" aria-label="Add a ${label} champion">${champOptions('','+ Add')}</select></div></div>`).join('')}</details>`;}
+function spikesView(P){const m=loadJson('lbl:spikes',{id:'',role:'mid'}),roles=Object.entries(POOL_ROLES);
+ P.innerHTML=`<div class="section-label">DRAFT HELPER / POWER SPIKES</div>${draftTabs()}<h1>When is this champion<br><em>strongest?</em></h1>
+ <p class="disc-lead">Pick a champion and a position. You get how it does in 1v1 duels through the game against the champions most played in that position, where it spikes and why, and how often it wins short and long high-rank games.</p>
+ <div class="draft-form"><div class="draft-col"><b>Position</b><div class="draft-roles">${roles.map(([k,v])=>`<button class="draft-role ${m.role===k?'active':''}" data-action="spk-role" data-role="${k}">${v}</button>`).join('')}</div>
+ <b>Champion</b><select data-spk="id" aria-label="Champion">${champOptions(m.id,'Champion')}</select></div></div>
+ <div class="disc-buttons"><button class="button-primary" data-action="spk-run" ${m.id?'':'disabled'}>Show power spikes</button></div><div id="draftResults">${spikeResult?spikesHtml(spikeResult):''}</div>`;}
+let spikeResult=null;
+function spikeChart(r){const W=640,H=220,L=36,Rt=12,T=14,B=30,x=i=>L+(W-L-Rt)*i/(r.points.length-1),y=v=>T+(H-T-B)*(1-v/100);
+ const path=r.points.map((p,i)=>`${i?'L':'M'}${x(i).toFixed(1)},${y(p.score).toFixed(1)}`).join('');
+ return `<svg class="spike-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Duel strength by game minute for ${safe(r.name)}">
+  ${[0,25,50,75,100].map(v=>`<line x1="${L}" x2="${W-Rt}" y1="${y(v)}" y2="${y(v)}" class="${v===50?'mid':'grid'}"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end">${v}</text>`).join('')}
+  <text x="${W-Rt}" y="${y(50)-5}" text-anchor="end" class="lbl">even</text>
+  ${r.points.map((p,i)=>`<text x="${x(i)}" y="${H-10}" text-anchor="middle">${p.minute}m</text>`).join('')}
+  <path d="${path}" class="line"/>
+  ${r.points.map((p,i)=>`<g class="pt"><circle cx="${x(i)}" cy="${y(p.score)}" r="12" class="hit"/><circle cx="${x(i)}" cy="${y(p.score)}" r="5" class="dot"/><title>Minute ${p.minute}, level ${p.level}: ${p.score} (wins ${p.wins} of ${p.of} duels)</title></g>`).join('')}</svg>`;}
+function spikesHtml(r){if(!r||!r.points.length)return '<p class="disc-caveat">This champion\'s duels are not modeled in this position.</p>';
+ const BL={early:'Under 25 minutes',mid:'25 to 32 minutes',late:'Over 32 minutes'};
+ return `<p class="draft-sum"><b>${safe(r.name)}</b> is strongest around <b>minute ${r.best.minute}</b> (level ${r.best.level}) in this site's duels.</p>
+ ${spikeChart(r)}
+ <p class="disc-caveat">Duel strength: 50 is even, above 50 wins on average. Each point is the average 1v1 result against ${r.opponents.map(safe).join(', ')}, everyone with the typical build and level for that minute.</p>
+ ${r.spikes.length?`<ul class="draft-why">${r.spikes.map(s=>`<li>Spike from minute ${s.from} to ${s.to} (+${s.jump}): ${safe(s.why.join(', '))}</li>`).join('')}</ul>`:'<p class="disc-caveat">No sharp spike: it grows (or fades) steadily.</p>'}
+ ${r.byLength?`<p class="draft-setup"><b>High-rank win rate by game length</b> (patch ${safe(r.patch)}):</p><div class="duo-left">${r.byLength.map(b=>`<div class="draft-bar"><span>${BL[b.bucket]}</span><i><em style="width:${Math.max(2,b.winRate)}%"></em></i><b>${b.winRate}%</b></div><small class="bar-note">${b.games} games</small>`).join('')}</div>`:`<p class="disc-caveat">High-rank win rates by game length show once at least 20 games of ${safe(r.name)} in this position are counted (from the next daily update on).</p>`}`;}
+function alertsView(P){const DR=window.LabDraft;const a=DR?DR.patchAlerts():null;const RN=POOL_ROLES;
+ P.innerHTML=`<div class="section-label">DRAFT HELPER / PATCH ALERTS</div>${draftTabs()}<h1>What changed<br><em>this patch?</em></h1>
+ ${!a?'<p>Patch alerts could not load.</p>':`${a.ready?`<p class="disc-lead">Changes in high-rank games from patch ${safe(a.prevPatch)} to ${safe(a.patch)}, biggest first.</p>
+ ${a.alerts.length?`<div class="team-rows">${a.alerts.slice(0,40).map(x=>`<div class="team-row"><img class="roster-face" src="${img('champion',x.portrait)}" alt=""><div class="team-main"><strong>${safe(x.name)} <small>${RN[x.role]}</small></strong>${x.notes.map(n=>`<span>${safe(n)}</span>`).join('')}</div></div>`).join('')}</div>`:'<p class="disc-caveat">No big changes yet. Alerts need at least 15 games this patch, so check back after a few daily updates.</p>'}`
+ :`<p class="disc-lead">Patch ${safe(a.patch||'—')} is the first patch with high-rank data here. When the next patch arrives, this page compares the two: win rates, most built items, keystones and how often each champion is played.</p>`}
+ ${a.wiki.length?`<p class="draft-setup"><b>Ability numbers changed on the League Wiki</b> since this site last checked them. Duels with these champions show a warning until they are re-checked:</p><ul class="draft-why">${a.wiki.map(w=>`<li><b>${safe(w.name)}</b>: ${w.abilities.map(safe).join(', ')}</li>`).join('')}</ul>`:''}`}`;}
+
 function matchupView(P){const m=loadJson('lbl:matchup',{a:'',b:'',role:'top'}),roles=Object.entries({top:'Top',jungle:'Jungle',mid:'Mid',bot:'Bot',support:'Support'});
  P.innerHTML=`<div class="section-label">DRAFT HELPER / MATCHUP</div>${draftTabs()}<h1>How does this<br><em>matchup go?</em></h1>
  <p class="disc-lead">Pick two champions and the position. You get the high-rank win rate between them this patch (from Riot's match data) and this site's own 1v1 duel at four points in the game.</p>
@@ -594,7 +634,7 @@ function duoHtml(r){if(!r.ready)return `<p class="disc-caveat">${safe(r.reason)}
  <ol class="duo-events">${r.events.map(e=>`<li class="${e.side==='you'?'loss':'win'}">${e.t} s: ${safe(e.name)} dies</li>`).join('')}</ol>
  <div class="duo-left">${r.left.map(x=>`<div class="draft-bar"><span>${safe(x.name)}${x.side==='you'?'':' (them)'}</span><i><em style="width:${Math.max(0,x.hpPct)}%"></em></i><b>${x.hpPct}%</b></div>`).join('')}</div>
  <p class="disc-caveat">How this works: it runs the four 1v1 duels between the duos (the same duel as the Duel screen) to get how fast each champion takes health off each enemy, after healing. Then both sides focus whichever enemy they can kill fastest. It does not model crowd control between the four, peel, shields or heals on an ally, or positioning, so a support's real value is usually higher than shown.</p>`;}
-function draftView(){if(draftMode()==='matchup')return matchupView($('draftPanel'));if(draftMode()==='duo')return duoView($('draftPanel'));
+function draftView(){if(draftMode()==='matchup')return matchupView($('draftPanel'));if(draftMode()==='spikes')return spikesView($('draftPanel'));if(draftMode()==='alerts')return alertsView($('draftPanel'));if(draftMode()==='duo')return duoView($('draftPanel'));
  const d=loadDraft(),DR=window.LabDraft;const P=$('draftPanel');if(!DR){P.innerHTML='<p>The draft helper could not load.</p>';return;}
  const champs=[...E.ROSTER_LIST].sort((a,b)=>a.name.localeCompare(b.name));
  const sel=(attr,i,cur,label)=>`<select data-draft="${attr}" data-i="${i}" aria-label="${safe(label)}"><option value="">${safe(label)}</option>${champs.map(c=>`<option value="${safe(c.id)}" ${cur===c.id?'selected':''}>${safe(c.name)}</option>`).join('')}</select>`;
@@ -608,13 +648,13 @@ function draftView(){if(draftMode()==='matchup')return matchupView($('draftPanel
   <div class="draft-col"><b>Enemy team (optional)</b>${d.enemies.map((x,i)=>sel('enemy',i,x,'Enemy '+(i+1))).join('')}
    <b>Your lane opponent</b><select data-draft="lane" aria-label="Your lane opponent"><option value="">Guess from positions</option>${chosen.map(id=>`<option value="${safe(id)}" ${d.lane===id?'selected':''}>${safe(E.ROSTER_LIST.find(c=>c.id===id).name)}</option>`).join('')}</select></div>
  </div>
- <div class="disc-buttons"><button class="button-primary" data-action="draft-run" ${anyone?'':'disabled'}>Find my best pick</button><button class="button-secondary" data-action="draft-team">Suggest my whole team</button><button class="button-secondary" data-action="draft-bans">Suggest bans</button><button class="button-secondary" data-action="draft-clear">Clear</button></div>
+ ${poolBox()}<div class="disc-buttons"><button class="button-primary" data-action="draft-run" ${anyone?'':'disabled'}>Find my best pick</button><button class="button-secondary" data-action="draft-team">Suggest my whole team</button><button class="button-secondary" data-action="draft-bans">Suggest bans</button><button class="button-secondary" data-action="draft-clear">Clear</button></div>
  <div id="draftResults">${draftResult?draftResultsHtml(draftResult):anyone?'':'<p class="disc-caveat">Add at least one teammate or enemy to start.</p>'}</div>
  <p class="disc-caveat">How the score works: lane 50% (the 1v1 duel against your lane opponent at minutes 5, 10, 15 and 25, both with the typical build, level, runes and spells for that minute), your team 25% (AD and AP balance, a frontline and crowd control, from the League Wiki's champion ratings), the enemy team 25% (the 1v1 duel at minute 15 against each other enemy). With only your team entered, the score is your team part alone; with only enemies, it is the lane and enemy parts. Once high-rank games are collected, a meta part (25%) adds each champion's win rate this patch from Riot's match data. A standing duel leaves out dodging, range and teamfights. Positions come from the League Wiki.</p>`;}
 function draftResultsHtml(r){const O2=window.LabOffense,C={};for(const c of E.ROSTER_LIST)C[c.id]=c;
  if(!r.picks.length)return '<p class="disc-caveat">No champion for this position could be scored against this draft.</p>';
  const bar=(label,v)=>`<div class="draft-bar"><span>${label}</span><i><em style="width:${Math.max(2,Math.min(100,v)).toFixed(0)}%"></em></i><b>${Math.round(v)}</b></div>`;
- return `<p class="draft-sum">Best ${safe({top:'top',jungle:'jungle',mid:'mid',bot:'bot',support:'support'}[r.role])} picks${r.lane?` against <b>${safe(C[r.lane].name)}</b>`:''}${!r.lane&&r.teamOnly?' for your team':''} out of ${r.considered} champions.</p>`+r.picks.map((p,n)=>`<div class="draft-pick">
+ return `<p class="draft-sum">Best ${safe({top:'top',jungle:'jungle',mid:'mid',bot:'bot',support:'support'}[r.role])} picks${r.lane?` against <b>${safe(C[r.lane].name)}</b>`:''}${!r.lane&&r.teamOnly?' for your team':''}${r.fromPool?' from your pool':''} out of ${r.considered} champions.</p>`+r.picks.map((p,n)=>`<div class="draft-pick">
   <div class="draft-head"><span class="suggestion-rank">${n+1}</span><img class="roster-face" src="${img('champion',p.portrait)}" alt=""><div><strong>${safe(p.name)}</strong><small>Score ${Math.round(p.score)} of 100</small></div></div>
   ${p.lane!=null?bar('Lane',p.lane):''}${p.team!=null?bar('Your team',p.team):''}${p.vsTeam!=null?bar('Enemy team',p.vsTeam):''}${p.meta!=null?bar('Meta',p.meta):''}
   <ul class="draft-why">${p.reasons.map(x=>`<li>${safe(x)}</li>`).join('')}</ul>
@@ -638,11 +678,11 @@ function bansHtml(b){const C={};for(const c of E.ROSTER_LIST)C[c.id]=c;if(!b.ban
  return `<p class="draft-sum">Suggested bans for your team${b.mine.length?`, with ${b.mine.map(m=>safe(C[m].name)).join(', ')} as your likely picks`:''}.</p><div class="team-rows">${b.bans.map((x,i)=>`<div class="team-row"><b class="team-role">Ban ${i+1}</b><img class="roster-face" src="${img('champion',x.portrait)}" alt=""><div class="team-main"><strong>${safe(x.name)}</strong>${x.reasons.map(r=>`<span>${safe(r)}</span>`).join('')}</div></div>`).join('')}</div>
  <p class="disc-caveat">A ban scores higher when the champion beats your teammates 1v1 in their positions (this site's duel at minute 15, plus high-rank results when there are 10 or more games), beats your best picks for your position, or wins a lot of high-rank games this patch.</p>`;}
 function runBans(){const d=loadDraft(),DR=window.LabDraft;if(!DR)return;const box=$('draftResults');if(box)box.innerHTML='<p class="disc-lead">Checking which champions beat your team…</p>';
- setTimeout(()=>{let b;try{b=DR.suggestBans({role:d.role,allies:d.allies,enemies:d.enemies,limit:5});}catch(e){b=null;}draftResult=null;if($('draftResults'))$('draftResults').innerHTML=b?bansHtml(b):'<p class="disc-caveat">Bans could not be suggested for this draft.</p>';},30);}
+ setTimeout(()=>{let b;try{b=DR.suggestBans({role:d.role,allies:d.allies,enemies:d.enemies,limit:5,pool:poolFor(d.role)});}catch(e){b=null;}draftResult=null;if($('draftResults'))$('draftResults').innerHTML=b?bansHtml(b):'<p class="disc-caveat">Bans could not be suggested for this draft.</p>';},30);}
 function runTeam(){const d=loadDraft(),DR=window.LabDraft;if(!DR)return;const box=$('draftResults');if(box)box.innerHTML='<p class="disc-lead">Building a team, one position at a time…</p>';
- setTimeout(()=>{let t;try{t=DR.suggestTeam({allies:d.allies,enemies:d.enemies});}catch(e){t=null;}draftResult=null;if($('draftResults'))$('draftResults').innerHTML=t?teamResultsHtml(t):'<p class="disc-caveat">The team could not be built for this draft.</p>';},30);}
+ setTimeout(()=>{let t;try{t=DR.suggestTeam({allies:d.allies,enemies:d.enemies,pool:Object.fromEntries(Object.keys(POOL_ROLES).map(r=>[r,poolFor(r)]))});}catch(e){t=null;}draftResult=null;if($('draftResults'))$('draftResults').innerHTML=t?teamResultsHtml(t):'<p class="disc-caveat">The team could not be built for this draft.</p>';},30);}
 function runDraft(){const d=loadDraft(),DR=window.LabDraft;if(!DR)return;const box=$('draftResults');if(box)box.innerHTML='<p class="disc-lead">Running duels for every champion in this position…</p>';
- setTimeout(()=>{try{draftResult=DR.rank({role:d.role,allies:d.allies,enemies:d.enemies,lane:d.lane,limit:5});}catch(e){draftResult={picks:[],considered:0,role:d.role,lane:''};}if($('draftResults'))$('draftResults').innerHTML=draftResultsHtml(draftResult);},30);}
+ setTimeout(()=>{try{draftResult=DR.rank({role:d.role,allies:d.allies,enemies:d.enemies,lane:d.lane,limit:5,pool:poolFor(d.role)});}catch(e){draftResult={picks:[],considered:0,role:d.role,lane:''};}if($('draftResults'))$('draftResults').innerHTML=draftResultsHtml(draftResult);},30);}
 function noteView(){const notes=getNotes();$('notebookPanel').innerHTML=`<div class="section-label">YOUR EXPERIMENT JOURNAL / LOCAL</div><h1>Keep the discoveries<br><em>worth revisiting.</em></h1><p class="lead">Every experiment records its patch, champion levels, spell choices and build branch. Saves stay in this browser—no account needed.</p>${notes.length?`<div class="notebook-list">${notes.map((n,i)=>`<article class="note-card"><div class="note-index">EXPERIMENT ${String(i+1).padStart(2,'0')} <span style="float:right;color:#7d8ba0">${safe(n.date)}</span></div><h3>${safe(n.name)}</h3><p>${safe(n.desc)} · Patch ${safe(n.state&&n.state.patch||'26.21')}</p><div class="note-actions"><button data-action="load-note" data-id="${safe(n.id)}">Load experiment →</button><button data-action="delete-note" data-id="${safe(n.id)}">Remove</button></div></article>`).join('')}</div>`:`<div class="empty-note"><div style="font-size:42px;color:#cab37b">✧</div><h3>Your notebook is ready.</h3><p>When you find a build change that interests you, save it from the Lab.</p><button class="button-primary" data-action="nav" data-view="lab">Start experimenting →</button></div>`}`;}
 function methodView(){const enemy=E.encounter(s),hero=E.player(s);const support=E.getSupport(s);
  const links=E.SOURCES.map(src=>`<a href="${safe(src.url)}" target="_blank" rel="noopener noreferrer">${safe(src.label)} ↗</a>`).join('');
@@ -1031,6 +1071,9 @@ function handleAction(b){const action=b.dataset.action;
  if(action==='draft-run'){runDraft();return}
  if(action==='draft-team'){runTeam();return}
  if(action==='draft-bans'){runBans();return}
+ if(action==='pool-remove'){const p=loadPool();p[b.dataset.role]=p[b.dataset.role].filter(x=>x!==b.dataset.id);saveJson('lbl:pool',p);draftResult=null;draftView();const d=document.querySelector('.draft-pool');if(d)d.open=true;return}
+ if(action==='spk-role'){const m=loadJson('lbl:spikes',{id:'',role:'mid'});m.role=b.dataset.role;saveJson('lbl:spikes',m);spikeResult=null;draftView();return}
+ if(action==='spk-run'){const m=loadJson('lbl:spikes',{id:'',role:'mid'});const box=$('draftResults');if(box)box.innerHTML='<p class="disc-lead">Running duels through the game…</p>';setTimeout(()=>{try{spikeResult=window.LabDraft.powerSpikes(m.id,m.role);}catch(e){spikeResult=null;}if($('draftResults'))$('draftResults').innerHTML=spikesHtml(spikeResult);},30);return}
  if(action==='draft-mode'){try{localStorage.setItem('lbl:draftMode',b.dataset.mode);}catch{}draftView();return}
  if(action==='mu-role'){const m=loadJson('lbl:matchup',{a:'',b:'',role:'top'});m.role=b.dataset.role;saveJson('lbl:matchup',m);muResult=null;draftView();return}
  if(action==='mu-run'){const m=loadJson('lbl:matchup',{a:'',b:'',role:'top'});const box=$('draftResults');if(box)box.innerHTML='<p class="disc-lead">Running the duels…</p>';setTimeout(()=>{try{muResult=window.LabDraft.matchup(m.a,m.b,m.role);}catch(e){muResult=null;}if($('draftResults'))$('draftResults').innerHTML=matchupHtml(muResult);},30);return}
@@ -1151,6 +1194,9 @@ function wire(){
   if(el?.dataset?.jungle){if(el.dataset.jungle==='pet')setPet(el.value,s.jungle.pet==='none'?0:s.jungle.stage);else setPet(s.jungle.pet,Number(el.value));update();viewInventory();return;}
   if(el?.hasAttribute?.('data-skill-order')){s.skillOrder=/^[QWE]{2}$/.test(el.value)?el.value:'auto';update();if(document.querySelector('.duel-runes'))viewDuel();return;}
   if(el?.dataset?.duelRune){s.runes={...(s.runes||{}),[el.dataset.duelRune]:el.value};update();viewDuel();return;}
+  if(el&&el.dataset&&'poolAdd' in el.dataset){const p=loadPool(),r=el.dataset.poolAdd;if(el.value&&!p[r].includes(el.value))p[r].push(el.value);saveJson('lbl:pool',p);draftResult=null;draftView();const d=document.querySelector('.draft-pool');if(d)d.open=true;return;}
+  if(el&&el.dataset&&'poolUse' in el.dataset){const p=loadPool();p.use=el.checked;saveJson('lbl:pool',p);draftResult=null;draftView();const d=document.querySelector('.draft-pool');if(d)d.open=true;return;}
+  if(el?.dataset?.spk){const m=loadJson('lbl:spikes',{id:'',role:'mid'});m[el.dataset.spk]=el.value;saveJson('lbl:spikes',m);spikeResult=null;draftView();return;}
   if(el?.dataset?.mu){const m=loadJson('lbl:matchup',{a:'',b:'',role:'top'});m[el.dataset.mu]=el.value;saveJson('lbl:matchup',m);muResult=null;draftView();return;}
   if(el?.dataset?.duo){const d=loadJson('lbl:duo',{you:['',''],foe:['',''],minute:10});if(el.dataset.duo==='minute')d.minute=Number(el.value);else d[el.dataset.duo][Number(el.dataset.i)]=el.value;saveJson('lbl:duo',d);duoResult=null;draftView();return;}
   if(el?.dataset?.draft){const d=loadDraft(),i=Number(el.dataset.i);if(el.dataset.draft==='ally')d.allies[i]=el.value;else if(el.dataset.draft==='enemy'){d.enemies[i]=el.value;if(d.lane&&!d.enemies.includes(d.lane))d.lane='';}else d.lane=el.value;saveDraft(d);draftResult=null;draftView();return;}

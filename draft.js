@@ -234,10 +234,12 @@ function rank(opts){
  const lane=opts.lane&&enemies.includes(opts.lane)?opts.lane:enemies.find(e=>plays(e,role))||'';
  const taken=new Set([...allies,...enemies,...(opts.exclude||[])]);
  if(!allies.length&&!enemies.length)return {picks:[],all:[],lane:'',considered:0,skipped:0,role};
- const pool=(opts.pool&&opts.pool.length?opts.pool:E.ROSTER_LIST.map(c=>c.id)).filter(id=>A.MODELS[id]&&plays(id,role)&&!taken.has(id));
+ // Your own champion pool for this position (any champion you put there counts, even off-position).
+ const own=Array.isArray(opts.pool)&&opts.pool.length;
+ const pool=(own?opts.pool:E.ROSTER_LIST.map(c=>c.id)).filter(id=>A.MODELS[id]&&(own||plays(id,role))&&!taken.has(id));
  // Keep to champions whose main position this is, or who are played here in high-rank games (no Yasuo bot
  // just because he wins a standing duel), when that leaves enough choice. opts.anyPosition turns this off.
- if(!opts.anyPosition){const main=pool.filter(id=>realPick(id,role));if(main.length>=5)pool.splice(0,pool.length,...main);}
+ if(!opts.anyPosition&&!own){const main=pool.filter(id=>realPick(id,role));if(main.length>=5)pool.splice(0,pool.length,...main);}
  const others=enemies.filter(e=>e!==lane),C=byId(),out=[];let skipped=0;
  for(const id of pool){
   const laneRows=lane?LANE_MINUTES.map(m=>duelAt(id,lane,m,role,role)).filter(Boolean):[];
@@ -258,7 +260,7 @@ function rank(opts){
   out.push({id,name:c.name,portrait:c.portrait,score,lane:laneRows.length?laneScore:null,team:allies.length?tf.score:null,vsTeam:vsRows.length?vsScore:null,meta:ms?ms.score:null,metaInfo:ms,laneRows,vsRows,reasons,
    runes:runePages(id,role),setup:{keystone:typ.keystone,damageRune:typ.damageRune,spells:typ.spells,why:typ.why,items:b.items,boots:b.boots},plan:itemPlan(id,role,allies,enemies)});}
  out.sort((a,b)=>b.score-a.score);
- return {picks:out.slice(0,opts.limit||5),all:out,lane,considered:pool.length,skipped,role,teamOnly:!enemies.length};
+ return {picks:out.slice(0,opts.limit||5),all:out,lane,considered:pool.length,skipped,role,teamOnly:!enemies.length,fromPool:!!own};
 }
 
 /* A whole team from what is known so far (even one enemy pick): one champion for every position that is
@@ -300,7 +302,7 @@ function matchup(a,b,role){const C=byId();if(!C[a]||!C[b])return null;
 function suggestBans(opts){const role=POSITIONS[opts.role]?opts.role:'mid',C=byId();
  const allies=(opts.allies||[]).filter(Boolean),enemies=(opts.enemies||[]).filter(Boolean);
  const allyRole={},used=new Set();for(const a of allies){const r=['top','jungle','mid','bot','support'].find(x=>plays(a,x)&&!used.has(x)&&x!==role);if(r){allyRole[a]=r;used.add(r);}}
- const mine=rank({role,allies,enemies,limit:3,mainOnly:true}).picks.map(p=>p.id);
+ const mine=rank({role,allies,enemies,limit:3,pool:opts.pool}).picks.map(p=>p.id);
  const out=[];
  for(const c of E.ROSTER_LIST){const x=c.id;if(!A.MODELS[x]||allies.includes(x)||enemies.includes(x)||mine.includes(x))continue;
   let threat=0;const reasons=[];
@@ -345,6 +347,51 @@ function botDuo(opts){const C=byId(),you=opts.you||[],foe=opts.foe||[],minute=op
  return {ready:true,minute,level:F.levelAt(minute),winner,time:Math.round(t*10)/10,events,
   left:[...you,...foe].map(id=>({id,name:C[id].name,side:you.includes(id)?'you':'enemy',hpPct:Math.max(0,Math.round(hp[id]/max[id]*100))})),
   rates:Object.fromEntries(Object.entries(rate).map(([k,v])=>[k,Math.round(v)]))};}
-const API={runePages,matchup,suggestBans,botDuo,suggestTeam,metaStrength,rank,itemPlan,metaFor,META_MIN_GAMES,duelAt,teamFit,plays,POSITIONS,LANE_MINUTES,TEAM_MINUTE};
+
+/* Patch change alerts: what moved for each champion between the previous patch and this one in
+ * high-rank games (win rate, most built item, keystone, how often it is played), plus champions whose
+ * ability numbers changed on the League Wiki since this site last checked them. */
+function patchAlerts(){const M=META()||{},P=root.LabMetaPrev||req('./data/meta_prev.js')||{},C=byId(),out=[];
+ const byPortrait={};for(const c of E.ROSTER_LIST)byPortrait[c.portrait.toLowerCase()]=c;
+ const R=RUNES(),itemName=dd=>{const it=Object.values(E.ITEMS).find(x=>x&&x.dd===dd);return it?it.name:'item '+dd;};
+ const ks=r=>r&&r.runes&&r.runes[0]?(R.perks[r.runes[0][0].split(':')[1].split(',')[0]]||{}).name:null;
+ if(P.patch&&M.patch&&P.patch!==M.patch)for(const [champ,ps] of Object.entries(M.builds||{})){const c=byPortrait[champ.toLowerCase()];if(!c)continue;
+  const prevKey=Object.keys(P.builds||{}).find(k=>k.toLowerCase()===champ.toLowerCase());
+  for(const [role,r] of Object.entries(ps)){if(r.games<15)continue;const q=prevKey&&P.builds[prevKey][role],notes=[];let w=0;
+   const shareNow=r.games/(M.games||1)*100,sharePrev=q?q.games/(P.games||1)*100:0;
+   if(!q||q.games<5){if(r.games>=20){notes.push(`Now played in this position: ${r.games} high-rank games this patch, almost none last patch`);w+=6;}}
+   else{const d=Math.round((r.winRate-q.winRate)*10)/10;
+    if(q.games>=20&&Math.abs(d)>=2.5){notes.push(`Win rate ${d>0?'up':'down'} from ${q.winRate}% to ${r.winRate}%`);w+=Math.abs(d);}
+    if(sharePrev>0&&(shareNow/sharePrev>=1.6||shareNow/sharePrev<=.6)&&q.games>=10){notes.push(`Played ${shareNow>sharePrev?'more':'less'} often: in ${shareNow.toFixed(1)}% of games, was ${sharePrev.toFixed(1)}%`);w+=2;}
+    const a=r.items&&r.items[0],b=q.items&&q.items[0];if(a&&b&&a[0]!==b[0]&&r.games>=20){notes.push(`Most built item changed from ${itemName(b[0])} to ${itemName(a[0])}`);w+=3;}
+    const k1=ks(r),k0=ks(q);if(k1&&k0&&k1!==k0&&r.games>=20){notes.push(`Most used keystone changed from ${k0} to ${k1}`);w+=3;}}
+   if(notes.length)out.push({id:c.id,name:c.name,portrait:c.portrait,role,notes,weight:w});}}
+ const REV=(root.LabAbilityReview&&root.LabAbilityReview.changed)||(()=>{try{return req('./data/ability_review.js').changed;}catch(e){return {};}})()||{};
+ const wiki=Object.entries(REV).filter(([id])=>C[id]).map(([id,names])=>({id,name:C[id].name,portrait:C[id].portrait,abilities:names}));
+ out.sort((x,y)=>y.weight-x.weight);
+ return {patch:M.patch||null,prevPatch:P.patch||null,ready:!!(P.patch&&M.patch&&P.patch!==M.patch),alerts:out,wiki};}
+
+/* Power spikes: how strong a champion is through the game in this site's duels (average result against
+ * the champions most played in its position, with typical builds and levels at each minute), what
+ * changed at each jump (a level or a finished item), and high-rank win rates by game length. */
+const SPIKE_MINUTES=[3,6,9,12,15,20,25,30,35];
+function powerSpikes(id,role,opts={}){const C=byId(),c=C[id];if(!c)return null;
+ const M=META()||{},keyOf=x=>metaKeyOf(x);
+ let opps=E.ROSTER_LIST.filter(o=>o.id!==id&&A.MODELS[o.id]&&realPick(o.id,role)).map(o=>({id:o.id,g:(metaRowAny(o.portrait,role)||{}).games||0}));
+ opps.sort((a,b)=>b.g-a.g||a.id.localeCompare(b.id));opps=opps.slice(0,opts.opponents||8).map(o=>o.id);
+ const melee=(E.threatStats(id)||{}).melee;
+ const points=SPIKE_MINUTES.map(m=>{const rows=opps.map(o=>duelAt(id,o,m,role,role)).filter(Boolean);const b=F.typicalBuild(c.portrait,melee,m,E.ITEMS);
+  return {minute:m,level:F.levelAt(m),score:rows.length?Math.round(50+avg(rows.map(r=>r.margin))/2):null,wins:rows.filter(r=>r.margin>0).length,of:rows.length,items:b.items.slice()};}).filter(p=>p.score!=null);
+ const spikes=[];for(let i=1;i<points.length;i++){const a=points[i-1],b=points[i],jump=b.score-a.score;if(jump<6)continue;
+  const why=[];for(const L of [6,11,16])if(a.level<L&&b.level>=L)why.push(`level ${L} (ultimate rank up)`);
+  const newItems=b.items.filter(x=>!a.items.includes(x)).map(x=>E.ITEMS[x]&&E.ITEMS[x].name).filter(Boolean);if(newItems.length)why.push(`finishes ${newItems.join(' and ')}`);
+  if(!why.length)why.push(`levels ${a.level} to ${b.level}`);
+  spikes.push({from:a.minute,to:b.minute,jump,why});}
+ spikes.sort((x,y)=>y.jump-x.jump);
+ const best=points.reduce((x,y)=>!x||y.score>x.score?y:x,null);
+ const r=metaRowAny(c.portrait,role),bl=r&&r.byLength;let byLength=null;
+ if(bl){const t=Object.values(bl).reduce((a,v)=>a+v[0],0);if(t>=META_MIN_GAMES)byLength=['early','mid','late'].filter(k=>bl[k]).map(k=>({bucket:k,games:bl[k][0],winRate:Math.round(bl[k][1]/bl[k][0]*1000)/10}));}
+ return {id,name:c.name,portrait:c.portrait,role,opponents:opps.map(o=>C[o].name),points,spikes:spikes.slice(0,3),best,byLength,patch:M.patch};}
+const API={patchAlerts,powerSpikes,SPIKE_MINUTES,runePages,matchup,suggestBans,botDuo,suggestTeam,metaStrength,rank,itemPlan,metaFor,META_MIN_GAMES,duelAt,teamFit,plays,POSITIONS,LANE_MINUTES,TEAM_MINUTE};
 root.LabDraft=API;if(typeof module!=='undefined')module.exports=API;
 })(typeof window!=='undefined'?window:globalThis);

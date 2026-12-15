@@ -3,6 +3,11 @@
  * shown next to it. */
 (function(root){
 const NOTES=[
+ {version:'0.3.3',date:'2026-12-15',title:'Patch alerts, power spikes and your champion pool',notes:[
+  'New: Patch alerts in the Draft tab. When a new patch arrives, it lists what changed for each champion in high-rank games: win rate, most built item, keystone and how often it is played. It also lists champions whose ability numbers changed on the League Wiki and are being re-checked.',
+  'New: Power spikes in the Draft tab. Pick a champion and a position to see how it does in 1v1 duels from minute 3 to 35 against the champions most played there, where it spikes and why (a level or a finished item), and its high-rank win rate in short, medium and long games.',
+  'New: My champion pool. Add the champions you play in each position, and Find my best pick, Suggest my whole team and Suggest bans stick to them. Untick the box to see everyone again.',
+  'The daily update now keeps the last patch\'s numbers for the alerts and counts wins by game length.']},
  {version:'0.3.2',date:'2026-12-15',title:'Meta rune pages',notes:[
   'New: "Rune page (high-rank)" under each draft pick: the two rune pages high-rank players use most with that champion in that position this patch, with keystone, both trees, stat shards and how often each page was used. From Riot\'s match data.',
   'The pick\'s typical setup now shows the high-rank keystone when there is one.',

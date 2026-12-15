@@ -352,3 +352,11 @@ body.simple .lab-grid{grid-template-columns:minmax(237px,320px) minmax(0,1fr)}
 .rune-head{display:flex;gap:8px;align-items:center}.rune-head b{font-size:13px;color:#eef2f7;display:block}.rune-head small{font-size:11.5px;color:#8f9bb0}
 .rune-head .rune-ic{width:32px;height:32px}.rune-ic{width:16px;height:16px;vertical-align:-3px;margin-right:4px}
 .rune-tree{font-size:12.5px;color:#c9d2df;margin:3px 0}.rune-tree span{color:#e2c98f}
+.pool-use{display:flex;gap:8px;align-items:center;font-size:13px;margin:6px 0}
+.pool-row{display:flex;gap:10px;align-items:flex-start;margin:6px 0}.pool-row>b{flex:0 0 64px;font-size:12px;color:#e2c98f;padding-top:6px}
+.pool-chips{display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-width:0}.pool-chips select{max-width:150px}
+.pool-chip{font-size:12px;border:1px solid #3a4558;background:#1a2333;color:#eef2f7;border-radius:999px;padding:4px 10px;cursor:pointer}
+.spike-chart{width:100%;height:auto;margin:8px 0;display:block}.spike-chart text{font-size:11px;fill:#8f9bb0}.spike-chart .lbl{fill:#8f9bb0}
+.spike-chart line.grid{stroke:#232c3b;stroke-width:1}.spike-chart line.mid{stroke:#55627a;stroke-dasharray:4 4}
+.spike-chart .line{fill:none;stroke:#e2c98f;stroke-width:2}.spike-chart .dot{fill:#e2c98f;stroke:#0f1622;stroke-width:2}.spike-chart .hit{fill:transparent}
+.spike-chart .pt:hover .dot{r:7}.bar-note{display:block;font-size:11px;color:#8f9bb0;margin:-4px 0 4px 0}
