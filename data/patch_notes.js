@@ -3,6 +3,12 @@
  * shown next to it. */
 (function(root){
 const NOTES=[
+ {version:'0.3.0',date:'2026-12-15',title:'Real high-rank data, matchups, bans, buy order and bot lane 2v2',notes:[
+  'Meta data is live: Challenger and Grandmaster games from Riot\'s match data (EU West and Korea), updated every day. Draft item boxes now start from what high-rank players build, and the draft score has a Meta part from their win rates.',
+  'New: Matchup in the Draft tab. Pick two champions and a position to see the high-rank win rate between them this patch and this site\'s 1v1 duel at minutes 5, 10, 15 and 25, then open it in the lab.',
+  'New: "Suggest bans". Lists champions that beat your teammates 1v1 in their positions, beat your best picks for your position, or win a lot of high-rank games this patch, with the reasons.',
+  'New: item buy order. The daily update also reads match timelines, so once enough games are counted the item box lists items in the order high-rank players buy them.',
+  'New: Bot lane 2v2 in the Draft tab. Pick both duos and a game minute for an estimate built from the four 1v1 duels between them, with who dies when and the health left. It does not model crowd control between the four, peel or ally shields, and says so.']},
  {version:'0.2.9',date:'2026-12-15',title:'Meta draft: suggest a whole team',notes:[
   'New: "Suggest my whole team" in the Draft tab. Works from as little as one enemy pick: enter Jinx and it suggests a bot laner against her, then a support, jungler, mid and top that fit the picks before them, each with two alternates. Teammates you already entered keep their spots.',
   'New: a meta part in the draft score. Once high-rank games are collected, each champion\'s win rate in its position this patch (and against your lane opponent, when there are at least 10 games of that matchup) counts for a quarter of the score. Small samples are pulled toward 50% so a lucky few games don\'t jump to the top.',

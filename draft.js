@@ -115,7 +115,7 @@ function metaPlan(o){const {c,role,kind,kindName,prof,plan,by,inv,foes,nAD,nAP,c
  const byDd={};for(const it of Object.values(E.ITEMS))if(it&&it.dd&&!byDd[it.dd])byDd[it.dd]=it;
  const where=`${metaRow.games} high-rank ${c.name} ${POSITIONS[role].toLowerCase()} games (patch ${metaRow.patch})`;
  const clash=(it,list)=>inv&&list.some(b=>b.id!==it.id&&inv.conflicts(it.id,b.id,E.ITEMS));
- const base=[];for(const [dd,pct] of metaRow.items){const it=byDd[dd];if(!it||base.some(b=>b.it.id===it.id)||clash(it,base.map(b=>b.it)))continue;base.push({it,pct,why:`Meta: built in ${pct}% of ${where}`});if(base.length>=5)break;}
+ const base=[];for(const [dd,pct] of metaRow.items){const it=byDd[dd];if(!it||base.some(b=>b.it.id===it.id)||clash(it,base.map(b=>b.it)))continue;const ord=metaRow.order&&metaRow.order[dd];base.push({it,pct,ord,why:`Meta: built in ${pct}% of ${where}${ord!=null?`; usually item ${Math.round(ord)+1} bought`:''}`});if(base.length>=5)break;}
  for(const name of plan.items){if(base.length>=5)break;const it=by[name];if(!it||base.some(b=>b.it.id===it.id)||clash(it,base.map(b=>b.it))||F.misfit(prof,it,18,base.map(b=>b.it)))continue;base.push({it,pct:0,why:`Usual item for ${kindName} (the meta data had no more common items)`});}
  // Counter swaps: the first two meta items stay (the core that makes the champion work); at most two others change.
  let swaps=0;const MAX_SWAPS=2;
@@ -128,7 +128,9 @@ function metaPlan(o){const {c,role,kind,kindName,prof,plan,by,inv,foes,nAD,nAP,c
   cand.sort((x,y)=>(wrong(y.b)-wrong(x.b))||((x.b.pct||0)-(y.b.pct||0))||(y.i-x.i));
   const vi=cand.length?cand[0].i:-1;
   if(vi<0)continue;const v=base[vi];
-  base[vi]={it,pct:null,counter:true,why:`Counter: ${reason}. Swapped in for ${v.it.name}${v.pct?` (built in ${v.pct}%)`:''}`};swaps++;}
+  base[vi]={it,pct:null,ord:v.ord,counter:true,why:`Counter: ${reason}. Swapped in for ${v.it.name}${v.pct?` (built in ${v.pct}%)`:''}`};swaps++;}
+ // Buy order from Riot's match timelines, when known for every item that has one; the rest keep their place.
+ const hasOrder=base.filter(b=>b.ord!=null).length>=3;if(hasOrder){const big=99;base.forEach((b,i)=>b.k=b.ord!=null?b.ord:big+i);base.sort((a,b)=>a.k-b.k);}
  // Boots: the meta pick, unless the enemy team calls for armor or tenacity.
  const mb=(metaRow.boots||[]).find(([dd])=>DD_BOOT[dd]);let boots=mb?DD_BOOT[mb[0]]:plan.boots,bootWhy=mb?`Meta: bought in ${mb[1]}% of ${where}`:`Usual boots for ${kindName}`;
  if(foes.length&&!['enchanter','marksman','onhit','mage'].includes(kind)){
@@ -137,7 +139,7 @@ function metaPlan(o){const {c,role,kind,kindName,prof,plan,by,inv,foes,nAD,nAP,c
  const slots=[];const bootSlot={boots,name:BOOT_NAME[boots]||boots,what:BOOT_WHAT[boots]||'',why:bootWhy};
  base.forEach((b,i)=>{if(i===1)slots.push(bootSlot);slots.push({id:b.it.id,name:b.it.name,what:WHAT[b.it.name]||statLine(b.it),why:b.why,counter:!!b.counter});});
  if(base.length<2)slots.push(bootSlot);slots.forEach((x,i)=>x.slot=i+1);
- return {kind,slots,basedOnEnemies:foes.length>0,source:'meta',meta:{games:metaRow.games,winRate:metaRow.winRate,patch:metaRow.patch,updated:metaRow.updated}};}
+ return {kind,slots,basedOnEnemies:foes.length>0,source:'meta',ordered:hasOrder,meta:{games:metaRow.games,winRate:metaRow.winRate,patch:metaRow.patch,updated:metaRow.updated}};}
 function itemPlan(id,role,allies,enemies){
  const C=byId(),c=C[id];if(!c)return null;
  const melee=(E.threatStats(id)||{}).melee,prof=F.profile(c.portrait,melee),kind=F.buildKind(prof),plan=F.BUILDS[kind];
@@ -269,6 +271,69 @@ function suggestTeam(opts){
   team.push(r.picks[0].id);rows.push({role,lane,pick:r.picks[0],alternates:r.picks.slice(1,3)});}
  return {rows,enemies,metaGames:(META()||{}).games||0,metaPatch:(META()||{}).patch||null};
 }
-const API={suggestTeam,metaStrength,rank,itemPlan,metaFor,META_MIN_GAMES,duelAt,teamFit,plays,POSITIONS,LANE_MINUTES,TEAM_MINUTE};
+
+/* Matchup lookup: high-rank games between two champions in one position (from Riot match data, both
+ * directions merged), and this site's own duel at minutes 5, 10, 15 and 25 with typical builds. */
+function matchup(a,b,role){const C=byId();if(!C[a]||!C[b])return null;
+ const ra=metaRowAny(C[a].portrait,role),rb=metaRowAny(C[b].portrait,role);
+ const va=ra&&ra.vs&&ra.vs[metaKeyOf(C[b].portrait)],vb=rb&&rb.vs&&rb.vs[metaKeyOf(C[a].portrait)];
+ // Each game is counted once from each side, so either direction alone is enough; prefer the larger.
+ let games=0,winsA=0;if(va&&(!vb||va[0]>=vb[0])){games=va[0];winsA=va[1];}else if(vb){games=vb[0];winsA=vb[0]-vb[1];}
+ const M=META()||{};
+ return {a,b,role,meta:games?{games,winRate:Math.round(winsA/games*1000)/10,patch:M.patch}:null,metaGames:M.games||0,
+  aOverall:ra&&ra.games?{games:ra.games,winRate:ra.winRate}:null,bOverall:rb&&rb.games?{games:rb.games,winRate:rb.winRate}:null,
+  duels:LANE_MINUTES.map(m=>duelAt(a,b,m,role,role)).filter(Boolean)};}
+
+/* Ban suggestions: champions that beat your team's picks 1v1 in their positions, beat your own best picks
+ * for your position, or are strong in high-rank games this patch. */
+function suggestBans(opts){const role=POSITIONS[opts.role]?opts.role:'mid',C=byId();
+ const allies=(opts.allies||[]).filter(Boolean),enemies=(opts.enemies||[]).filter(Boolean);
+ const allyRole={},used=new Set();for(const a of allies){const r=['top','jungle','mid','bot','support'].find(x=>plays(a,x)&&!used.has(x)&&x!==role);if(r){allyRole[a]=r;used.add(r);}}
+ const mine=rank({role,allies,enemies,limit:3,mainOnly:true}).picks.map(p=>p.id);
+ const out=[];
+ for(const c of E.ROSTER_LIST){const x=c.id;if(!A.MODELS[x]||allies.includes(x)||enemies.includes(x)||mine.includes(x))continue;
+  let threat=0;const reasons=[];
+  for(const a of allies){const r=allyRole[a];if(!r||!(info(x)||{pos:[]}).pos.slice(0,2).includes(POSITIONS[r]))continue;const d=duelAt(x,a,TEAM_MINUTE,r,r);if(d&&d.margin>0){threat+=d.margin/2;reasons.push(`Beats your ${C[a].name} 1v1 at minute ${TEAM_MINUTE}`);}
+   const ra=metaRowAny(C[a].portrait,r),v=ra&&ra.vs&&ra.vs[metaKeyOf(c.portrait)];if(v&&v[0]>=10&&v[1]/v[0]<.47){threat+=(50-v[1]/v[0]*100)*2;reasons.push(`Your ${C[a].name} wins only ${Math.round(v[1]/v[0]*100)}% against it in ${v[0]} high-rank games`);}}
+  if(plays(x,role)&&mine.length){const rows=mine.map(m=>duelAt(x,m,TEAM_MINUTE,role,role)).filter(Boolean),beat=rows.filter(r=>r.margin>0).length;
+   if(beat>=2){threat+=avg(rows.map(r=>r.margin))/2+10*beat;reasons.push(`Beats ${beat} of your best ${POSITIONS[role].toLowerCase()} picks (${mine.map(m=>C[m].name).join(', ')}) 1v1`);}}
+  const d=info(x),mainRole=d&&Object.keys(POSITIONS).find(k=>POSITIONS[k]===d.pos[0]),ms=mainRole?metaStrength(x,mainRole,''):null;
+  if(ms&&ms.games>=META_MIN_GAMES&&ms.score>60){threat+=(ms.score-50)/2;reasons.push(`Strong this patch: wins ${ms.winRate}% of ${ms.games} high-rank games`);}
+  if(threat>0&&reasons.length)out.push({id:x,name:c.name,portrait:c.portrait,threat,reasons});}
+ out.sort((p,q)=>q.threat-p.threat);
+ return {bans:out.slice(0,opts.limit||5),role,mine};}
+
+/* Bot lane 2v2: an estimate built from the four 1v1 duels between the two duos at one game minute.
+ * Each 1v1 gives how fast one champion takes health off the other (after healing); the 2v2 then runs
+ * with both sides focusing whichever enemy they can kill fastest. Crowd control between the four,
+ * peel, ally shields and heals, and positioning are not modeled, and the result says so. */
+function pairRate(x,y,minute,rx,ry){const C=byId(),a=C[x],b=C[y];if(!a||!b)return null;
+ const L=F.levelAt(minute),ta=F.typicalBuild(a.portrait,(E.threatStats(x)||{}).melee,minute,E.ITEMS),tb=F.typicalBuild(b.portrait,(E.threatStats(y)||{}).melee,minute,E.ITEMS);
+ const build=[...ta.items,...(ta.boots?['boot:'+ta.boots]:[])];while(build.length<6)build.push('none');
+ const s={...E.DEFAULT,player:x,opponent:y,playerPicked:true,opponentPicked:true,level:L,veigarLevel:L,enemyLevelLinked:true,ap:0,enemyBonusAd:0,base:'none',test:'none',hpPct:100,enemyHpPct:100,
+  runes:{},playerRole:rx,enemyRole:ry,build,sharedItems:build.slice(0,5),enemyItems:[...tb.items,...(tb.boots?['boot:'+tb.boots]:[])]};
+ Object.assign(s,A.autoRanks(y,L));let d=null;try{d=O.duel(s,'none');}catch(e){d=null;}
+ if(!d||!d.ready||!(d.time>0))return null;
+ return {xHp:d.yourMaxHp,yHp:d.foeMaxHp,xToY:Math.max(0,d.foeMaxHp-d.foeHp)/d.time,yToX:Math.max(0,d.yourMaxHp-d.yourHp)/d.time,level:L};}
+function botDuo(opts){const C=byId(),you=opts.you||[],foe=opts.foe||[],minute=opts.minute||10;
+ if(you.length!==2||foe.length!==2||[...you,...foe].some(id=>!C[id]))return {ready:false,reason:'Pick all four champions.'};
+ const roles=['bot','support'],hp={},rate={};
+ for(let i=0;i<2;i++)for(let j=0;j<2;j++){const r=pairRate(you[i],foe[j],minute,roles[i],roles[j]);
+  if(!r)return {ready:false,reason:`The ${C[you[i]].name} vs ${C[foe[j]].name} duel is not modeled, so no 2v2 estimate is shown.`};
+  hp[you[i]]=r.xHp;hp[foe[j]]=r.yHp;rate[you[i]+'>'+foe[j]]=r.xToY;rate[foe[j]+'>'+you[i]]=r.yToX;}
+ const max={...hp},alive=new Set([...you,...foe]),events=[];let t=0;const dt=.05;
+ const pickTarget=(side,other)=>{const live=other.filter(o=>alive.has(o));if(!live.length)return null;
+  return live.reduce((best,o)=>{const dps=side.filter(a=>alive.has(a)).reduce((s2,a)=>s2+rate[a+'>'+o],0);const tt=dps>0?hp[o]/dps:Infinity;return !best||tt<best.tt?{o,tt}:best;},null).o;};
+ while(t<30&&you.some(a=>alive.has(a))&&foe.some(a=>alive.has(a))){
+  const ty=pickTarget(you,foe),tf=pickTarget(foe,you),dmg={};
+  for(const a of you)if(alive.has(a)&&ty)dmg[ty]=(dmg[ty]||0)+rate[a+'>'+ty]*dt;
+  for(const a of foe)if(alive.has(a)&&tf)dmg[tf]=(dmg[tf]||0)+rate[a+'>'+tf]*dt;
+  t+=dt;for(const [k,v] of Object.entries(dmg)){hp[k]-=v;if(hp[k]<=0&&alive.has(k)){alive.delete(k);events.push({t:Math.round(t*10)/10,id:k,name:C[k].name,side:you.includes(k)?'you':'enemy'});}}}
+ const youAlive=you.some(a=>alive.has(a)),foeAlive=foe.some(a=>alive.has(a));
+ const winner=youAlive&&!foeAlive?'you':foeAlive&&!youAlive?'enemy':'none';
+ return {ready:true,minute,level:F.levelAt(minute),winner,time:Math.round(t*10)/10,events,
+  left:[...you,...foe].map(id=>({id,name:C[id].name,side:you.includes(id)?'you':'enemy',hpPct:Math.max(0,Math.round(hp[id]/max[id]*100))})),
+  rates:Object.fromEntries(Object.entries(rate).map(([k,v])=>[k,Math.round(v)]))};}
+const API={matchup,suggestBans,botDuo,suggestTeam,metaStrength,rank,itemPlan,metaFor,META_MIN_GAMES,duelAt,teamFit,plays,POSITIONS,LANE_MINUTES,TEAM_MINUTE};
 root.LabDraft=API;if(typeof module!=='undefined')module.exports=API;
 })(typeof window!=='undefined'?window:globalThis);

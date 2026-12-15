@@ -1,6 +1,8 @@
 // Draft helper: positions from the League Wiki, scores from the duel engine and team needs.
 global.window=global;require('./data/champion_stats.js');require('./data/champion_profiles.js');require('./passive_models.js');
 const E=require('./engine.js'),D=require('./draft.js'),DD=require('./data/champion_draft.js'),assert=require('assert');
+// The real meta data changes every day: the checks below run without it, and a last section checks the real file's shape.
+const REAL_META=require('./data/meta_builds.js');global.LabMeta={patch:null,games:0,builds:{}};
 for(const c of E.ROSTER_LIST)assert(DD[c.portrait]&&DD[c.portrait].pos.length,'positions for '+c.portrait);
 assert(D.plays('jinx','bot')&&!D.plays('jinx','jungle')&&D.plays('leesin','jungle'));
 const r=D.rank({role:'mid',allies:['garen','leesin','jinx','thresh'],enemies:['darius','vi','zed','caitlyn','leona']});
@@ -44,5 +46,21 @@ assert.equal(D.rank({role:'top',allies:[],enemies:[]}).picks.length,0);
 // Meta strength: a strong win rate raises the score, few games stay near 50.
 {const saved=global.LabMeta;global.LabMeta={patch:'16.24',games:1000,builds:{Malphite:{top:{games:300,winRate:56,items:[],boots:[],vs:{Darius:[40,26]}}},Garen:{top:{games:5,winRate:80,items:[],boots:[]}}}};
  const m=D.metaStrength('malphite','top','darius'),g=D.metaStrength('garen','top','');assert(m.score>70&&m.lane&&m.lane.games===40);assert(Math.abs(g.score-50)<20);
+ // Buy order from timelines reorders the slots.
+ global.LabMeta={patch:'16.24',updated:'2026-12-15',games:500,builds:{Malphite:{top:{games:120,winRate:51,items:[[3068,80],[3075,62],[6665,40],[3143,33],[4401,30]],boots:[[3047,70]],order:{3068:1.2,3075:0.1,6665:2.5,3143:3.1}}}}};
+ const ord=D.itemPlan('malphite','top',[],[]);assert(ord.ordered);assert.equal(ord.slots[0].name,'Thornmail');assert(/usually item 1 bought/.test(ord.slots[0].why));
  global.LabMeta=saved;}
+// Matchup, bans and bot lane 2v2.
+{const m=D.matchup('darius','garen','top');assert.equal(m.duels.length,4);
+ const b=D.suggestBans({role:'top',allies:['leesin','ahri','jinx','thresh'],enemies:[]});assert(b.bans.length>0&&b.bans.length<=5);assert(b.bans.every(x=>x.reasons.length&&!['leesin','ahri','jinx','thresh'].includes(x.id)));
+ const d=D.botDuo({you:['jinx','thresh'],foe:['caitlyn','lux'],minute:15});assert(d.ready&&['you','enemy','none'].includes(d.winner)&&d.left.length===4);
+ assert(d.events.every((e,i,a)=>i===0||e.t>=a[i-1].t));
+ assert.equal(D.botDuo({you:['jinx'],foe:['caitlyn','lux']}).ready,false);}
+// The real meta file, whatever it holds today.
+{global.LabMeta=REAL_META;assert(REAL_META&&typeof REAL_META.builds==='object');
+ for(const [c,ps] of Object.entries(REAL_META.builds))for(const [p,r] of Object.entries(ps)){assert(['top','jungle','mid','bot','support'].includes(p),p);assert(r.games>0&&Array.isArray(r.items));}
+ const t=D.suggestTeam({allies:[],enemies:['jinx']});assert.equal(t.rows.length,5);
+ const rows=[];for(const [c,ps] of Object.entries(REAL_META.builds))for(const [p,r] of Object.entries(ps))if(r.games>=D.META_MIN_GAMES)rows.push([c,p]);
+ for(const [c,p] of rows.slice(0,10)){const ch=E.ROSTER_LIST.find(x=>x.portrait.toLowerCase()===c.toLowerCase());if(!ch)continue;const pl=D.itemPlan(ch.id,p,[],['darius','vladimir']);
+  assert.equal(pl.source,'meta');assert(pl.slots.length>=5);const ids=pl.slots.filter(x=>x.id).map(x=>x.id);assert.equal(new Set(ids).size,ids.length);}}
 console.log('test_draft: ok');

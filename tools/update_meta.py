@@ -69,7 +69,25 @@ def empty_counts(patch):
     return {'patch': patch, 'seen': [], 'games': 0, 'champs': {}, 'platforms': [], 'updated': None}
 
 
-def add_match(counts, match, finished, boots_base):
+def buy_orders(timeline, finished):
+    """participantId -> finished items in the order they were first bought (undone purchases removed)."""
+    out = {}
+    for frame in ((timeline or {}).get('info') or {}).get('frames') or []:
+        for ev in frame.get('events') or []:
+            pid, iid = ev.get('participantId'), str(ev.get('itemId') or ev.get('beforeId') or 0)
+            if ev.get('type') == 'ITEM_PURCHASED' and iid in finished:
+                lst = out.setdefault(pid, [])
+                if iid not in lst:
+                    lst.append(iid)
+            elif ev.get('type') == 'ITEM_UNDO' and str(ev.get('beforeId') or 0) in finished:
+                lst = out.get(pid) or []
+                b = str(ev.get('beforeId'))
+                if lst and lst[-1] == b:
+                    lst.pop()
+    return out
+
+
+def add_match(counts, match, finished, boots_base, timeline=None):
     info = (match or {}).get('info') or {}
     meta = (match or {}).get('metadata') or {}
     mid = meta.get('matchId')
@@ -83,6 +101,7 @@ def add_match(counts, match, finished, boots_base):
     counts['seen'].append(mid)
     counts['games'] += 1
     parts = info.get('participants') or []
+    orders = buy_orders(timeline, finished) if timeline else {}
     for p in parts:
         champ, pos = p.get('championName'), POS.get(p.get('teamPosition'))
         if not champ or not pos:
@@ -90,6 +109,11 @@ def add_match(counts, match, finished, boots_base):
         row = counts['champs'].setdefault(champ, {}).setdefault(pos, {'games': 0, 'wins': 0, 'items': {}, 'boots': {}})
         row['games'] += 1
         row['wins'] += 1 if p.get('win') else 0
+        # Buy order: the position (0 = first) at which each finished item was first bought.
+        for idx, iid in enumerate(orders.get(p.get('participantId'), [])):
+            o = row.setdefault('order', {}).setdefault(iid, [0, 0])
+            o[0] += idx
+            o[1] += 1
         # Lane matchup: the enemy in the same position.
         opp = next((q.get('championName') for q in parts if q.get('teamId') != p.get('teamId')
                     and q.get('teamPosition') == p.get('teamPosition') and q.get('championName')), None)
@@ -122,6 +146,10 @@ def write_builds(counts):
                 'games': g, 'winRate': round(100 * r['wins'] / g, 1) if g else None,
                 'items': [[int(i), round(100 * c / g)] for i, c in top],
                 'boots': [[int(i), round(100 * c / g)] for i, c in boots]}
+            order = r.get('order') or {}
+            ords = {i: round(order[i][0] / order[i][1], 2) for i, _ in top if i in order and order[i][1] >= 3}
+            if ords:
+                out[champ][pos]['order'] = {int(k): v for k, v in ords.items()}
             vs = sorted((r.get('vs') or {}).items(), key=lambda x: (-x[1][0], x[0]))[:40]
             if vs:
                 out[champ][pos]['vs'] = {k: v for k, v in vs}
@@ -193,11 +221,15 @@ def run_fixture(d):
     d = Path(d)
     finished, boots = item_kinds(json.loads((d / 'items.json').read_text()))
     matches = [json.loads(p.read_text()) for p in sorted((d / 'matches').glob('*.json'))]
+    tls = {}
+    for p in sorted((d / 'timelines').glob('*.json')) if (d / 'timelines').exists() else []:
+        t = json.loads(p.read_text())
+        tls[(t.get('metadata') or {}).get('matchId')] = t
     newest = max((patch_of(m['info']['gameVersion']) for m in matches), key=lambda p: [int(x) for x in p.split('.')])
     counts = load_counts()
     if not counts or counts.get('patch') != newest:
         counts = empty_counts(newest)
-    n = sum(add_match(counts, m, finished, boots) for m in matches)
+    n = sum(add_match(counts, m, finished, boots, tls.get(m['metadata']['matchId'])) for m in matches)
     save(counts, ['fixture'])
     print(f'meta: {n} new games, {counts["games"]} this patch ({newest})')
 
@@ -243,7 +275,10 @@ def run_live():
                         continue
                     if not counts or [int(x) for x in p.split('.')] > [int(x) for x in counts['patch'].split('.')]:
                         counts = empty_counts(p)  # a new patch: start counting again
-                    new += add_match(counts, m, finished, boots)
+                    tl = None
+                    if new % 2 == 0 and api.left > stop_at + 1:  # timelines for half the games: buy order
+                        tl = api.get(f'https://{REGION[plat]}.api.riotgames.com/lol/match/v5/matches/{mid}/timeline')
+                    new += add_match(counts, m, finished, boots, tl)
     except StopIteration:
         pass
     if counts:

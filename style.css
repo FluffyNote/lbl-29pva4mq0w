@@ -345,3 +345,6 @@ body.simple .lab-grid{grid-template-columns:minmax(237px,320px) minmax(0,1fr)}
 .team-row .roster-face{width:40px;height:40px;border-radius:8px}
 .team-main{display:flex;flex-direction:column;gap:2px;min-width:0}
 .team-main small{font-size:11.5px;color:#8f9bb0}.team-main span{font-size:12.5px;color:#c9d2df}.team-main .team-alt{color:#8f9bb0;font-size:12px}
+.draft-tabs{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 14px}
+.duo-events{margin:8px 0;padding-left:18px;font-size:13px}.duo-events li.win{color:#8fd6a3}.duo-events li.loss{color:#f09a9a}
+.duo-left{margin:8px 0}

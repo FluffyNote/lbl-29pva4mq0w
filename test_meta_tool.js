@@ -5,15 +5,16 @@ const run=()=>cp.execFileSync('python3',['-I',path.join(__dirname,'tools','updat
 run();
 const load=()=>{const f=path.join(dir,'meta_builds.js');delete require.cache[f];return require(f);};
 let M=load();
-assert.equal(M.patch,'16.24');assert.equal(M.games,2,'remake and older patch left out');
-const m=M.builds.Malphite.top;assert.equal(m.games,2);assert.equal(m.winRate,50);
+assert.equal(M.patch,'16.24');assert.equal(M.games,4,'remake and older patch left out');
+const m=M.builds.Malphite.top;assert.equal(m.games,4);assert.equal(m.winRate,25);
+assert.deepEqual(m.order,{3075:0,3068:1,3143:2},'buy order from timelines');
 assert.deepEqual(m.items[0],[3068,100]);assert(m.items.some(x=>x[0]===3075&&x[1]===100));
 assert(!m.items.some(x=>x[0]===2003||x[0]===3340),'no potions or trinkets');
 assert.deepEqual(m.boots[0],[3047,100],'Armored Advance folds into Plated Steelcaps');
 assert.equal(M.builds.Ahri.mid.boots[0][0],3020);
 assert.deepEqual(m.vs.Darius,[1,1],'lane matchup counted');assert.deepEqual(M.builds.Darius.top.vs.Malphite,[1,0]);
 // Running again does not count the same games twice.
-run();M=load();assert.equal(M.games,2);
+run();M=load();assert.equal(M.games,4);
 // No key, live mode: nothing changes and it exits cleanly.
 const out=cp.execFileSync('python3',['-I',path.join(__dirname,'tools','update_meta.py')],{env:{...process.env,META_OUT_DIR:dir,RIOT_API_KEY:''}}).toString();
 assert(/no RIOT_API_KEY/.test(out));
