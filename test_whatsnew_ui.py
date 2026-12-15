@@ -13,7 +13,7 @@ with sync_playwright() as p:
         pg.add_init_script("if(!sessionStorage.getItem('init')){sessionStorage.setItem('init','1');localStorage.setItem('lbl:mode','simple');localStorage.setItem('lbl:tour','1');localStorage.setItem('lbl:whatsnew','0.3.3');localStorage.setItem('lbl:whatsnewTest','1');}")
         pg.goto(URL);pg.wait_for_selector('.whats-new',timeout=10000)
         t=pg.locator('.whats-new').inner_text();cur=pg.evaluate('window.LabPatchNotes.current')
-        assert ('Version '+cur) in t and 'Read more' in t and 'Got it' in t,t[:300]
+        shown=pg.evaluate('window.LabPatchNotes.NOTES.find(n=>!n.quiet).version');assert ('Version '+shown) in t and 'Read more' in t and 'Got it' in t,t[:300]
         assert pg.locator('.whats-new li').count()>=3
         pg.locator('.whats-new .button-primary').click();assert pg.locator('.whats-new').count()==0
         assert pg.evaluate("localStorage.getItem('lbl:whatsnew')")==cur

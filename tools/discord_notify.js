@@ -18,9 +18,10 @@ const firstSentence=x=>String(x).split(/(?<=\.)\s/)[0];
 const plain=s=>String(s).replace(/([*_~`|>\\])/g,'\\$1').replace(/@/g,'@\u200b');
 
 function releaseMessage(notes,prevVersion){
-  const fresh=notes.NOTES.filter(n=>vnum(n.version)>vnum(prevVersion));
+  const fresh=notes.NOTES.filter(n=>!n.quiet&&vnum(n.version)>vnum(prevVersion));
   if(!fresh.length)return null;
   const lines=[`**League Build Lab ${plain(notes.current)} is live**`];
+  // Quiet versions (groundwork only) are not announced.
   for(const n of fresh.slice(0,3)){
     lines.push('',`__${plain(n.title)}__`);
     for(const b of (n.brief&&n.brief.length?n.brief:n.notes.map(firstSentence)).slice(0,8))lines.push('• '+plain(b));

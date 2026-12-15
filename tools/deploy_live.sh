@@ -1,0 +1,19 @@
+#!/usr/bin/env sh
+# Deploys the live game lookup server (live/worker.js) to Cloudflare, copies today's Riot key into it,
+# and writes the server's address into data/live_config.js for the site.
+# Needs CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID (repository secrets); without them it does nothing.
+set -eu
+cd "$(dirname "$0")/.."
+if [ -z "${CLOUDFLARE_API_TOKEN:-}" ] || [ -z "${CLOUDFLARE_ACCOUNT_ID:-}" ]; then echo "Live server: Cloudflare secrets not set; skipped."; exit 0; fi
+LOG="$(mktemp)"
+(cd live && npx --yes wrangler@4 deploy) >"$LOG" 2>&1 || { echo "Live server: deploy failed"; grep -v -i "token" "$LOG" | tail -20; rm -f "$LOG"; exit 1; }
+URL="$(grep -Eo 'https://[a-z0-9.-]+\.workers\.dev' "$LOG" | head -1 || true)"
+rm -f "$LOG"
+if [ -n "${RIOT_API_KEY:-}" ]; then
+  printf '%s' "$RIOT_API_KEY" | (cd live && npx --yes wrangler@4 secret put RIOT_API_KEY) >/dev/null 2>&1 && echo "Live server: Riot key updated." || echo "Live server: could not update the Riot key."
+fi
+if [ -n "$URL" ]; then
+  printf '%s\n%s\n' "/* Live game lookup server address. Written by the \"Publish site\" workflow after it deploys the server; empty until then. */" \
+    "(function(root){const CONFIG={url:\"$URL\"};root.LabLiveConfig=CONFIG;if(typeof module!=='undefined')module.exports=CONFIG;})(typeof window!=='undefined'?window:globalThis);" > data/live_config.js
+  echo "Live server: deployed at $URL"
+else echo "Live server: deployed, but no workers.dev address was printed (is a workers.dev subdomain set up in Cloudflare?)"; fi

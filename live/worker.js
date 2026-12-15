@@ -1,0 +1,44 @@
+/* League Build Lab live game lookup: a small Cloudflare Worker that keeps the Riot key off the website.
+ * GET /game?id=Name%23TAG&region=euw1
+ *   -> {inGame:false} or {inGame:true, queue, minutes, team, teams:{blue:[{championId,smite,you}], red:[...]}}
+ * Only champion ids, team, Smite and which one is you go back: no other players' names or ids.
+ * The key comes from the RIOT_API_KEY secret. Only the site's own address may call it (ALLOWED_ORIGIN). */
+const PLATFORMS={euw1:'europe',eun1:'europe',tr1:'europe',ru:'europe',me1:'europe',na1:'americas',br1:'americas',la1:'americas',la2:'americas',
+  kr:'asia',jp1:'asia',oc1:'asia',sg2:'asia',tw2:'asia',vn2:'asia'};
+const LIMIT_PER_MINUTE=12;
+const hits=new Map();
+
+function cors(origin,env){const allowed=(env.ALLOWED_ORIGIN||'https://fluffynote.github.io').split(',').map(s=>s.trim());
+  return allowed.includes(origin)?{'Access-Control-Allow-Origin':origin,'Vary':'Origin'}:{};}
+function reply(body,status,origin,env){return new Response(JSON.stringify(body),{status,headers:{'Content-Type':'application/json','Cache-Control':'no-store',...cors(origin,env)}});}
+function limited(ip,now=Date.now()){const list=(hits.get(ip)||[]).filter(t=>now-t<60000);list.push(now);hits.set(ip,list);if(hits.size>5000)hits.clear();return list.length>LIMIT_PER_MINUTE;}
+export function parseRiotId(id){const m=/^(.{3,16})#([A-Za-z0-9]{2,5})$/u.exec(String(id||'').trim());if(!m)return null;const name=m[1].trim();if(!name||/[\/\\?#%]/.test(name))return null;return {name,tag:m[2]};}
+
+async function riot(url,key){const r=await fetch(url,{headers:{'X-Riot-Token':key}});let body=null;try{body=await r.json();}catch(e){body=null;}return {status:r.status,body};}
+
+export async function handle(request,env){
+  const origin=request.headers.get('Origin')||'';const url=new URL(request.url);
+  if(request.method==='OPTIONS')return new Response(null,{status:204,headers:{...cors(origin,env),'Access-Control-Allow-Methods':'GET','Access-Control-Max-Age':'86400'}});
+  if(request.method!=='GET'||url.pathname!=='/game')return reply({error:'notfound'},404,origin,env);
+  if(!Object.keys(cors(origin,env)).length)return reply({error:'origin'},403,origin,env);
+  if(limited(request.headers.get('CF-Connecting-IP')||'?'))return reply({error:'busy'},429,origin,env);
+  const rid=parseRiotId(url.searchParams.get('id')),region=String(url.searchParams.get('region')||'').toLowerCase();
+  if(!rid||!PLATFORMS[region])return reply({error:'input'},400,origin,env);
+  if(!env.RIOT_API_KEY)return reply({error:'key'},503,origin,env);
+  const acc=await riot(`https://${PLATFORMS[region]}.api.riotgames.com/riot/account/v1/accounts/by-riot-id/${encodeURIComponent(rid.name)}/${encodeURIComponent(rid.tag)}`,env.RIOT_API_KEY);
+  if(acc.status===404)return reply({error:'player'},404,origin,env);
+  if(acc.status===401||acc.status===403)return reply({error:'key'},503,origin,env);
+  if(acc.status===429)return reply({error:'busy'},429,origin,env);
+  if(acc.status!==200||!acc.body||!acc.body.puuid)return reply({error:'riot'},502,origin,env);
+  const puuid=acc.body.puuid;
+  const g=await riot(`https://${region}.api.riotgames.com/lol/spectator/v5/active-games/by-summoner/${encodeURIComponent(puuid)}`,env.RIOT_API_KEY);
+  if(g.status===404)return reply({inGame:false},200,origin,env);
+  if(g.status===401||g.status===403)return reply({error:'key'},503,origin,env);
+  if(g.status===429)return reply({error:'busy'},429,origin,env);
+  if(g.status!==200||!g.body||!Array.isArray(g.body.participants))return reply({error:'riot'},502,origin,env);
+  const side=t=>t===100?'blue':t===200?'red':null,teams={blue:[],red:[]};let team=null;
+  for(const p of g.body.participants){const s=side(p.teamId);if(!s)continue;const you=p.puuid===puuid;if(you)team=s;
+    teams[s].push({championId:Number(p.championId)||0,smite:p.spell1Id===11||p.spell2Id===11,you});}
+  return reply({inGame:true,queue:Number(g.body.gameQueueConfigId)||0,minutes:Math.max(0,Math.floor((Number(g.body.gameLength)||0)/60)),team,teams},200,origin,env);
+}
+export default {fetch:(request,env)=>handle(request,env).catch(()=>reply({error:'riot'},502,request.headers.get('Origin')||'',env))};

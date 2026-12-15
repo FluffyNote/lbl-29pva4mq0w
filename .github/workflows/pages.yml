@@ -60,6 +60,12 @@ jobs:
           after=$(sha256sum data/meta_prev.js | cut -d' ' -f1)
           # A new League patch moves this patch's numbers into meta_prev.js: that is when patch alerts appear.
           if [ "$before" != "$after" ]; then echo "alerts=1" >> "$GITHUB_OUTPUT"; else echo "alerts=0" >> "$GITHUB_OUTPUT"; fi
+      - name: Deploy the live game server (needs the Cloudflare secrets; skipped without them)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          RIOT_API_KEY: ${{ secrets.RIOT_API_KEY }}
+        run: sh tools/deploy_live.sh || echo "Live server not deployed; the site keeps the earlier address"
       - name: Save the updated patch data back to the repository
         if: github.event_name != 'push'
         run: |

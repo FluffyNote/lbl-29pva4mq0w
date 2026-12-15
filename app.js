@@ -660,6 +660,7 @@ function loadEnemy(){const d=loadJson('lbl:enemyTeam',{enemies:[],you:[]});let e
 function enemyView(P){const d=loadEnemy();
  P.innerHTML=`<div class="section-label">DRAFT HELPER / ENEMY TEAM</div>${draftTabs()}<h1>What is their<br><em>team about?</em></h1>
  <p class="disc-lead">In a game? Type in the champions from the loading screen. Their team alone gives their damage type, who to watch out for, when they get strong and what helps. Add your team too for every lane matchup with a tip.</p>
+ ${liveBoxHtml()}
  <div class="draft-form"><div class="draft-col"><b>Their team</b>${d.enemies.map((x,i)=>`<select data-enemyteam="${i}" aria-label="Their ${POOL_ROLES[LANES5[i]]}">${champOptions(x,'Their '+POOL_ROLES[LANES5[i]])}</select>`).join('')}</div>
  <div class="draft-col"><b>Your team (optional)</b>${d.you.map((x,i)=>`<select data-yourteam="${i}" aria-label="Your ${POOL_ROLES[LANES5[i]]}">${champOptions(x,'Your '+POOL_ROLES[LANES5[i]])}</select>`).join('')}</div></div>
  <div class="disc-buttons"><button class="button-primary" data-action="enemy-run" ${d.enemies.some(Boolean)?'':'disabled'}>Sum up their team</button></div><div id="draftResults">${enemyResult?enemyHtml(enemyResult):''}</div>`;}
@@ -711,6 +712,30 @@ function parseVs(hash){const m=/^#vs=([a-z0-9]+)\.([a-z0-9]+)(?:\.(top|jungle|mi
 function openVs(v){if(!v)return false;const C={};for(const c of E.ROSTER_LIST)C[c.id]=c;navigate('lab');
  const text=`${C[v.me].name}${v.role?' '+v.role:''} vs ${C[v.foe].name}`;const inp=$('smartLabInput');if(!inp)return false;inp.value=text;smartRun('smartLab',text,false);
  const box=$('smartLab');if(box)box.scrollIntoView({block:'start'});return true;}
+
+// ---- Find my game: a Riot ID in, both teams filled in from the live game (through the site's small server). ----
+const LIVE_REGIONS=[['euw1','EUW'],['eun1','EUNE'],['tr1','TR'],['na1','NA'],['kr','KR'],['br1','BR'],['la1','LAN'],['la2','LAS'],['oc1','OCE'],['jp1','JP'],['ru','RU'],['me1','ME'],['sg2','SEA'],['tw2','TW'],['vn2','VN']];
+function liveUrl(){const c=window.LabLiveConfig||{};return /^https:\/\/[a-z0-9.-]+\/?$/i.test(c.url||'')?c.url.replace(/\/$/,''):'';}
+function liveBoxHtml(){if(!liveUrl())return '';const l=loadJson('lbl:live',{id:'',region:'euw1'});
+ return `<div class="live-box"><b>Find my game</b><small>Type your Riot ID while you are in a game (from the loading screen on). Both teams fill in by themselves.</small>
+ <div class="live-row"><input class="live-id" data-live="id" type="text" autocomplete="off" spellcheck="false" maxlength="22" placeholder="Name#TAG" aria-label="Riot ID" value="${safe(l.id)}"><select data-live="region" aria-label="Region">${LIVE_REGIONS.map(([k,v])=>`<option value="${k}" ${l.region===k?'selected':''}>${v}</option>`).join('')}</select><button class="button-primary" data-action="live-find">Find</button></div><p class="live-msg" id="liveMsg" aria-live="polite"></p></div>`;}
+const LIVE_ERR={player:'No player with that Riot ID in this region. Check the name, the tag after # and the region.',key:'Game lookup is paused right now. Please try again later.',busy:'Too many lookups right now. Try again in a minute.',input:'Type your Riot ID as Name#TAG.',origin:'Game lookup only works on the website.'};
+async function liveFind(){const l=loadJson('lbl:live',{id:'',region:'euw1'}),msg=$('liveMsg'),base=liveUrl();if(!base||!msg)return;
+ const inp=document.querySelector('[data-live="id"]');if(inp){l.id=inp.value.trim();saveJson('lbl:live',l);}
+ if(!/^.{3,16}#[A-Za-z0-9]{2,5}$/.test(l.id)){msg.textContent=LIVE_ERR.input;return;}
+ msg.textContent='Looking for your game…';let body=null;
+ try{const r=await fetch(`${base}/game?id=${encodeURIComponent(l.id)}&region=${encodeURIComponent(l.region)}`,{credentials:'omit'});body=await r.json();}catch(e){body={error:'net'};}
+ if(!$('liveMsg'))return;
+ if(body&&body.error){$('liveMsg').textContent=LIVE_ERR[body.error]||'Could not reach Riot right now. Try again in a minute.';return;}
+ if(!body||!body.inGame){$('liveMsg').textContent='You are not in a game right now. Try again once the loading screen is up.';return;}
+ const K=window.LabChampKeys||{},byPortrait={};for(const c of E.ROSTER_LIST)byPortrait[c.portrait]=c.id;
+ const conv=list=>(list||[]).map(p=>({id:byPortrait[K[String(p.championId)]]||'',smite:!!p.smite}));
+ const mine=body.team==='red'?'red':'blue',theirs=mine==='red'?'blue':'red';const you=conv(body.teams[mine]),foe=conv(body.teams[theirs]);
+ const DR=window.LabDraft,place=arr=>DR.assignPositions(arr.map(x=>x.id).filter(Boolean),arr.filter(x=>x.smite).map(x=>x.id));
+ const d=loadEnemy();d.you=place(you);d.enemies=place(foe);saveJson('lbl:enemyTeam',d);enemyResult=null;draftView();
+ const unknown=[...you,...foe].filter(x=>!x.id).length;
+ if($('liveMsg'))$('liveMsg').textContent=`Found your game (minute ${body.minutes}). Positions are a guess from each champion's usual role and Smite; change any of them below.${unknown?` ${unknown} champion${unknown>1?'s are':' is'} too new for this site.`:''}`;
+ runEnemy();}
 // ---- Smart search: plain phrases, nicknames and typos; matchups show the two items to compare right away. ----
 const smartState={};
 function renderSmart(boxId){const box=$(boxId);if(!box||!window.LabSmartSearch)return;if(box.dataset.ready)return;box.dataset.ready='1';
@@ -1318,6 +1343,7 @@ function handleAction(b){const action=b.dataset.action;
  if(action==='vs-share'){const link=vsLink(b.dataset.me,b.dataset.foe,b.dataset.role);const slot=b.closest('.disc-buttons')&&b.closest('.disc-buttons').nextElementSibling;
   if(slot&&slot.classList.contains('share-slot'))slot.innerHTML=`<div class="share-row"><input readonly aria-label="Comparison link" value="${safe(link)}" onclick="this.select()"><button class="button-secondary" data-action="vs-copy">Copy</button></div>${location.protocol==='file:'?'<p class="small-note">You opened a saved copy of the site, so this link only works on this computer.</p>':''}`;
   copyText(link,'Comparison link copied.');return}
+ if(action==='live-find'){liveFind();return}
  if(action==='lane-compare'){openVs({me:b.dataset.me,foe:b.dataset.foe,role:b.dataset.role});return}
  if(action==='vs-copy'){const i=b.parentElement.querySelector('input');if(i)copyText(i.value,'Comparison link copied.');return}
  if(action==='shop-role'){const d=loadShop();d.role=b.dataset.role;saveJson('lbl:shop',d);shopResult=null;draftView();return}
@@ -1448,6 +1474,7 @@ function wire(){
   if(e.key==='Escape'){if($(id+'Ac')&&!$(id+'Ac').hidden){e.preventDefault();e.stopPropagation();acClose(id);}return;}
   if(e.key==='Tab'&&st&&st.active>=0&&!$(id+'Ac').hidden){e.preventDefault();acPick(id,st.active);return;}
   if(e.key==='Enter'){e.preventDefault();if(st&&st.active>=0&&!$(id+'Ac').hidden){acPick(id,st.active);return;}acClose(id);clearTimeout(smartTimer);smartRun(id,el.value,true);}});
+ document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target&&e.target.dataset&&e.target.dataset.live==='id'){e.preventDefault();liveFind();}});
  // Tap or click a suggestion (pointerdown keeps the keyboard open on phones).
  document.addEventListener('pointerdown',e=>{const li=e.target.closest&&e.target.closest('[data-ac]');if(li){e.preventDefault();acPick(li.dataset.ac,Number(li.dataset.i));}});
  document.addEventListener('focusout',e=>{const el=e.target;if(el&&el.dataset&&el.dataset.smart)setTimeout(()=>{if(document.activeElement!==el)acClose(el.dataset.smart);},150);});
@@ -1459,6 +1486,7 @@ function wire(){
   if(el?.dataset?.duelRune){s.runes={...(s.runes||{}),[el.dataset.duelRune]:el.value};update();viewDuel();return;}
   if(el?.dataset?.shop){const d=loadShop(),k=el.dataset.shop;if(k==='gold'){d.gold=Math.max(0,Math.min(20000,Math.floor(Number(el.value)||0)));saveJson('lbl:shop',d);if(shopResult)runShop();return;}
    if(k==='add'){if(el.value&&d.have.length<12)d.have.push(el.value);}else{d[k]=el.value;if(k==='me')d.role='';}saveJson('lbl:shop',d);shopResult=null;draftView();return;}
+  if(el?.dataset?.live){const l=loadJson('lbl:live',{id:'',region:'euw1'});l[el.dataset.live]=el.value.trim();saveJson('lbl:live',l);return;}
   if(el?.dataset?.yourteam!=null){const d=loadEnemy();d.you[Number(el.dataset.yourteam)]=el.value;saveJson('lbl:enemyTeam',d);enemyResult=null;draftView();return;}
   if(el?.dataset?.enemyteam!=null){const d=loadEnemy();d.enemies[Number(el.dataset.enemyteam)]=el.value;saveJson('lbl:enemyTeam',d);enemyResult=null;draftView();return;}
   if(el?.dataset?.quick){const q=loadJson('lbl:quick',{role:'mid',foe:''});q[el.dataset.quick]=el.value;saveJson('lbl:quick',q);quickResult=null;draftView();return;}
@@ -1568,7 +1596,7 @@ if('serviceWorker' in navigator && location.protocol!=='file:' && !LAB_FRAMED){
 const WN_KEY='lbl:whatsnew';
 const vnum=v=>String(v||'0').split('.').map(Number).reduce((a,x)=>a*1000+(x||0),0);
 function whatsNewEntries(){const PN=window.LabPatchNotes;if(!PN)return [];let seen=null;try{seen=localStorage.getItem(WN_KEY);}catch{}
- if(seen&&vnum(seen)>=vnum(PN.current))return [];return PN.NOTES.filter(n=>seen?vnum(n.version)>vnum(seen):n===PN.NOTES[0]).slice(0,2);}
+ if(seen&&vnum(seen)>=vnum(PN.current))return [];return PN.NOTES.filter(n=>!n.quiet&&(seen?vnum(n.version)>vnum(seen):n===PN.NOTES.find(x=>!x.quiet))).slice(0,2);}
 function markWhatsNew(){const PN=window.LabPatchNotes;if(PN)try{localStorage.setItem(WN_KEY,PN.current);}catch{}}
 // Read before this visit saves anything, so a first visit is not mistaken for a returning one.
 const WN_RETURNING=(()=>{try{return !!(localStorage.getItem(WN_KEY)||localStorage.getItem('lbl:tour')||localStorage.getItem('lbl:last')||localStorage.getItem('lbl:notes'));}catch{return false;}})();
@@ -1579,7 +1607,7 @@ function maybeWhatsNew(){const PN=window.LabPatchNotes;if(!PN)return;const retur
  if((window.LabTour&&window.LabTour.active())||!$('modalRoot').hidden){setTimeout(maybeWhatsNew,1500);return;}
  const short=n=>(n.brief&&n.brief.length?n.brief:n.notes.map(x=>x.split(/(?<=\.)\s/)[0]));
  $('modalRoot').hidden=false;
- $('modalRoot').innerHTML=`<div class="modal whats-new" role="dialog" aria-modal="true" aria-labelledby="wnTitle"><div class="modal-head"><div><div class="section-label">WHAT'S NEW</div><h2 id="wnTitle">Version ${safe(PN.current)}</h2></div><button data-action="wn-ok" aria-label="Close">✕</button></div>
+ $('modalRoot').innerHTML=`<div class="modal whats-new" role="dialog" aria-modal="true" aria-labelledby="wnTitle"><div class="modal-head"><div><div class="section-label">WHAT'S NEW</div><h2 id="wnTitle">Version ${safe(list[0].version)}</h2></div><button data-action="wn-ok" aria-label="Close">✕</button></div>
  <div class="wn-body">${list.map(n=>`<h3>${safe(n.title)}</h3><ul>${short(n).map(x=>`<li>${safe(x)}</li>`).join('')}</ul>`).join('')}</div>
  <div class="wn-buttons"><button class="button-secondary" data-action="wn-more">Read more</button><button class="button-primary" data-action="wn-ok">Got it</button></div></div>`;
  const ok=$('modalRoot').querySelector('.button-primary');if(ok)ok.focus({preventScroll:true});}

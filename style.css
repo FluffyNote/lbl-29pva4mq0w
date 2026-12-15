@@ -415,3 +415,6 @@ body.simple .lab-grid{grid-template-columns:minmax(237px,320px) minmax(0,1fr)}
 .lane-rows{display:flex;flex-direction:column;gap:8px}.lane-row{border:1px solid #2a3446;border-radius:10px;padding:8px 10px;background:#121a27}
 .lane-pair{display:flex;align-items:center;gap:7px;flex-wrap:wrap}.lane-pair .roster-face{width:30px;height:30px;border-radius:7px}.lane-pair span{color:#8f9bb0;font-size:12px}.lane-pair small{margin-left:auto;color:#8f9bb0;font-size:11px;text-transform:uppercase;letter-spacing:.06em}
 .lane-row p{margin:6px 0 0;font-size:13px;color:#cfd6e0}.lane-row .lane-tip{color:#c9d2df}.lane-row .disc-buttons{margin-top:6px}
+.live-box{border:1px solid #3a4558;border-radius:12px;padding:12px;background:#121a27;margin:10px 0 14px;display:flex;flex-direction:column;gap:6px}
+.live-box small{color:#8f9bb0;font-size:12px}.live-row{display:flex;gap:8px;flex-wrap:wrap}.live-row .live-id{flex:1 1 160px;min-width:0;padding:9px 10px;border-radius:8px;border:1px solid #3a4558;background:#0f1622;color:#eef2f7;font:inherit}
+.live-row select{flex:0 0 auto}.live-msg{margin:2px 0 0;font-size:13px;color:#cfd6e0;min-height:1em}

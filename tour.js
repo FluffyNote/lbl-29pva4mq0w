@@ -34,6 +34,7 @@ const DRAFT_STEPS=[
  {mode:'draft',sel:'[data-action="draft-team"]',title:'Suggest my whole team',text:'Builds a full team from what you know, even from one enemy pick. Each pick also fits the ones before it.'},
  {mode:'draft',sel:'[data-action="draft-bans"]',title:'Suggest bans',text:'Champions that beat your teammates or your best picks, or that are strong this patch, with the reasons.'},
  {mode:'enemy',sel:'select[data-enemyteam="0"]',title:'Enemy team',text:'In a game, type in their champions from the loading screen and press “Sum up their team”: their damage type, who to watch out for, when each of them gets strong, and what helps against them. “Pick against this team” sends them to Full draft.'},
+ {mode:'enemy',sel:'.live-box',when:()=>!!(root.LabLiveConfig&&root.LabLiveConfig.url),title:'Find my game',text:'In a game? Type your Riot ID (Name#TAG) and region and press Find. Both teams fill in by themselves, with positions guessed from each champion\'s usual role and Smite, and every lane matchup appears below.'},
  {mode:'enemy',sel:'select[data-yourteam="0"]',title:'Lane by lane',text:'Add your own team too, by position, for every lane matchup: who wins the 1 v 1 and when, high-rank results, and the items to buy. “Compare items” opens that matchup.'},
  {mode:'shop',sel:'select[data-shop="me"]',title:'What to buy next',text:'Mid-game in the shop? Choose your champion, your position and, if you like, your lane opponent.'},
  {mode:'shop',sel:'.shop-gold',title:'Your gold and items',text:'Type the gold you have and add the items and parts you own. “What should I buy?” shows the next item of your build and marks each part “now”, “later” or “have”. After buying, tap “I bought these” and your items and gold update.'},
@@ -61,7 +62,7 @@ const curMode=()=>{const a=document.querySelector('#draftPanel .draft-tabs [aria
 const toMode=m=>{if(!m||curMode()===m)return;const b=document.querySelector(`#draftPanel .draft-tabs [data-mode="${m}"]`);if(b)b.click();};
 let startMode=null;
 // Steps with a mode open that draft tab first, so the tour covers every tool.
-function steps(){return (SETS[pageNow()]||STEPS).filter(s=>!s.sel||(s.mode&&pageNow()==='draft')||visible(document.querySelector(s.sel)));}
+function steps(){return (SETS[pageNow()]||STEPS).filter(s=>(!s.when||s.when())&&(!s.sel||(s.mode&&pageNow()==='draft')||visible(document.querySelector(s.sel))));}
 function place(){
  const list=steps(),st=list[idx];if(!st){end(true);return;}
  const el=st.sel?document.querySelector(st.sel):null;

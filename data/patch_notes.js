@@ -3,6 +3,9 @@
  * shown next to it. */
 (function(root){
 const NOTES=[
+ {version:'0.3.6',date:'2026-12-15',quiet:true,title:'Groundwork for finding your live game',
+  brief:['Behind the scenes: groundwork for looking up your live game by Riot ID. It switches on in a later update.'],notes:[
+  'Behind the scenes: groundwork for "Find my game", which will fill in both teams from your Riot ID while you are in a game. It stays hidden until its server is switched on in a later update.']},
  {version:'0.3.5',date:'2026-12-15',title:'Tier lists, lane by lane and share links',
   brief:['Tier lists: every position ranked S to D (Champions, then Tier list).','Lane by lane: type in both teams from the loading screen for every matchup with a tip.','Share links: send a friend a link that opens straight to a comparison, like Ahri vs Zed.'],notes:[
   'New: Tier list on the Champions page. Pick a position to see every champion played there ranked S, A, B, C and D. Each is scored on its high-rank win rate this patch (close to 50% when there are few games) and on this site\'s 1v1 duels at minutes 10 and 20 against the five champions played most there. Tap a champion for its page.',

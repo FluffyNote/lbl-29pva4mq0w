@@ -28,6 +28,7 @@ curl -fsS "https://wiki.leagueoflegends.com/en-us/Module:ChampionData/data?actio
 
 python3 -I tools/update_champions.py "$WORK/champion.json" "$WORK/ChampionData.lua" "$DD" "$PATCH" --write
 python3 -I tools/update_items.py "$WORK/item.json" "$DD"
+python3 -I tools/update_keys.py "$WORK/champion.json" "$DD"
 python3 -I tools/update_profiles.py "$WORK/champion.json" "$DD"
 python3 -I tools/update_draft.py "$WORK/ChampionData.lua" data/champion_draft.js || echo "Draft data not refreshed; keeping the previous file."
 mkdir -p "$WORK/champs"

@@ -543,6 +543,15 @@ function gameOverview(you,foe){const C=byId(),rows=[];
   rows.push({role,you:a,foe:b,youName:C[a].name,foeName:C[b].name,youPortrait:C[a].portrait,foePortrait:C[b].portrait,verdict,
    meta:m.meta&&m.meta.games>=10?m.meta:null,core:items&&items.core?items.core.name:null,alt:items&&items.alt?items.alt.name:null,altWhy:items&&items.alt?items.alt.why:null});});
  return {rows};}
-const API={gameOverview,LANE_ORDER,tierList,buildPath,nextBuy,enemyTeam,matchupItems,plainLabels,counters,buildAt,patchAlerts,powerSpikes,SPIKE_MINUTES,runePages,matchup,suggestBans,botDuo,suggestTeam,metaStrength,rank,itemPlan,metaFor,META_MIN_GAMES,duelAt,teamFit,plays,POSITIONS,LANE_MINUTES,TEAM_MINUTE};
+
+/* Positions for a team from live game data (no positions given): the champion with Smite is the
+ * jungler, and the rest go where they fit best by their usual positions and high-rank games. */
+function assignPositions(ids){const C=byId(),list=(ids||[]).filter(id=>C[id]).slice(0,5);const out=['','','','',''];
+ const fit=(id,role)=>{if(!id)return 0;const d=info(id)||{pos:[]},i=(d.pos||[]).indexOf(POSITIONS[role]);const g=(metaRowAny(C[id].portrait,role)||{}).games||0;return (i<0?0:3-i)+Math.min(2,g/50);};
+ const smite=(arguments[1]||[]);let rest=list.slice();const j=rest.findIndex(id=>smite.includes(id));if(j>=0){out[1]=rest[j];rest.splice(j,1);}
+ const open=LANE_ORDER.map((r,i)=>i).filter(i=>!out[i]);let best=null;
+ const perm=(arr,k=0)=>{if(k===arr.length){let s=0;arr.forEach((id,n)=>{if(n<open.length)s+=fit(id,LANE_ORDER[open[n]]);});if(!best||s>best.s)best={s,a:arr.slice()};return;}for(let i=k;i<arr.length;i++){[arr[k],arr[i]]=[arr[i],arr[k]];perm(arr,k+1);[arr[k],arr[i]]=[arr[i],arr[k]];}};
+ while(rest.length<open.length)rest.push('');perm(rest);if(best)best.a.forEach((id,n)=>{if(n<open.length)out[open[n]]=id;});return out;}
+const API={assignPositions,gameOverview,LANE_ORDER,tierList,buildPath,nextBuy,enemyTeam,matchupItems,plainLabels,counters,buildAt,patchAlerts,powerSpikes,SPIKE_MINUTES,runePages,matchup,suggestBans,botDuo,suggestTeam,metaStrength,rank,itemPlan,metaFor,META_MIN_GAMES,duelAt,teamFit,plays,POSITIONS,LANE_MINUTES,TEAM_MINUTE};
 root.LabDraft=API;if(typeof module!=='undefined')module.exports=API;
 })(typeof window!=='undefined'?window:globalThis);

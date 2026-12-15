@@ -1,0 +1,8 @@
+# Live game lookup for League Build Lab. Deployed by the "Publish site" workflow when the Cloudflare secrets are set.
+name = "lbl-live"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[vars]
+ALLOWED_ORIGIN = "https://fluffynote.github.io"

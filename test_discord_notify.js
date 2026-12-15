@@ -3,6 +3,7 @@ const assert=require('assert');const N=require('./tools/discord_notify.js');cons
 const m=N.releaseMessage(notes,'0.3.3');assert(m&&m.includes(notes.current)&&m.includes('Open the site')&&m.length<=1900);
 assert(!/claude|chatgpt|openai|\bAI\b/i.test(m),'no assistant names in posts');
 assert.equal(N.releaseMessage(notes,notes.current),null,'no post when the version did not change');
+assert.equal(N.releaseMessage({current:'9.0.1',NOTES:[{version:'9.0.1',quiet:true,title:'x',notes:['y']}]},'9.0.0'),null,'quiet versions are not announced');
 const a={ready:true,patch:'16.25',prevPatch:'16.24',alerts:[{name:'Malphite',role:'top',notes:['Win rate up from 50% to 55%']}],wiki:[{name:'Zed'}]};
 const t=N.alertsMessage(a);assert(t.includes('Malphite')&&t.includes('16.25')&&t.includes('Zed'));
 assert.equal(N.alertsMessage({ready:false,alerts:[],wiki:[]}),null);
