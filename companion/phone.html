@@ -24,10 +24,24 @@ a.suggest{display:block;text-align:center;background:#1d2636;color:#e8edf5;borde
 .seg button{flex:1;border:0;border-radius:8px;padding:12px 6px;background:none;color:#c9d3e2;font:inherit;font-size:14px;font-weight:600}.seg button.on{background:#c8a85a;color:#14110a}
 .big.imp{background:#1f2a3c;color:#e8edf5;font-size:16px;padding:14px}.big.imp:disabled{opacity:.4}
 label.sw{display:flex;justify-content:space-between;align-items:center;padding:12px 0}label.sw input{width:22px;height:22px;flex:none;accent-color:#c8a85a}
+.lo{background:#111723;border-radius:14px;padding:12px;margin:14px 0}.lo h2{font-size:15px;margin:0 0 8px;color:#c8a85a}
+.lo h3{font-size:13px;color:#9aa7ba;margin:14px 0 6px;font-weight:600;text-transform:uppercase;letter-spacing:.05em}
+.slots{display:flex;gap:10px;align-items:center}.slot{border:2px solid #2a3242;background:none;border-radius:10px;padding:2px;color:#9aa7ba;font-size:11px;width:64px}
+.slot img,.sp img{width:100%;aspect-ratio:1;border-radius:7px;display:block}.slot.on{border-color:#c8a85a}
+.sps{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:6px;margin-top:8px}.sp{background:none;border:2px solid transparent;border-radius:9px;padding:2px;color:#c9d3e2;font-size:10px}.sp.on{border-color:#c8a85a}
+.pg{display:flex;align-items:center;gap:10px;background:#151c2a;border-radius:10px;padding:8px;margin:6px 0}.pg.cur{outline:2px solid #3ddc84}
+.pg img{width:34px;height:34px}.pg .tx{flex:1;min-width:0}.pg .tx b{display:block;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pg .tx span{font-size:12px;color:#9aa7ba}
+.pg button,.lo .act{border:0;border-radius:8px;padding:9px 11px;font:inherit;font-size:13px;font-weight:700;background:#c8a85a;color:#14110a}.pg button.alt{background:#1f2a3c;color:#e8edf5}
+.lo .act{display:block;width:100%;padding:13px;margin-top:10px;font-size:15px}.lo .act.alt{background:#1f2a3c;color:#e8edf5}
+.trees{display:flex;gap:6px}.trees button{flex:1;background:#151c2a;border:2px solid transparent;border-radius:9px;padding:4px}.trees button.on{border-color:#c8a85a}.trees img{width:28px;height:28px}
+.row{display:flex;gap:6px;justify-content:center;margin:6px 0}.rn{background:none;border:2px solid transparent;border-radius:50%;padding:2px;width:52px;height:52px;opacity:.4}.rn.on{opacity:1;border-color:#c8a85a}.rn img{width:100%;height:100%}
+.row.key .rn{width:60px;height:60px}.sh{flex:1;background:#151c2a;border:2px solid transparent;border-radius:9px;padding:8px 4px;color:#c9d3e2;font-size:12px}.sh.on{border-color:#c8a85a;color:#fff}
+.desc{font-size:13px;color:#c9d3e2;min-height:18px;margin:6px 0}
 </style></head><body>
 <h1>League Build Lab</h1>
 <div id="app"><p class="status">Connecting to your PC…</p></div>
 <p class="err" id="err"></p>
+<div class="lo" id="lo" hidden></div>
 <div id="opts" hidden>
  <div class="seg"><button id="mAuto">Import at lock-in</button><button id="mManual">Only when I press</button></div>
  <button class="big imp" id="impNow">Import runes, items and spells now</button>
@@ -39,7 +53,7 @@ const $=id=>document.getElementById(id);let champs={},ver='',st=null,chosen=0,qu
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 async function loadChamps(){try{const v=await (await fetch('https://ddragon.leagueoflegends.com/api/versions.json')).json();ver=v[0];
  const d=await (await fetch(`https://ddragon.leagueoflegends.com/cdn/${ver}/data/en_US/champion.json`)).json();
- for(const c of Object.values(d.data))champs[c.key]={id:c.id,name:c.name};}catch(e){}render();}
+ for(const c of Object.values(d.data))champs[c.key]={id:c.id,name:c.name};loadRunes();}catch(e){}render();}
 const icon=k=>champs[k]&&ver?`https://ddragon.leagueoflegends.com/cdn/${ver}/img/champion/${champs[k].id}.png`:'';
 const face=k=>icon(k)?`<img src="${icon(k)}" alt="${esc(champs[k].name)}">`:'';
 const nameOf=k=>champs[k]?champs[k].name:'Champion '+k;
@@ -52,7 +66,7 @@ function renderOpts(){const o=$('opts');if(!st||!st.connected){o.hidden=true;ret
  const s=st.select;$('impNow').disabled=!(s&&(s.mine||(s.action&&s.action.type==='pick'&&s.action.champion)));if(document.activeElement!==$('aa'))$('aa').checked=!!st.autoAccept;}
 $('mAuto').onclick=()=>setOpt('auto-import',1);$('mManual').onclick=()=>setOpt('auto-import',0);
 $('impNow').onclick=()=>{$('impMsg').textContent='Importing…';setOpt('import-now',1);};$('aa').onchange=e=>setOpt('auto-accept',e.target.checked);
-function render(){renderOpts();const a=$('app');if(!st){return}
+function render(){renderOpts();syncLo();const a=$('app');if(!st){return}
  if(!st.connected){a.innerHTML='<p class="status">Waiting for League to open on your PC…</p>';return}
  if(st.ready&&st.ready.state==='InProgress'){if(!buzzed&&navigator.vibrate)navigator.vibrate([300,150,300]);buzzed=true;
   const r=st.ready.response;a.innerHTML=r==='Accepted'?'<p class="status">Accepted ✓</p><p class="small">Waiting for the others…</p>':r==='Declined'?'<p class="status">Declined</p>':
@@ -77,6 +91,62 @@ function render(){renderOpts();const a=$('app');if(!st){return}
  const focused=document.activeElement&&document.activeElement.id==='q';a.innerHTML=h;
  const q=$('q');if(q){q.oninput=()=>{query=q.value;render()};if(focused){q.focus();q.setSelectionRange(q.value.length,q.value.length)}}
  a.querySelectorAll('.grid button').forEach(b=>b.onclick=()=>{chosen=Number(b.dataset.k);act('hover',chosen)});}
+
+// ---- Runes, spells and item set from the phone (champ select only; each change is a button you press) ----
+let lo=null,loChamp=-1,loMsg='',runes=[],ed=null,slot=-1,loBusy=false;
+const SPELL={1:['SummonerBoost','Cleanse'],3:['SummonerExhaust','Exhaust'],4:['SummonerFlash','Flash'],6:['SummonerHaste','Ghost'],7:['SummonerHeal','Heal'],11:['SummonerSmite','Smite'],12:['SummonerTeleport','Teleport'],13:['SummonerMana','Clarity'],14:['SummonerDot','Ignite'],21:['SummonerBarrier','Barrier'],32:['SummonerSnowball','Mark']};
+const SHARDS=[[[5008,'Adaptive'],[5005,'Attack speed'],[5007,'Ability haste']],[[5008,'Adaptive'],[5010,'Move speed'],[5001,'Health scaling']],[[5011,'Health'],[5013,'Tenacity'],[5001,'Health scaling']]];
+const spellIcon=id=>SPELL[id]&&ver?`<img src="https://ddragon.leagueoflegends.com/cdn/${ver}/img/spell/${SPELL[id][0]}.png" alt="">`:'';
+const tree=id=>runes.find(t=>t.id===id);const perk=id=>{for(const t of runes)for(const sl of t.slots)for(const r of sl.runes)if(r.id===id)return r;return null};
+const rimg=o=>o?`<img src="https://ddragon.leagueoflegends.com/cdn/img/${esc(o.icon)}" alt="">`:'';
+async function loadRunes(){try{runes=await (await fetch(`https://ddragon.leagueoflegends.com/cdn/${ver}/data/en_US/runesReforged.json`)).json();}catch(e){}renderLo();}
+async function fetchLo(){try{const r=await fetch('loadout',{cache:'no-store'});const b=await r.json();lo=b.error?null:b;}catch(e){lo=null}renderLo();}
+async function loPost(path,body){if(loBusy)return;loBusy=true;loMsg='Working…';renderLo();
+ try{const r=await fetch(path,{method:'POST',body:body?JSON.stringify(body):undefined});const b=await r.json();loMsg=b.error||b.ok||'';}catch(e){loMsg='Could not reach your PC.'}
+ loBusy=false;await fetchLo();}
+function syncLo(){const s=st&&st.select,c=s?(s.mine||(s.action&&s.action.type==='pick'&&s.action.champion)||0):0;
+ if(!s){$('lo').hidden=true;lo=null;loChamp=-1;ed=null;return}
+ if(c!==loChamp){loChamp=c;ed=null;loMsg='';fetchLo();}}
+function pageRow(p,own){const k=perk(p.perks[0]),sub=tree(p.sub);
+ return `<div class="pg ${p.current?'cur':''}">${rimg(k)}${rimg(sub)}<div class="tx"><b>${esc(p.name)}</b><span>${esc(p.note||(p.current?'In use now':''))}</span></div>
+ ${own?(p.current?'':`<button data-use="${p.id}">Use</button>`):`<button data-sug="${esc(JSON.stringify(p))}">Use</button>`}<button class="alt" data-edit="${esc(JSON.stringify(p))}">Change</button></div>`}
+function editor(){if(!runes.length)return '<p class="small">Loading runes…</p>';const P=tree(ed.primary),S=tree(ed.sub);
+ let h=`<h3>Main tree</h3><div class="trees">${runes.map(t=>`<button class="${t.id===ed.primary?'on':''}" data-pt="${t.id}">${rimg(t)}</button>`).join('')}</div>`;
+ if(P)P.slots.forEach((sl,i)=>{h+=`<div class="row ${i?'':'key'}">${sl.runes.map(r=>`<button class="rn ${ed.perks[i]===r.id?'on':''}" data-p="${i}:${r.id}">${rimg(r)}</button>`).join('')}</div>`});
+ h+=`<h3>Second tree</h3><div class="trees">${runes.filter(t=>t.id!==ed.primary).map(t=>`<button class="${t.id===ed.sub?'on':''}" data-st="${t.id}">${rimg(t)}</button>`).join('')}</div>`;
+ if(S)S.slots.slice(1).forEach(sl=>{h+=`<div class="row">${sl.runes.map(r=>`<button class="rn ${ed.second.includes(r.id)?'on':''}" data-s="${r.id}">${rimg(r)}</button>`).join('')}</div>`});
+ h+='<h3>Shards</h3>'+SHARDS.map((row,i)=>`<div class="row">${row.map(([id,n])=>`<button class="sh ${ed.shards[i]===id?'on':''}" data-sh="${i}:${id}">${n}</button>`).join('')}</div>`).join('');
+ const done=ed.perks.every(x=>x)&&ed.second.length===2&&ed.shards.every(x=>x);
+ h+=`<p class="desc" id="rdesc"></p><button class="act" data-save ${done?'':'disabled'}>Use this page</button><button class="act alt" data-cancel>Cancel</button>`;return h}
+function startEdit(p){loMsg="";ed=p?{name:p.name,primary:p.primary,sub:p.sub,perks:p.perks.slice(0,4),second:p.perks.slice(4,6),shards:p.perks.slice(6,9)}:
+ {name:'',primary:(runes[0]||{}).id,sub:(runes[1]||{}).id,perks:[0,0,0,0],second:[],shards:[5008,5008,5011]};renderLo();$('lo').scrollIntoView({behavior:'smooth'});}
+function rowOf(t,id){if(!t)return -1;return t.slots.findIndex(sl=>sl.runes.some(r=>r.id===id))}
+function renderLo(){const el=$('lo');if(!lo||!st||!st.select){el.hidden=true;return}el.hidden=false;
+ if(!lo.champion){el.innerHTML='<h2>Runes and spells</h2><p class="small">Choose a champion to change runes, spells and the item set here.</p>';return}
+ const spells=lo.mode==='ARAM'?[4,14,7,3,21,1,6,13,32]:lo.mode==='CLASSIC'?[4,14,12,7,3,21,1,6,11]:Object.keys(SPELL).map(Number);
+ let h=`<h2>Runes and spells · ${esc(nameOf(lo.champion))}</h2><p class="small">${esc(loMsg)}</p>`;
+ if(ed){el.innerHTML=h+editor();bindLo();return}
+ h+=`<h3>Summoner spells</h3><div class="slots">${[0,1].map(i=>`<button class="slot ${slot===i?'on':''}" data-slot="${i}">${spellIcon(lo.spells[i])}${'DF'[i]}</button>`).join('')}<span class="small">${slot<0?'Tap D or F to change it':'Now tap a spell'}</span></div>`;
+ if(slot>=0)h+=`<div class="sps">${spells.map(id=>`<button class="sp ${lo.spells[slot]===id?'on':''}" data-spell="${id}">${spellIcon(id)}${SPELL[id][1]}</button>`).join('')}</div>`;
+ h+=`<h3>Suggested runes</h3>${lo.suggested.length?lo.suggested.map(p=>pageRow(p,false)).join(''):'<p class="small">No suggestion for this champion yet.</p>'}`;
+ h+=`<h3>Your rune pages</h3>${lo.pages.map(p=>pageRow(p,true)).join('')||'<p class="small">No pages yet.</p>'}<button class="act alt" data-new>Make a new page</button>`;
+ h+=`<h3>Item set</h3><button class="act alt" data-items>Add the suggested item set</button>`;
+ el.innerHTML=h;bindLo();}
+function bindLo(){const el=$('lo'),on=(sel,f)=>el.querySelectorAll(sel).forEach(b=>b.onclick=()=>f(b));
+ on('[data-slot]',b=>{const i=Number(b.dataset.slot);slot=slot===i?-1:i;renderLo()});
+ on('[data-spell]',b=>{const id=Number(b.dataset.spell),s=lo.spells.slice();const o=1-slot;if(s[o]===id)s[o]=s[slot];s[slot]=id;slot=-1;loPost(`spells?d=${s[0]}&f=${s[1]}`)});
+ on('[data-use]',b=>loPost('runes',{id:Number(b.dataset.use)}));
+ on('[data-sug]',b=>{const p=JSON.parse(b.dataset.sug);loPost('runes',{name:p.name,primary:p.primary,sub:p.sub,perks:p.perks})});
+ on('[data-edit]',b=>startEdit(JSON.parse(b.dataset.edit)));on('[data-new]',()=>startEdit(null));
+ on('[data-items]',()=>loPost('items'));on('[data-cancel]',()=>{ed=null;renderLo()});
+ on('[data-pt]',b=>{const t=Number(b.dataset.pt);if(t===ed.primary)return;ed.primary=t;ed.perks=[0,0,0,0];if(ed.sub===t){ed.sub=(runes.find(x=>x.id!==t)||{}).id;ed.second=[]}renderLo()});
+ on('[data-st]',b=>{const t=Number(b.dataset.st);if(t!==ed.sub){ed.sub=t;ed.second=[]}renderLo()});
+ on('[data-p]',b=>{const [i,id]=b.dataset.p.split(':').map(Number);ed.perks[i]=id;desc(id)});
+ on('[data-s]',b=>{const id=Number(b.dataset.s),S=tree(ed.sub),r=rowOf(S,id);if(ed.second.includes(id))return desc(id);
+  const same=ed.second.findIndex(x=>rowOf(S,x)===r);if(same>=0)ed.second[same]=id;else{ed.second.push(id);if(ed.second.length>2)ed.second.shift()}desc(id)});
+ on('[data-sh]',b=>{const [i,id]=b.dataset.sh.split(':').map(Number);ed.shards[i]=id;renderLo()});
+ on('[data-save]',()=>{const name=ed.name||nameOf(lo.champion);const body={name,primary:ed.primary,sub:ed.sub,perks:ed.perks.concat(ed.second,ed.shards)};ed=null;loPost('runes',body)});}
+function desc(id){renderLo();const r=perk(id),d=$('rdesc');if(d&&r)d.innerHTML='<b>'+esc(r.name)+'</b>: '+esc(String(r.shortDesc||'').replace(/<[^>]*>/g,''));}
 let timer=null;
 async function poll(once){try{const r=await fetch('state',{cache:'no-store'});st=await r.json();$('err').textContent='';}catch(e){$('err').textContent='Can’t reach your PC. Is it on, with the app running, on the same Wi-Fi?';}
  if(!(document.activeElement&&document.activeElement.id==='q'&&st&&st.select&&st.select.action))render();

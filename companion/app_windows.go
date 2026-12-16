@@ -58,7 +58,7 @@ var (
 	settings     = Settings{AutoOpen: true, StartWithWindows: true}
 	current      Account
 	currentPhase string
-	version      = "0.8.0" // set from the release tag when built by the workflow
+	version      = "0.9.0" // set from the release tag when built by the workflow
 	mutex        windows.Handle
 	hub          = NewHub()
 	liveClient   *Client
@@ -71,6 +71,11 @@ func autoPick() bool   { return settings.AutoPick == nil || *settings.AutoPick }
 func autoImport() bool { return settings.AutoImport == nil || *settings.AutoImport }
 
 var (
+	metaMu      sync.Mutex
+	suggestMu   sync.Mutex
+	suggestKey  string
+	suggestAt   time.Time
+	suggestOut  []RunePage
 	metaCache   [2]string
 	metaFetched time.Time
 	lastImport  string
@@ -84,15 +89,80 @@ func planFor(cs ChampSelect) (SitePlan, bool) {
 		return p, true
 	}
 	log.Print("import: no site tab answered, using the site's high-rank builds")
+	m, k, ok := metaData()
+	if !ok {
+		return SitePlan{}, false
+	}
+	return MetaPlan(m, k, cs.Mine, cs.Role)
+}
+
+// metaData is the site's high-rank data (fetched at most every 6 hours).
+func metaData() (string, string, bool) {
+	metaMu.Lock()
+	defer metaMu.Unlock()
 	if time.Since(metaFetched) > 6*time.Hour || metaCache[0] == "" {
 		m, err1 := fetchText(site() + "data/meta_builds.js")
 		k, err2 := fetchText(site() + "data/champion_keys.js")
 		if err1 != nil || err2 != nil {
-			return SitePlan{}, false
+			return "", "", false
 		}
 		metaCache, metaFetched = [2]string{m, k}, time.Now()
 	}
-	return MetaPlan(metaCache[0], metaCache[1], cs.Mine, cs.Role)
+	return metaCache[0], metaCache[1], true
+}
+
+// suggestRunes lists rune pages for the phone: this draft's page first, then high-rank pages.
+// Kept for a minute per draft so opening the list again is quick.
+func suggestRunes(cs ChampSelect) []RunePage {
+	key := fmt.Sprint(cs.Mine, cs.Role, cs.Allies, cs.Enemies)
+	suggestMu.Lock()
+	if key == suggestKey && time.Since(suggestAt) < time.Minute {
+		out := suggestOut
+		suggestMu.Unlock()
+		return out
+	}
+	suggestMu.Unlock()
+	var out []RunePage
+	if p, ok := planFor(cs); ok && p.Runes != nil {
+		note := "The site's page for this champion"
+		if p.BasedOnEnemies {
+			note = "Picked for this draft"
+		}
+		name := p.Name
+		if rn := roleName[p.Role]; rn != "" {
+			name += " " + rn
+		}
+		out = append(out, RunePage{Name: name, Primary: p.Runes.Primary, Sub: p.Runes.Sub, Perks: p.Runes.Perks, Note: note})
+	}
+	if m, k, ok := metaData(); ok {
+		out = append(out, MetaRunes(m, k, cs.Mine, cs.Role)...)
+	}
+	suggestMu.Lock()
+	suggestKey, suggestAt, suggestOut = key, time.Now(), out
+	suggestMu.Unlock()
+	return out
+}
+
+// importItemsOnly puts just the item set for this draft into the client.
+func importItemsOnly(cs ChampSelect) (string, error) {
+	mu.Lock()
+	c := liveClient
+	mu.Unlock()
+	if c == nil {
+		return "", errNoClient
+	}
+	p, ok := planFor(cs)
+	if !ok || len(p.Items) == 0 {
+		return "", errors.New("no item set for this champion yet")
+	}
+	label := p.Name
+	if rn := roleName[p.Role]; rn != "" {
+		label += " " + rn
+	}
+	if err := importItems(c, label, p); err != nil {
+		return "", errors.New("item set: " + err.Error())
+	}
+	return "Item set added: open the shop in game to see it.", nil
 }
 
 func runImport(c *Client, cs ChampSelect) string {
@@ -167,7 +237,7 @@ func startPhone() {
 	p := &Phone{Token: settings.PhoneToken, Site: site, Client: func() *Client { mu.Lock(); defer mu.Unlock(); return liveClient },
 		Settings: func() (bool, bool) { mu.Lock(); defer mu.Unlock(); return autoImport(), settings.AutoAccept },
 		Tips:     func() []Tip { mu.Lock(); defer mu.Unlock(); return currentTips },
-		Do:       panelDo}
+		Do:       panelDo, Suggest: suggestRunes, Items: importItemsOnly}
 	mu.Unlock()
 	go func() {
 		srv := &http.Server{Addr: fmt.Sprintf(":%d", phonePort), Handler: p, ReadHeaderTimeout: 5 * time.Second}

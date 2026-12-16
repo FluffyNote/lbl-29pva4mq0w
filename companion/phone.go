@@ -43,6 +43,9 @@ type Phone struct {
 	Settings func() (autoImport, autoAccept bool)
 	Tips     func() []Tip
 	Do       func(what string, on bool) (string, error)
+	// Optional: suggested rune pages for this draft, and putting the suggested item set in.
+	Suggest func(cs ChampSelect) []RunePage
+	Items   func(cs ChampSelect) (string, error)
 }
 
 // PhoneState is what the phone page shows.
@@ -250,6 +253,14 @@ func (p *Phone) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case sub == "state" && r.Method == http.MethodGet:
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(p.state())
+	case sub == "loadout" && r.Method == http.MethodGet:
+		p.serveLoadout(w, r, sub)
+	case r.Method == http.MethodPost && (sub == "runes" || sub == "spells" || sub == "items"):
+		if o := r.Header.Get("Origin"); o != "" && o != "http://"+r.Host {
+			http.Error(w, "forbidden", http.StatusForbidden)
+			return
+		}
+		p.serveLoadout(w, r, sub)
 	case r.Method == http.MethodPost && sub == "do" && p.Do != nil:
 		if o := r.Header.Get("Origin"); o != "" && o != "http://"+r.Host {
 			http.Error(w, "forbidden", http.StatusForbidden)

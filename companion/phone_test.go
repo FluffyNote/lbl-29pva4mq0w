@@ -2,9 +2,12 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -32,9 +35,15 @@ func (f *fakeLCU) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case "/lol-matchmaking/v1/ready-check":
 		w.Write([]byte(`{"state":"InProgress","playerResponse":"None","timer":3}`))
 	case "/lol-champ-select/v1/session":
-		w.Write([]byte(`{"localPlayerCellId":1,"myTeam":[{"cellId":0,"championId":103,"assignedPosition":"middle"},{"cellId":1,"championId":0,"assignedPosition":"top"}],
+		w.Write([]byte(`{"localPlayerCellId":1,"myTeam":[{"cellId":0,"championId":103,"assignedPosition":"middle"},{"cellId":1,"championId":0,"championPickIntent":86,"spell1Id":4,"spell2Id":12,"assignedPosition":"top"}],
 		"theirTeam":[{"championId":122}],"bans":{"myTeamBans":[238],"theirTeamBans":[]},"timer":{"adjustedTimeLeftInPhase":21500,"phase":"BAN_PICK"},
 		"actions":[[{"id":7,"actorCellId":1,"type":"ban","completed":true,"championId":238}],[{"id":9,"actorCellId":1,"type":"pick","isInProgress":true,"completed":false,"championId":0}]]}`))
+	case "/lol-gameflow/v1/session":
+		w.Write([]byte(`{"gameData":{"queue":{"gameMode":"CLASSIC"}}}`))
+	case "/lol-perks/v1/pages":
+		w.Write([]byte(`[{"id":11,"name":"Mine","primaryStyleId":8000,"subStyleId":8400,"selectedPerkIds":[8010,9111,9104,8299,8444,8451,5008,5008,5011],"current":true,"isEditable":true,"isDeletable":true},
+		{"id":12,"name":"LBL: Garen Top","primaryStyleId":8000,"subStyleId":8400,"selectedPerkIds":[8010,9111,9104,8299,8444,8451,5008,5008,5011],"isEditable":true,"isDeletable":true},
+		{"id":13,"name":"Broken","selectedPerkIds":[]}]`))
 	case "/lol-champ-select/v1/pickable-champion-ids":
 		w.Write([]byte(`[86,122,54]`))
 	default:
@@ -119,4 +128,144 @@ func TestPairOnlyOnThisPC(t *testing.T) {
 	if w.Code != 200 || !strings.Contains(w.Body.String(), "phone") {
 		t.Fatal(w.Code)
 	}
+}
+
+func TestPhoneLoadout(t *testing.T) {
+	f := &fakeLCU{phase: "ChampSelect"}
+	lcu := httptest.NewTLSServer(f)
+	t.Cleanup(lcu.Close)
+	var asked ChampSelect
+	p := &Phone{Token: NewPhoneToken(), Client: func() *Client { return newClientURL(lcu.URL, "pw") }, Site: func() string { return "https://x.test/" },
+		Suggest: func(cs ChampSelect) []RunePage {
+			asked = cs
+			pg := RunePage{Name: "Garen Top", Primary: 8000, Sub: 8400, Perks: []int{8010, 9111, 9104, 8299, 8444, 8451, 5008, 5008, 5011}}
+			return []RunePage{pg, pg, {Name: "half", Perks: []int{1}}}
+		},
+		Items: func(cs ChampSelect) (string, error) { return "items for " + strconv.Itoa(cs.Mine), nil }}
+	srv := httptest.NewServer(p)
+	t.Cleanup(srv.Close)
+	base := srv.URL + "/p/" + p.Token + "/"
+
+	var lo Loadout
+	r, _ := http.Get(base + "loadout")
+	json.NewDecoder(r.Body).Decode(&lo)
+	if lo.Champion != 86 || lo.Role != "top" || lo.Mode != "CLASSIC" || lo.Spells != [2]int{4, 12} || asked.Mine != 86 {
+		t.Fatalf("%+v", lo)
+	}
+	if len(lo.Suggested) != 1 || len(lo.Pages) != 2 || !lo.Pages[0].Current {
+		t.Fatalf("duplicates and broken pages are left out: %+v", lo)
+	}
+	post := func(path, body string) int {
+		r, _ := http.Post(base+path, "application/json", strings.NewReader(body))
+		return r.StatusCode
+	}
+	if post("spells?d=4&f=4", "") != 409 || post("spells?d=4&f=99", "") != 409 {
+		t.Fatal("bad spells are refused")
+	}
+	if post("runes", `{"name":"x","primary":8000,"sub":8400,"perks":[1,2]}`) != 409 {
+		t.Fatal("a half page is refused")
+	}
+	f.calls = nil
+	if post("spells?d=14&f=4", "") != 200 || post("runes", `{"id":11}`) != 200 ||
+		post("runes", `{"name":"Garen Top","primary":8000,"sub":8400,"perks":[8010,9111,9104,8299,8444,8451,5008,5008,5011]}`) != 200 || post("items", "") != 200 {
+		t.Fatal("loadout actions")
+	}
+	want := []string{
+		`PATCH /lol-champ-select/v1/session/my-selection {"spell1Id":14,"spell2Id":4}`,
+		`PUT /lol-perks/v1/currentpage 11`,
+		`DELETE /lol-perks/v1/pages/12 `,
+		`POST /lol-perks/v1/pages {"current":true,"name":"LBL: Garen Top","primaryStyleId":8000,"selectedPerkIds":[8010,9111,9104,8299,8444,8451,5008,5008,5011],"subStyleId":8400}`,
+	}
+	got := strings.Join(f.calls, "\n")
+	if got != strings.Join(want, "\n") {
+		t.Fatalf("%s", got)
+	}
+	req, _ := http.NewRequest("POST", base+"spells?d=14&f=4", nil)
+	req.Header.Set("Origin", "http://evil.example")
+	if r, _ := http.DefaultClient.Do(req); r.StatusCode != 403 {
+		t.Fatal("other pages may not change runes")
+	}
+}
+
+func TestMetaRunes(t *testing.T) {
+	keys := `(function(root){const KEYS={"86":"Garen"};root.K=KEYS})(this);`
+	meta := `(function(root){const META={"builds":{"Garen":{"top":{"games":40,"runes":[["8000:8010,9111,9104,8299|8400:8444,8451|5008,5008,5011",60,24],["bad",10,1]]},"mid":{"games":6,"runes":[["8000:8010,9111,9104,8299|8100:8143,8135|5008,5008,5011",50,3]]},"jungle":{"games":1,"runes":[["8000:8010,9111,9104,8299|8100:8143,8135|5008,5008,5011",100,1]]}}}};root.M=META})(this);`
+	got := MetaRunes(meta, keys, 86, "top")
+	if len(got) != 2 || got[0].Sub != 8400 || got[0].Note != "High-rank Top, 60% of games" || got[1].Note != "High-rank Mid, 50% of games" {
+		t.Fatalf("%+v", got)
+	}
+}
+
+// A League client in champ select that remembers rune pages and spells, for looking at the phone page.
+type demoLCU struct {
+	mu      sync.Mutex
+	spells  [2]int
+	pages   []map[string]any
+	current int64
+	next    int64
+}
+
+func (d *demoLCU) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	b, _ := io.ReadAll(r.Body)
+	switch {
+	case r.URL.Path == "/lol-gameflow/v1/gameflow-phase":
+		w.Write([]byte(`"ChampSelect"`))
+	case r.URL.Path == "/lol-gameflow/v1/session":
+		w.Write([]byte(`{"gameData":{"queue":{"gameMode":"CLASSIC"}}}`))
+	case r.URL.Path == "/lol-champ-select/v1/session" && r.Method == "GET":
+		fmt.Fprintf(w, `{"localPlayerCellId":1,"myTeam":[{"cellId":0,"championId":103,"assignedPosition":"middle"},{"cellId":1,"championId":86,"spell1Id":%d,"spell2Id":%d,"assignedPosition":"top"}],
+		"theirTeam":[{"championId":122}],"bans":{"myTeamBans":[],"theirTeamBans":[]},"timer":{"adjustedTimeLeftInPhase":31500,"phase":"FINALIZATION"},
+		"actions":[[{"id":9,"actorCellId":1,"type":"pick","completed":true,"championId":86}]]}`, d.spells[0], d.spells[1])
+	case r.URL.Path == "/lol-champ-select/v1/session/my-selection":
+		var s map[string]int
+		json.Unmarshal(b, &s)
+		d.spells = [2]int{s["spell1Id"], s["spell2Id"]}
+	case r.URL.Path == "/lol-perks/v1/pages" && r.Method == "GET":
+		for _, p := range d.pages {
+			p["current"] = p["id"] == d.current
+		}
+		json.NewEncoder(w).Encode(d.pages)
+	case r.URL.Path == "/lol-perks/v1/pages" && r.Method == "POST":
+		var p map[string]any
+		json.Unmarshal(b, &p)
+		d.next++
+		p["id"], p["isEditable"], p["isDeletable"] = d.next, true, true
+		d.current = d.next
+		d.pages = append(d.pages, p)
+	case strings.HasPrefix(r.URL.Path, "/lol-perks/v1/pages/") && r.Method == "DELETE":
+		id, _ := strconv.ParseInt(strings.TrimPrefix(r.URL.Path, "/lol-perks/v1/pages/"), 10, 64)
+		kept := d.pages[:0]
+		for _, p := range d.pages {
+			if p["id"] != id {
+				kept = append(kept, p)
+			}
+		}
+		d.pages = kept
+	case r.URL.Path == "/lol-perks/v1/currentpage":
+		json.Unmarshal(b, &d.current)
+	default:
+		w.WriteHeader(404)
+	}
+}
+
+// LBL_PHONE_DEMO=1 go test -run TestPhoneDemo serves the phone page on 127.0.0.1:47899/p/<32 zeros>/.
+func TestPhoneDemo(t *testing.T) {
+	if os.Getenv("LBL_PHONE_DEMO") == "" {
+		t.Skip("demo only")
+	}
+	d := &demoLCU{spells: [2]int{4, 12}, next: 2, current: 1, pages: []map[string]any{
+		{"id": int64(1), "name": "My Garen", "primaryStyleId": 8000, "subStyleId": 8400, "selectedPerkIds": []int{8010, 9111, 9104, 8299, 8444, 8451, 5008, 5008, 5011}, "isEditable": true},
+		{"id": int64(2), "name": "Phase Rush", "primaryStyleId": 8200, "subStyleId": 8400, "selectedPerkIds": []int{8230, 8226, 8210, 8237, 8444, 8451, 5008, 5008, 5011}, "isEditable": true},
+	}}
+	lcu := httptest.NewTLSServer(d)
+	defer lcu.Close()
+	meta := RunePage{Name: "Garen Top", Primary: 8010 - 10, Sub: 8300, Perks: []int{8010, 9111, 9104, 8299, 8304, 8347, 5005, 5008, 5011}, Note: "High-rank Top, 40% of games"}
+	p := &Phone{Token: strings.Repeat("0", 32), Client: func() *Client { return newClientURL(lcu.URL, "pw") }, Site: func() string { return "https://x.test/" },
+		Suggest: func(cs ChampSelect) []RunePage {
+			return []RunePage{{Name: "Garen Top", Primary: 8000, Sub: 8400, Perks: []int{8010, 9111, 9104, 8299, 8444, 8451, 5008, 5008, 5011}, Note: "Picked for this draft"}, meta}
+		},
+		Items: func(cs ChampSelect) (string, error) { return "Item set added: open the shop in game to see it.", nil }}
+	http.ListenAndServe("127.0.0.1:47899", p)
 }
