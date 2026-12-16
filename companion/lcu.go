@@ -191,14 +191,18 @@ func SiteRegion(s string) string {
 }
 
 // SiteURL builds the link that opens the site with the Riot ID already filled in.
-// open is "game" (Find my game) or "games" (My games).
-func SiteURL(site string, a Account, open string) string {
+// open is "game" (Find my game) or "games" (My games). lanes (optional) is your team's
+// positions from champ select, "bot:18,mid:103", so the site places your team exactly.
+func SiteURL(site string, a Account, open string, lanes ...string) string {
 	// Fixed order so links read the same every time: me, region, open.
 	parts := []string{"me=" + url.QueryEscape(a.RiotID())}
 	if a.Region != "" {
 		parts = append(parts, "region="+a.Region)
 	}
 	parts = append(parts, "open="+open)
+	if len(lanes) > 0 && lanes[0] != "" {
+		parts = append(parts, "you="+lanes[0])
+	}
 	return strings.TrimRight(site, "/#") + "/#" + strings.Join(parts, "&")
 }
 

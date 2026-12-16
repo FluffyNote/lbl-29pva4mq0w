@@ -1,0 +1,56 @@
+package main
+
+import (
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+)
+
+const sampleLive = `[
+ {"rawChampionName":"game_character_displayname_Tristana","position":"BOTTOM","team":"ORDER","riotId":"Fluffy#TR1","summonerSpells":{"summonerSpellOne":{"rawDescription":"GeneratedTip_SummonerSpell_SummonerFlash_Description"},"summonerSpellTwo":{"rawDescription":"GeneratedTip_SummonerSpell_SummonerHeal_Description"}}},
+ {"rawChampionName":"game_character_displayname_Yone","position":"MIDDLE","team":"ORDER","riotId":"A#1"},
+ {"rawChampionName":"game_character_displayname_Mel","position":"BOTTOM","team":"CHAOS","riotId":"B#1"},
+ {"rawChampionName":"game_character_displayname_Ezreal","position":"TOP","team":"CHAOS","riotId":"C#1"},
+ {"rawChampionName":"game_character_displayname_Yasuo","position":"MIDDLE","team":"CHAOS","riotId":"D#1"},
+ {"rawChampionName":"game_character_displayname_LeeSin","position":"","team":"CHAOS","riotId":"E#1","summonerSpells":{"summonerSpellOne":{"rawDescription":"GeneratedTip_SummonerSpell_SummonerSmite_Description"},"summonerSpellTwo":{"rawDescription":"x"}}},
+ {"rawChampionName":"game_character_displayname_Lux","position":"","team":"CHAOS","riotId":"F#1"}]`
+
+func TestLaneHints(t *testing.T) {
+	var ps []livePlayer
+	if err := json.Unmarshal([]byte(sampleLive), &ps); err != nil {
+		t.Fatal(err)
+	}
+	you, them, ok := LaneHints(ps, "fluffy#tr1")
+	if !ok || you["Tristana"] != "bot" || you["Yone"] != "mid" || them["Mel"] != "bot" || them["Ezreal"] != "top" || them["LeeSin"] != "jungle" || them["Lux"] != "" {
+		t.Fatalf("%v %v", you, them)
+	}
+	if got := LanesHash(you, them); got != "#lanes=1&you=mid:Yone,bot:Tristana&them=top:Ezreal,jungle:LeeSin,mid:Yasuo,bot:Mel" {
+		t.Fatal(got)
+	}
+	if _, _, ok := LaneHints(ps, "Someone#ELSE"); ok {
+		t.Fatal("not in this game")
+	}
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/liveclientdata/playerlist" {
+			w.Write([]byte(sampleLive))
+			return
+		}
+		w.WriteHeader(404)
+	}))
+	defer srv.Close()
+	if got, err := livePlayers(srv.URL); err != nil || len(got) != 7 {
+		t.Fatal(err, len(got))
+	}
+}
+
+func TestTeamFromSelect(t *testing.T) {
+	cs := ChampSelect{Role: "bot", Mine: 18, Allies: []int{103, 64, 8}, AllyRoles: []string{"mid", "jungle", ""}}
+	if got := TeamFromSelect(cs); got != "jungle:64,mid:103,bot:18" {
+		t.Fatal(got)
+	}
+	a := Account{GameName: "Fluffy", TagLine: "TR1", Region: "tr1"}
+	if got := SiteURL("https://x.test/", a, "game", TeamFromSelect(cs)); got != "https://x.test/#me=Fluffy%23TR1&region=tr1&open=game&you=jungle:64,mid:103,bot:18" {
+		t.Fatal(got)
+	}
+}

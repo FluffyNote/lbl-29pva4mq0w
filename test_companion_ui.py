@@ -118,3 +118,32 @@ with sync_playwright() as p:
     assert not errors,errors
     ctx.close();b.close()
 print('test_companion_ui (after lock-in): ok')
+
+# Lanes: off-meta picks (enemy Mel bot, Ezreal top, Yasuo mid). Your team comes from champ select; theirs from the live game.
+with sync_playwright() as p:
+    b=p.chromium.launch(headless=True,executable_path=(os.environ.get('CHROMIUM_PATH') or None),args=['--no-sandbox','--disable-gpu'])
+    ctx=b.new_context(viewport={'width':1280,'height':900},service_workers='block');pg=ctx.new_page();errors=[];pg.on('pageerror',lambda e:errors.append(str(e)))
+    pg.add_init_script("localStorage.setItem('lbl:mode','simple');localStorage.setItem('lbl:tour','1');window.__LAB_COMPANION_TEST__=1;")
+    P=lambda k,smite=False,you=False:{'championId':k,'smite':smite,'you':you}
+    game={'inGame':True,'team':'blue','minutes':0,'teams':{'blue':[P(18,you=True),P(777),P(86),P(64,True),P(412)],'red':[P(800),P(81),P(157),P(121,True),P(99)]}}
+    pg.route('https://lbl-live.fluffynote.workers.dev/**',lambda r:r.fulfill(status=200,headers={'Access-Control-Allow-Origin':'*','Content-Type':'application/json'},body=json.dumps(game)))
+    state={'n':0}
+    def app(route):
+        state['n']+=1;u=route.request.url
+        body={'seq':100} if 'after=0' in u else ({'seq':101,'hash':'#lanes=1&you=bot:Tristana,mid:Yone&them=top:Ezreal,jungle:Khazix,mid:Yasuo,bot:Mel,support:Lux'} if state['n']==2 else {'seq':101})
+        route.fulfill(status=200,headers={'Access-Control-Allow-Origin':'*','Content-Type':'application/json'},body=json.dumps(body))
+    pg.route('http://127.0.0.1:47811/**',app)
+    # Your team from champ select: Tristana bot, Yone mid, Garen top, Lee Sin jungle, Thresh support.
+    pg.goto(URL+'#me=Fluffy%23TR1&region=tr1&open=game&you=top:86,jungle:64,mid:777,bot:18,support:412');pg.wait_for_function('!!window.__LAB_TEST__',timeout=30000)
+    pg.wait_for_function("(JSON.parse(localStorage.getItem('lbl:enemyTeam')||'{}').you||[]).some(Boolean)",timeout=30000)
+    d=json.loads(pg.evaluate("localStorage.getItem('lbl:enemyTeam')"))
+    assert d['you']==['garen','leesin','yone','tristana','thresh'],d['you']
+    assert d['live']['youIdx']==3,d['live']
+    # Then the live game's positions correct their team.
+    pg.wait_for_function("JSON.parse(localStorage.getItem('lbl:enemyTeam')).enemies[3]==='mel'",timeout=30000)
+    d=json.loads(pg.evaluate("localStorage.getItem('lbl:enemyTeam')"))
+    assert d['enemies']==['ezreal','khazix','yasuo','mel','lux'],d['enemies']
+    assert d['you'][3]=='tristana' and d['live']['youIdx']==3
+    assert not errors,errors
+    ctx.close();b.close()
+print('test_companion_ui (lanes): ok')

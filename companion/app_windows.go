@@ -57,7 +57,7 @@ var (
 	settings     = Settings{AutoOpen: true, StartWithWindows: true}
 	current      Account
 	currentPhase string
-	version      = "0.6.0" // set from the release tag when built by the workflow
+	version      = "0.7.0" // set from the release tag when built by the workflow
 	mutex        windows.Handle
 	hub          = NewHub()
 	liveClient   *Client
@@ -579,6 +579,8 @@ func watch(status *systray.MenuItem) {
 	lastText := ""
 	imported := 0 // champion imported in this champ select
 	lastPhase, lastPickLog, accepted := "-", "", false
+	var lastSelect *ChampSelect // your team's positions from the last champ select
+	sentLanes := ""             // the live-game lanes last sent to the site tab
 	setStatus := func(text, tip string) {
 		if text != lastText {
 			status.SetTitle(text)
@@ -655,8 +657,27 @@ func watch(status *systray.MenuItem) {
 
 		if snap.Phase != lastPhase {
 			log.Printf("phase: %q", snap.Phase)
+			if snap.Phase == "ChampSelect" || snap.Phase == "Lobby" || snap.Phase == "Matchmaking" {
+				lastSelect = nil
+			}
 			lastPhase = snap.Phase
 			accepted = false
+			sentLanes = ""
+		}
+		if snap.Pick != nil {
+			cs := *snap.Pick
+			lastSelect = &cs
+		}
+		// In game: the game's own live data has both teams' positions; correct the site tab with them.
+		if snap.Phase == "InProgress" && snap.Connected {
+			if ps, err := livePlayers("https://127.0.0.1:2999"); err == nil {
+				if you, them, ok := LaneHints(ps, snap.Account.RiotID()); ok {
+					if h := LanesHash(you, them); h != sentLanes && hub.Publish(h) {
+						sentLanes = h
+						log.Printf("lanes from the live game: %d of yours, %d of theirs", len(you), len(them))
+					}
+				}
+			}
 		}
 		if snap.Phase == "ReadyCheck" && !accepted && autoAcceptOn() {
 			var rc struct {
@@ -696,7 +717,14 @@ func watch(status *systray.MenuItem) {
 		case "team":
 			log.Print("site: their team and your game plan")
 			openAuto(TeamURL(site(), *snap.Pick))
-		case "game", "games":
+		case "game":
+			lanes := ""
+			if lastSelect != nil {
+				lanes = TeamFromSelect(*lastSelect)
+			}
+			log.Printf("site: Find my game (your team's positions known: %v)", lanes != "")
+			openAuto(SiteURL(site(), snap.Account, open, lanes))
+		case "games":
 			openAuto(SiteURL(site(), snap.Account, open))
 		}
 		time.Sleep(3 * time.Second)

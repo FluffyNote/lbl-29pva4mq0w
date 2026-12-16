@@ -751,8 +751,8 @@ async function liveFind(){const l=loadJson('lbl:live',{id:'',region:'euw1'}),msg
  const idOf=k=>byPortrait[K[String(k)]]||'';
  const conv=list=>(list||[]).map(p=>({id:idOf(p.championId),smite:!!p.smite,you:!!p.you,rank:p.rank&&typeof p.rank==='object'?p.rank:null,mastery:Array.isArray(p.mastery)?p.mastery.map(m=>({id:idOf(m.championId),level:Number(m.level)||0,points:Number(m.points)||0})).filter(m=>m.id):null}));
  const mine=body.team==='red'?'red':'blue',theirs=mine==='red'?'blue':'red';const you=conv(body.teams[mine]),foe=conv(body.teams[theirs]);
- const DR=window.LabDraft,place=arr=>DR.assignPositions(arr.map(x=>x.id).filter(Boolean),arr.filter(x=>x.smite).map(x=>x.id));
- const d=loadEnemy();d.you=place(you);d.enemies=place(foe);
+ const H=laneHints(),place=(arr,h)=>placeHinted(arr.map(x=>x.id).filter(Boolean),h,arr.filter(x=>x.smite).map(x=>x.id));
+ const d=loadEnemy();d.you=place(you,H.you);d.enemies=place(foe,H.them);
  // Rank and top mastery for each enemy, by champion; and which position is yours (for counter picks).
  const players={};for(const x of foe)if(x.id)players[x.id]={rank:x.rank,mastery:x.mastery};const me=you.find(x=>x.you);
  d.live={players,youIdx:me&&me.id?d.you.indexOf(me.id):-1};saveJson('lbl:enemyTeam',d);enemyResult=null;draftView();
@@ -1682,10 +1682,28 @@ async function companionListen(){if(companionOn||LAB_FRAMED)return;if(location.p
  let on=false;try{on=localStorage.getItem('lbl:companion')==='1';}catch{}if(!on)return;companionOn=true;
  let after=0,fails=0;
  for(;;){try{const r=await fetch(`http://127.0.0.1:47811/wait?after=${after}`,{cache:'no-store',credentials:'omit',targetAddressSpace:'loopback'});const b=await r.json();fails=0;
-   const seq=Number(b&&b.seq)||0;if(after&&seq>after&&typeof b.hash==='string'&&/^#(me|pick|team)=/.test(b.hash))location.hash=b.hash;
+   const seq=Number(b&&b.seq)||0;if(after&&seq>after&&typeof b.hash==='string'&&/^#(me|pick|team|lanes)=/.test(b.hash))location.hash=b.hash;
    if(after&&seq>after&&b.plan&&b.req){let out=null;try{out=companionPlan(b.plan);}catch{}fetch(`http://127.0.0.1:47811/plan?req=${encodeURIComponent(b.req)}`,{method:'POST',body:JSON.stringify(out||{}),credentials:'omit',targetAddressSpace:'loopback'}).catch(()=>{});}
    if(seq)after=seq;}
   catch{fails++;await new Promise(res=>setTimeout(res,Math.min(60000,2000*fails)));}}}
+// Lanes from the desktop app: your team's real positions from champ select, then both teams' positions from the
+// game's own live data. They come first; only champions without one are placed by guessing (usual roles and Smite).
+function laneHints(){const h=loadJson('lbl:laneHints',{you:{},them:{},at:0});return Date.now()-(h.at||0)<3*3600e3?{you:h.you||{},them:h.them||{}}:{you:{},them:{}};}
+function parseLanes(str){const K=window.LabChampKeys||{},byP={};for(const c of E.ROSTER_LIST)byP[c.portrait.toLowerCase()]=c.id;const out={};
+ for(const x of String(str||'').split(',')){const [lane,k]=x.split(':');if(!LANES5.includes(lane)||!k)continue;const id=byP[String(/^\d+$/.test(k)?K[k]||'':k).toLowerCase()];if(id)out[id]=lane;}return out;}
+function placeHinted(ids,hint,smite){const out=['','','','',''],rest=[];hint=hint||{};smite=smite||[];
+ for(const id of ids){const i=LANES5.indexOf(hint[id]);if(i>=0&&!out[i])out[i]=id;else rest.push(id);}
+ if(!rest.length)return out;const DR=window.LabDraft,guess=DR?DR.assignPositions(rest,smite):[],open=LANES5.map((l,i)=>i).filter(i=>!out[i]);
+ const fit=(id,i)=>(smite.includes(id)?(i===1?6:-3):0)+(DR&&DR.plays(id,LANES5[i])?2:0)+(guess[i]===id?1:0);
+ let best=null;const perm=(a,k)=>{if(k===a.length){let sc=0;a.forEach((id,n)=>{if(n<open.length&&id)sc+=fit(id,open[n]);});if(!best||sc>best.s)best={s:sc,a:a.slice()};return;}for(let i=k;i<a.length;i++){[a[k],a[i]]=[a[i],a[k]];perm(a,k+1);[a[k],a[i]]=[a[i],a[k]];}};
+ const arr=rest.slice(0,open.length);while(arr.length<open.length)arr.push('');perm(arr,0);best.a.forEach((id,n)=>{if(id)out[open[n]]=id;});return out;}
+// #lanes=1&you=mid:Yone,bot:Tristana&them=bot:Mel,top:Ezreal: the live game's positions; re-place both teams now.
+function openLanesFromCompanion(h){let p;try{p=new URLSearchParams(h.slice(1));}catch{return false;}try{history.replaceState(null,'',location.pathname+location.search);}catch{}
+ const cur=laneHints(),you={...cur.you,...parseLanes(p.get('you'))},them={...cur.them,...parseLanes(p.get('them'))};saveJson('lbl:laneHints',{you,them,at:Date.now()});
+ const d=loadEnemy();if(!d.you.some(Boolean)&&!d.enemies.some(Boolean))return true;
+ const me=d.live&&d.live.youIdx>=0?d.you[d.live.youIdx]:'';d.you=placeHinted(d.you.filter(Boolean),you,[]);d.enemies=placeHinted(d.enemies.filter(Boolean),them,Object.keys(them).filter(k=>them[k]==='jungle'));
+ if(d.live)d.live.youIdx=me?d.you.indexOf(me):-1;saveJson('lbl:enemyTeam',d);enemyResult=null;
+ if(draftMode()==='enemy'&&view==='draft'){draftView();if($('liveMsg'))$('liveMsg').textContent='Lanes set from your live game.';runEnemy();}return true;}
 // When you lock in, the app asks an open tab for this draft's plan and imports it into the League client: the items
 // from this site's build logic for your team and theirs (Riot item ids, in order), and the rune page high-rank
 // players use most with that champion in that position (any position if none).
@@ -1712,13 +1730,14 @@ function openTeamFromCompanion(h){let p;try{p=new URLSearchParams(h.slice(1));}c
  const foes=String(p.get('enemies')||'').split(',').map(idOf).filter(Boolean).slice(0,5);
  const d=loadEnemy();d.you=you;d.enemies=window.LabDraft?window.LabDraft.assignPositions(foes,[]):[...foes,...Array(5-foes.length).fill('')];d.live={players:{},youIdx:me?you.indexOf(me):-1};
  saveJson('lbl:enemyTeam',d);enemyResult=null;try{localStorage.setItem('lbl:draftMode','enemy');}catch{}navigate('draft');if(foes.length)runEnemy();return true;}
-function openFromCompanion(){const h=location.hash;if(h.startsWith('#pick=')||h.startsWith('#me=')||h.startsWith('#team=')){try{localStorage.setItem('lbl:companion','1');}catch{}setTimeout(companionListen,0);}
- if(h.startsWith('#pick='))return openPickFromCompanion(h);if(h.startsWith('#team='))return openTeamFromCompanion(h);if(!h.startsWith('#me='))return false;
+function openFromCompanion(){const h=location.hash;if(h.startsWith('#pick=')||h.startsWith('#me=')||h.startsWith('#team=')||h.startsWith('#lanes=')){try{localStorage.setItem('lbl:companion','1');}catch{}setTimeout(companionListen,0);}
+ if(h.startsWith('#pick='))return openPickFromCompanion(h);if(h.startsWith('#team='))return openTeamFromCompanion(h);if(h.startsWith('#lanes='))return openLanesFromCompanion(h);if(!h.startsWith('#me='))return false;
  let p;try{p=new URLSearchParams(h.slice(1));}catch{return false;}
  const id=String(p.get('me')||'').trim(),region=String(p.get('region')||'').toLowerCase();
  try{history.replaceState(null,'',location.pathname+location.search);}catch{}
  if(!/^.{3,16}#[A-Za-z0-9]{2,5}$/.test(id))return false;
  const l=loadJson('lbl:live',{id:'',region:'euw1'});l.id=id;if(LIVE_REGIONS.some(([k])=>k===region))l.region=region;saveJson('lbl:live',l);
+ if(p.get('you'))saveJson('lbl:laneHints',{you:parseLanes(p.get('you')),them:{},at:Date.now()});
  const mode=p.get('open')==='games'?'games':'enemy';try{localStorage.setItem('lbl:draftMode',mode);}catch{}
  navigate('draft');if(liveUrl())setTimeout(()=>{mode==='games'?gamesFind():liveFind();},0);return true;}
 applyMode(viewMode());restoreState();wire();update();navigate('lab');renderFavCount();
