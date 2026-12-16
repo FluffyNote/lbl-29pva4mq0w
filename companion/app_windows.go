@@ -59,7 +59,7 @@ var (
 	settings      = Settings{AutoOpen: true, StartWithWindows: true}
 	current       Account
 	currentPhase  string
-	version       = "0.11.0" // set from the release tag when built by the workflow
+	version       = "0.11.1" // set from the release tag when built by the workflow
 	mutex         windows.Handle
 	hub           = NewHub()
 	liveClient    *Client

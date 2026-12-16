@@ -50,6 +50,7 @@ label.sw{display:flex;justify-content:space-between;align-items:center;padding:1
  <div class="seg"><button id="mAuto">Import at lock-in</button><button id="mManual">Only when I press</button></div>
  <button class="big imp" id="impNow">Import runes, items and spells now</button>
  <p class="small" id="impMsg"></p>
+ <p class="small">To pick runes yourself: in champ select, open <b>Runes and spells</b> above and press <b>Pick my own runes</b>.</p>
  <label class="sw"><span>Accept matches automatically</span><input type="checkbox" id="aa"></label>
 </div>
 <p style="color:#6f7b8e;font-size:11px;line-height:1.5;margin-top:24px">League Build Lab isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.</p>
@@ -96,7 +97,7 @@ function render(){renderOpts();syncLo();const a=$('app');if(!st){return}
  $('pick').hidden=!t;if(t)renderPick();}
 // The champion grid and the Ban / Lock in button (only while it's your turn).
 function renderPick(){const s=st&&st.select,t=s&&s.action;if(!t)return;
- const choices=(s.choices||[]).map(String).filter(k=>champs[k]||!ver).sort((x,y)=>nameOf(x).localeCompare(nameOf(y)));
+ const choices=((s.choices&&s.choices.length)?s.choices:(t.type==='ban'?Object.keys(champs):[])).map(String).filter(k=>champs[k]||!ver).sort((x,y)=>nameOf(x).localeCompare(nameOf(y)));
  const norm=x=>x.toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g,'');const q=norm(query);const shown=choices.filter(k=>!q||norm(nameOf(k)).includes(q));
  const cur=chosen||t.champion;
  const g=shown.map(k=>`<button class="${String(cur)===k?'on':''}" data-k="${k}">${icon(k)?`<img src="${icon(k)}" alt="" loading="lazy">`:''}${esc(nameOf(k))}</button>`).join('')||`<p class="small">${choices.length?'No champion with that name.':'Loading champions…'}</p>`;
@@ -123,7 +124,7 @@ function syncLo(){const s=st&&st.select,c=s?((s.mine||(s.action&&s.action.type==
  if(c!==loChamp){loChamp=c;ed=null;loMsg='';fetchLo();}}
 function pageRow(p,own){const k=perk(p.perks[0]),sub=tree(p.sub);
  return `<div class="pg ${p.current?'cur':''}">${rimg(k)}${rimg(sub)}<div class="tx"><b>${esc(p.name)}</b><span>${esc(p.note||(p.current?'In use now':''))}</span></div>
- ${own?(p.current?'':`<button data-use="${p.id}">Use</button>`):`<button data-sug="${esc(JSON.stringify(p))}">Use</button>`}<button class="alt" data-edit="${esc(JSON.stringify(p))}">Change</button></div>`}
+ ${own?(p.current?'':`<button data-use="${p.id}">Use</button>`):`<button data-sug="${esc(JSON.stringify(p))}">Use</button>`}<button class="alt" data-edit="${esc(JSON.stringify(p))}">Edit</button></div>`}
 function editor(){if(!runes.length)return '<p class="small">Loading runes…</p>';const P=tree(ed.primary),S=tree(ed.sub);
  let h=`<h3>Main tree</h3><div class="trees">${runes.map(t=>`<button class="${t.id===ed.primary?'on':''}" data-pt="${t.id}">${rimg(t)}</button>`).join('')}</div>`;
  if(P)P.slots.forEach((sl,i)=>{h+=`<div class="row ${i?'':'key'}">${sl.runes.map(r=>`<button class="rn ${ed.perks[i]===r.id?'on':''}" data-p="${i}:${r.id}">${rimg(r)}</button>`).join('')}</div>`});
@@ -136,14 +137,14 @@ function startEdit(p){loMsg="";ed=p?{name:p.name,primary:p.primary,sub:p.sub,per
  {name:'',primary:(runes[0]||{}).id,sub:(runes[1]||{}).id,perks:[0,0,0,0],second:[],shards:[5008,5008,5011]};renderLo();$('lo').scrollIntoView({behavior:'smooth'});}
 function rowOf(t,id){if(!t)return -1;return t.slots.findIndex(sl=>sl.runes.some(r=>r.id===id))}
 function renderLo(){const el=$('lo');if(!lo||!st||!st.select){el.hidden=true;return}el.hidden=false;
- if(!lo.champion){el.innerHTML='<h2>Runes and spells</h2><p class="small">Choose a champion to change runes, spells and the item set here.</p>';return}
+ if(!lo.champion){el.innerHTML='<h2>Runes and spells</h2><p class="small">Hover or lock in a champion, then pick your runes one by one, change your spells or add the item set here.</p>';return}
  const spells=lo.mode==='ARAM'?[4,14,7,3,21,1,6,13,32]:lo.mode==='CLASSIC'?[4,14,12,7,3,21,1,6,11]:Object.keys(SPELL).map(Number);
  let h=`<h2>Runes and spells · ${esc(nameOf(lo.champion))}</h2><p class="small">${esc(loMsg)}</p>`;
  if(ed){el.innerHTML=h+editor();bindLo();return}
  h+=`<h3>Summoner spells</h3><div class="slots">${[0,1].map(i=>`<button class="slot ${slot===i?'on':''}" data-slot="${i}">${spellIcon(lo.spells[i])}${'DF'[i]}</button>`).join('')}<span class="small">${slot<0?'Tap D or F to change it':'Now tap a spell'}</span></div>`;
  if(slot>=0)h+=`<div class="sps">${spells.map(id=>`<button class="sp ${lo.spells[slot]===id?'on':''}" data-spell="${id}">${spellIcon(id)}${SPELL[id][1]}</button>`).join('')}</div>`;
- h+=`<h3>Suggested runes</h3>${lo.suggested.length?lo.suggested.map(p=>pageRow(p,false)).join(''):'<p class="small">No suggestion for this champion yet.</p>'}`;
- h+=`<h3>Your rune pages</h3>${lo.pages.map(p=>pageRow(p,true)).join('')||'<p class="small">No pages yet.</p>'}<button class="act alt" data-new>Make a new page</button>`;
+ h+=`<h3>Runes</h3><button class="act" data-new>Pick my own runes, one by one</button><h3>Suggested runes</h3>${lo.suggested.length?lo.suggested.map(p=>pageRow(p,false)).join(''):'<p class="small">No suggestion for this champion yet.</p>'}`;
+ h+=`<h3>Your rune pages</h3>${lo.pages.map(p=>pageRow(p,true)).join('')||'<p class="small">No pages yet.</p>'}`;
  h+=`<h3>Item set</h3><button class="act alt" data-items>Add the suggested item set</button>`;
  el.innerHTML=h;bindLo();}
 function bindLo(){const el=$('lo'),on=(sel,f)=>el.querySelectorAll(sel).forEach(b=>b.onclick=()=>f(b));

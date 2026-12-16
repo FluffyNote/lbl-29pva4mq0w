@@ -233,7 +233,11 @@ func (d *demoLCU) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		fmt.Fprintf(w, `{"localPlayerCellId":1,"myTeam":[{"cellId":0,"championId":103,"assignedPosition":"middle"},{"cellId":1,"championId":%d,"spell1Id":%d,"spell2Id":%d,"assignedPosition":"bottom"}],
 		"theirTeam":[],"bans":{"myTeamBans":[],"theirTeamBans":[]},"timer":{"adjustedTimeLeftInPhase":25500,"phase":"BAN_PICK"},"actions":%s}`, champ, d.spells[0], d.spells[1], a)
-	case d.draft && (r.URL.Path == "/lol-champ-select/v1/bannable-champion-ids" || r.URL.Path == "/lol-champ-select/v1/pickable-champion-ids"):
+	case d.draft && r.URL.Path == "/lol-champ-select/v1/bannable-champion-ids":
+		w.WriteHeader(404) // some clients give no ban list: the champion grid is used instead
+	case d.draft && r.URL.Path == "/lol-champ-select/v1/all-grid-champions":
+		w.Write([]byte(`[{"id":21,"selectionStatus":{}},{"id":22,"selectionStatus":{}},{"id":51,"selectionStatus":{"pickedByOtherOrBanned":true}},{"id":222,"selectionStatus":{}}]`))
+	case d.draft && r.URL.Path == "/lol-champ-select/v1/pickable-champion-ids":
 		w.Write([]byte(`[21,22,51,81,222,498,236,202,145,18,67,119]`))
 	case d.draft && strings.HasPrefix(r.URL.Path, "/lol-champ-select/v1/session/actions/") && r.Method == "PATCH":
 		id, _ := strconv.Atoi(strings.TrimPrefix(r.URL.Path, "/lol-champ-select/v1/session/actions/"))

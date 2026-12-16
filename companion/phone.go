@@ -15,10 +15,12 @@ import (
 	"errors"
 	"fmt"
 	"html"
+	"log"
 	"net"
 	"net/http"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	qrcode "github.com/skip2/go-qrcode"
@@ -44,7 +46,10 @@ type Phone struct {
 	Tips     func() []Tip
 	Share    func() string  // link to this game's team plan, once the game runs
 	Review   func() *Review // the post-game check of your last game
-	Do       func(what string, on bool) (string, error)
+
+	logMu       sync.Mutex
+	loggedEmpty map[int]bool
+	Do          func(what string, on bool) (string, error)
 	// Optional: suggested rune pages for this draft, and putting the suggested item set in.
 	Suggest func(cs ChampSelect) []RunePage
 	Items   func(cs ChampSelect) (string, error)
@@ -178,7 +183,35 @@ func (p *Phone) state() PhoneState {
 			if turn.Type == "ban" {
 				path = "/lol-champ-select/v1/bannable-champion-ids"
 			}
-			_ = c.get(path, &sel.Choices)
+			err := c.get(path, &sel.Choices)
+			if len(sel.Choices) == 0 {
+				// Some clients give no list here (often for bans): use the champion grid instead,
+				// leaving out champions already banned or picked. The client still checks the choice.
+				var grid []struct {
+					ID     int `json:"id"`
+					Status struct {
+						PickedByOtherOrBanned bool `json:"pickedByOtherOrBanned"`
+						IsBanned              bool `json:"isBanned"`
+					} `json:"selectionStatus"`
+				}
+				if c.get("/lol-champ-select/v1/all-grid-champions", &grid) == nil {
+					for _, g := range grid {
+						if g.ID > 0 && !g.Status.PickedByOtherOrBanned && !g.Status.IsBanned {
+							sel.Choices = append(sel.Choices, g.ID)
+						}
+					}
+				}
+				p.logMu.Lock()
+				first := !p.loggedEmpty[turn.ID]
+				if p.loggedEmpty == nil {
+					p.loggedEmpty = map[int]bool{}
+				}
+				p.loggedEmpty[turn.ID] = true
+				p.logMu.Unlock()
+				if first {
+					log.Printf("phone: %s list empty (%v), champion grid gave %d", turn.Type, err, len(sel.Choices))
+				}
+			}
 		}
 		st.Select = sel
 		if v.Ready() {
@@ -210,7 +243,7 @@ func (p *Phone) act(what string, champion int) error {
 		}
 		t := st.Select.Action
 		if champion > 0 {
-			ok := false
+			ok := len(st.Select.Choices) == 0 // no list from the client: let the client decide
 			for _, id := range st.Select.Choices {
 				ok = ok || id == champion
 			}
@@ -237,6 +270,7 @@ func (p *Phone) act(what string, champion int) error {
 				err = c.send("POST", path+"/complete", nil)
 			}
 			if err != nil {
+				log.Printf("phone: %s %d failed: %v", t.Type, champion, err)
 				if t.Type == "ban" {
 					return errors.New("the client didn't take the ban: try again, or ban on the PC")
 				}
