@@ -46,3 +46,30 @@ with sync_playwright() as p:
     assert not errors,errors
     ctx.close();b.close()
 print('test_companion_ui (champ select): ok')
+
+# The open tab listens to the app: a link the app hands over updates this tab (no new tab).
+with sync_playwright() as p:
+    b=p.chromium.launch(headless=True,executable_path=(os.environ.get('CHROMIUM_PATH') or None),args=['--no-sandbox','--disable-gpu'])
+    ctx=b.new_context(viewport={'width':1280,'height':900},service_workers='block');pg=ctx.new_page();errors=[];pg.on('pageerror',lambda e:errors.append(str(e)))
+    pg.add_init_script("localStorage.setItem('lbl:mode','simple');localStorage.setItem('lbl:tour','1');window.__LAB_COMPANION_TEST__=1;")
+    calls=[];state={'n':0}
+    def app(route):
+        u=route.request.url;calls.append(u);state['n']+=1
+        if 'after=0' in u: body={'seq':100}
+        elif state['n']==2: body={'seq':101,'hash':'#pick=1&role=mid&enemies=238'}
+        else: body={'seq':101}
+        route.fulfill(status=200,headers={'Access-Control-Allow-Origin':'*','Content-Type':'application/json'},body=json.dumps(body))
+    pg.route('http://127.0.0.1:47811/**',app)
+    pg.route('https://lbl-live.fluffynote.workers.dev/**',lambda r:r.fulfill(status=200,headers={'Access-Control-Allow-Origin':'*','Content-Type':'application/json'},body='{"inGame":false}'))
+    pg.goto(URL);pg.wait_for_function('!!window.__LAB_TEST__',timeout=30000)
+    pg.wait_for_timeout(1500)
+    assert not calls,'a tab never opened by the app does not listen'
+    pg.goto(URL+'#me=Fluffy%23EUW&region=tr1&open=game');pg.wait_for_function('!!window.__LAB_TEST__',timeout=30000)
+    pg.wait_for_selector('#draftResults .draft-pick',timeout=60000)
+    d=json.loads(pg.evaluate("localStorage.getItem('lbl:draft')"))
+    assert d['role']=='mid' and d['enemies'][0]=='zed',d
+    assert 'after=0' in calls[0] and 'after=100' in calls[1] and 'after=101' in calls[2],calls[:3]
+    assert pg.evaluate('location.hash')=='' and len(ctx.pages)==1
+    assert not errors,errors
+    ctx.close();b.close()
+print('test_companion_ui (same tab): ok')

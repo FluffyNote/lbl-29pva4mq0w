@@ -4,6 +4,7 @@ A small app that sits by the clock. It reads the League client on your PC, so yo
 
 - **First time you open League:** it links your Riot account by itself and opens **My games** on the site, with your Riot ID and region filled in.
 - **Champ select:** when it's your turn to pick, it opens the site's **Full draft** with your position, your teammates (locked or hovered) and the enemies picked so far, and shows the best picks. Each pick is scored on three things together: your lane opponent, how it fits your team, and how it fights the whole enemy team, with the reasons for each.
+- **One tab:** once the site has been opened by the app, that tab listens to the app on your PC (only the site's own address can), so each new champ select or game updates the same tab instead of opening another. If no site tab is open, it opens one. Chrome or Edge may ask once to let the site "access other apps and services on this device": choose **Allow**.
 - **Every game:** when the loading screen starts, it opens **Find my game** and both teams fill in by themselves.
 - **Any time:** right-click its icon for *Suggest my pick*, *Find my game*, *My last games* or *Open League Build Lab*.
 
@@ -39,6 +40,7 @@ That's it. It starts with Windows from now on, and **it updates itself**: new ve
 | `decide.go` | When to open what: *My games* the first time an account is seen, *Full draft* once per champ select when your pick turn starts, *Find my game* once per game when the phase is `InProgress` (the loading screen). |
 | `find_windows.go` | Finds `LeagueClientUx.exe`, reads the `lockfile` next to it; falls back to its command line. |
 | `update.go`, `update_windows.go` | Self-update: every 6 hours it reads this repository's Releases, and if a `companion-vX.Y.Z` release is newer it downloads `LeagueBuildLab.exe` (checked against GitHub's SHA-256 digest), swaps it in and restarts. Skipped during champ select and games. |
+| `hub.go` | The same-tab link: a tiny server on `127.0.0.1:47811` (this PC only; only the site's origin may read it). The tab long-polls `/wait?after=N`; the app hands over the link's `#part`. |
 | `app_windows.go` | Tray menu, settings (`%LOCALAPPDATA%\LeagueBuildLab\settings.json`), copying itself there on first run, *Start with Windows* (`HKCU\...\Run`), removal. |
 
 The champ select link is `#pick=1&role=mid&allies=103,64&enemies=238,122` (Riot champion ids). The game link is `https://fluffynote.github.io/lbl-29pva4mq0w/#me=Name%23TAG&region=euw1&open=game` (or `open=games`). The site saves the Riot ID on that device, clears the link, opens the right tab and runs the lookup (`openFromCompanion` in `app.js`, tested by `test_companion_ui.py`).

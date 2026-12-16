@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -51,8 +52,9 @@ var (
 	settings     = Settings{AutoOpen: true, StartWithWindows: true}
 	current      Account
 	currentPhase string
-	version      = "0.2.0" // set from the release tag when built by the workflow
+	version      = "0.3.0" // set from the release tag when built by the workflow
 	mutex        windows.Handle
+	hub          = NewHub()
 	currentPick  *ChampSelect
 )
 
@@ -88,6 +90,23 @@ func openURL(u string) {
 		return
 	}
 	_ = windows.ShellExecute(0, windows.StringToUTF16Ptr("open"), windows.StringToUTF16Ptr(u), nil, nil, windows.SW_SHOWNORMAL)
+}
+
+// openAuto is for links the app opens by itself (a new game, your pick turn): when a site tab is
+// already open and listening, that tab updates; otherwise the browser opens a new one.
+func openAuto(u string) {
+	if hub.Publish(HashOf(u)) {
+		log.Print("sent to the open tab")
+		return
+	}
+	openURL(u)
+}
+
+func startHub() {
+	srv := &http.Server{Addr: hubAddr, Handler: hub, ReadHeaderTimeout: 5 * time.Second}
+	if err := srv.ListenAndServe(); err != nil {
+		log.Printf("tab link off: %v", err) // port busy: links open new tabs as before
+	}
 }
 
 func messageBox(text string, flags uint32) int32 {
@@ -272,6 +291,7 @@ func onReady() {
 		openURL(SiteURL(site(), a, open))
 	}
 
+	go startHub()
 	go watch(mStatus)
 
 	for {
@@ -421,9 +441,9 @@ func watch(status *systray.MenuItem) {
 		}
 		switch open {
 		case "pick":
-			openURL(PickURL(site(), *snap.Pick))
+			openAuto(PickURL(site(), *snap.Pick))
 		case "game", "games":
-			openURL(SiteURL(site(), snap.Account, open))
+			openAuto(SiteURL(site(), snap.Account, open))
 		}
 		time.Sleep(3 * time.Second)
 	}

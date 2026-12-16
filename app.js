@@ -1675,7 +1675,17 @@ function openPickFromCompanion(h){let p;try{p=new URLSearchParams(h.slice(1));}c
  const al=ids('allies',4),en=ids('enemies',5);d.allies=[...al,...Array(4-al.length).fill('')];d.enemies=[...en,...Array(5-en.length).fill('')];d.lane='';
  saveDraft(d);draftResult=null;try{localStorage.setItem('lbl:draftMode','draft');}catch{}
  navigate('draft');if(al.length||en.length)runDraft();return true;}
-function openFromCompanion(){const h=location.hash;if(h.startsWith('#pick='))return openPickFromCompanion(h);if(!h.startsWith('#me='))return false;
+// Once the app has opened this site, the tab listens to it on this PC (long-poll to 127.0.0.1), so a new game or
+// champ select updates this tab instead of opening another one. Nothing is sent: the app only hands over the link.
+let companionOn=false;
+async function companionListen(){if(companionOn||LAB_FRAMED)return;if(location.protocol!=='https:'&&!window.__LAB_COMPANION_TEST__)return;
+ let on=false;try{on=localStorage.getItem('lbl:companion')==='1';}catch{}if(!on)return;companionOn=true;
+ let after=0,fails=0;
+ for(;;){try{const r=await fetch(`http://127.0.0.1:47811/wait?after=${after}`,{cache:'no-store',credentials:'omit',targetAddressSpace:'loopback'});const b=await r.json();fails=0;
+   const seq=Number(b&&b.seq)||0;if(after&&seq>after&&typeof b.hash==='string'&&/^#(me|pick)=/.test(b.hash))location.hash=b.hash;if(seq)after=seq;}
+  catch{fails++;await new Promise(res=>setTimeout(res,Math.min(60000,2000*fails)));}}}
+function openFromCompanion(){const h=location.hash;if(h.startsWith('#pick=')||h.startsWith('#me=')){try{localStorage.setItem('lbl:companion','1');}catch{}setTimeout(companionListen,0);}
+ if(h.startsWith('#pick='))return openPickFromCompanion(h);if(!h.startsWith('#me='))return false;
  let p;try{p=new URLSearchParams(h.slice(1));}catch{return false;}
  const id=String(p.get('me')||'').trim(),region=String(p.get('region')||'').toLowerCase();
  try{history.replaceState(null,'',location.pathname+location.search);}catch{}
@@ -1684,7 +1694,7 @@ function openFromCompanion(){const h=location.hash;if(h.startsWith('#pick='))ret
  const mode=p.get('open')==='games'?'games':'enemy';try{localStorage.setItem('lbl:draftMode',mode);}catch{}
  navigate('draft');if(liveUrl())setTimeout(()=>{mode==='games'?gamesFind():liveFind();},0);return true;}
 applyMode(viewMode());restoreState();wire();update();navigate('lab');renderFavCount();
-openFromCompanion();
+openFromCompanion();companionListen();
 if(location.hash.startsWith('#vs='))setTimeout(()=>openVs(parseVs(location.hash)),50);
 setTimeout(maybeWhatsNew,900);window.LabWhatsNew={entries:whatsNewEntries,show:maybeWhatsNew};
 // Data Dragon: the bundled patch is the verified model. Online, check whether Riot shipped a newer
