@@ -189,3 +189,97 @@ func RegionLabel(code string) string {
 	return map[string]string{"euw1": "EUW", "eun1": "EUNE", "tr1": "TR", "na1": "NA", "kr": "KR", "br1": "BR", "la1": "LAN", "la2": "LAS",
 		"oc1": "OCE", "jp1": "JP", "ru": "RU", "me1": "ME", "sg2": "SEA", "tw2": "TW", "vn2": "VN"}[code]
 }
+
+// ChampSelect is what the client shows during champ select.
+type ChampSelect struct {
+	ID      int64  // changes each champ select (the game id, or a timer-based stand-in)
+	Role    string // the site's position (top, jungle, mid, bot, support), or "" in blind pick
+	Allies  []int  // teammates' champions, locked or hovered (Riot champion ids), not yours
+	Enemies []int  // enemy champions shown so far
+	MyTurn  bool   // your pick is in progress right now
+	Picked  bool   // you have locked in
+}
+
+type csSession struct {
+	GameID            int64 `json:"gameId"`
+	LocalPlayerCellID int   `json:"localPlayerCellId"`
+	MyTeam            []struct {
+		CellID           int    `json:"cellId"`
+		ChampionID       int    `json:"championId"`
+		PickIntent       int    `json:"championPickIntent"`
+		AssignedPosition string `json:"assignedPosition"`
+	} `json:"myTeam"`
+	TheirTeam []struct {
+		ChampionID int `json:"championId"`
+	} `json:"theirTeam"`
+	Actions [][]struct {
+		ActorCellID  int    `json:"actorCellId"`
+		Type         string `json:"type"`
+		IsInProgress bool   `json:"isInProgress"`
+		Completed    bool   `json:"completed"`
+	} `json:"actions"`
+}
+
+func (c *Client) ChampSelect() (ChampSelect, error) {
+	var s csSession
+	if err := c.get("/lol-champ-select/v1/session", &s); err != nil {
+		return ChampSelect{}, err
+	}
+	return s.view(), nil
+}
+
+func (s csSession) view() ChampSelect {
+	cs := ChampSelect{ID: s.GameID}
+	for _, m := range s.MyTeam {
+		if m.CellID == s.LocalPlayerCellID {
+			cs.Role = map[string]string{"top": "top", "jungle": "jungle", "middle": "mid", "bottom": "bot", "utility": "support"}[strings.ToLower(m.AssignedPosition)]
+			continue
+		}
+		if m.ChampionID > 0 {
+			cs.Allies = append(cs.Allies, m.ChampionID)
+		} else if m.PickIntent > 0 { // a premade's hover counts too, so picks fit the team you're building
+			cs.Allies = append(cs.Allies, m.PickIntent)
+		}
+	}
+	for _, t := range s.TheirTeam {
+		if t.ChampionID > 0 {
+			cs.Enemies = append(cs.Enemies, t.ChampionID)
+		}
+	}
+	for _, group := range s.Actions {
+		for _, a := range group {
+			if a.ActorCellID != s.LocalPlayerCellID || a.Type != "pick" {
+				continue
+			}
+			if a.IsInProgress && !a.Completed {
+				cs.MyTurn = true
+			}
+			if a.Completed {
+				cs.Picked = true
+			}
+		}
+	}
+	return cs
+}
+
+// PickURL opens the site's Full draft with your position, teammates and the enemies so far.
+func PickURL(site string, cs ChampSelect) string {
+	join := func(ids []int) string {
+		out := make([]string, len(ids))
+		for i, id := range ids {
+			out[i] = strconv.Itoa(id)
+		}
+		return strings.Join(out, ",")
+	}
+	parts := []string{"pick=1"}
+	if cs.Role != "" {
+		parts = append(parts, "role="+cs.Role)
+	}
+	if len(cs.Allies) > 0 {
+		parts = append(parts, "allies="+join(cs.Allies))
+	}
+	if len(cs.Enemies) > 0 {
+		parts = append(parts, "enemies="+join(cs.Enemies))
+	}
+	return strings.TrimRight(site, "/#") + "/#" + strings.Join(parts, "&")
+}

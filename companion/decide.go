@@ -8,18 +8,21 @@ type Snapshot struct {
 	Account   Account
 	Phase     string
 	GameID    int64
+	Pick      *ChampSelect // set during champ select
 }
 
 // Decider remembers which game was already opened and which accounts were already linked.
 type Decider struct {
 	LastGame int64
+	pickDone bool            // counter picks already opened in this champ select
 	Linked   map[string]bool // PUUIDs that have had their first "linked" page
 }
 
-// Next says what to open now: "game" (Find my game), "games" (My games, the first time an
-// account is seen, so the site remembers the Riot ID), or "" (nothing).
+// Next says what to open now: "game" (Find my game), "pick" (counter picks, once per champ
+// select, when your pick turn starts), "games" (My games, the first time an account is seen,
+// so the site remembers the Riot ID), or "" (nothing).
 // newlyLinked is true when an account was seen for the first time (to save it).
-func (d *Decider) Next(s Snapshot, autoOpen bool) (open string, newlyLinked bool) {
+func (d *Decider) Next(s Snapshot, autoOpen, autoPick bool) (open string, newlyLinked bool) {
 	if !s.Connected || s.Account.GameName == "" {
 		return "", false
 	}
@@ -33,6 +36,14 @@ func (d *Decider) Next(s Snapshot, autoOpen bool) (open string, newlyLinked bool
 	first := !d.Linked[key]
 	if first {
 		d.Linked[key] = true
+	}
+	if s.Phase != "ChampSelect" {
+		d.pickDone = false
+	} else if s.Pick != nil && s.Pick.MyTurn && !d.pickDone {
+		d.pickDone = true
+		if autoPick {
+			return "pick", first
+		}
 	}
 	if s.Phase == "InProgress" && s.GameID != 0 && s.GameID != d.LastGame {
 		d.LastGame = s.GameID

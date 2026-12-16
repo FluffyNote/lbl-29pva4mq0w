@@ -1666,7 +1666,16 @@ function maybeWhatsNew(){const PN=window.LabPatchNotes;if(!PN)return;const retur
  const ok=$('modalRoot').querySelector('.button-primary');if(ok)ok.focus({preventScroll:true});}
 // ---- Desktop companion: it reads the League client on the player's PC and opens #me=Name%23TAG&region=euw1&open=game|games,
 // so nobody types their Riot ID. The ID is kept like a typed one (this device only), the hash is cleared, and the lookup runs.
-function openFromCompanion(){const h=location.hash;if(!h.startsWith('#me='))return false;
+// In champ select it opens #pick=1&role=mid&allies=103,64&enemies=238,122 (Riot champion ids): Full draft, filled in and run.
+function openPickFromCompanion(h){let p;try{p=new URLSearchParams(h.slice(1));}catch{return false;}
+ try{history.replaceState(null,'',location.pathname+location.search);}catch{}
+ const K=window.LabChampKeys||{},byPortrait={};for(const c of E.ROSTER_LIST)byPortrait[c.portrait]=c.id;
+ const ids=(k,n)=>String(p.get(k)||'').split(',').map(x=>byPortrait[K[x.trim()]]||'').filter(Boolean).slice(0,n);
+ const d=loadDraft(),role=String(p.get('role')||'');if(POOL_ROLES[role])d.role=role;
+ const al=ids('allies',4),en=ids('enemies',5);d.allies=[...al,...Array(4-al.length).fill('')];d.enemies=[...en,...Array(5-en.length).fill('')];d.lane='';
+ saveDraft(d);draftResult=null;try{localStorage.setItem('lbl:draftMode','draft');}catch{}
+ navigate('draft');if(al.length||en.length)runDraft();return true;}
+function openFromCompanion(){const h=location.hash;if(h.startsWith('#pick='))return openPickFromCompanion(h);if(!h.startsWith('#me='))return false;
  let p;try{p=new URLSearchParams(h.slice(1));}catch{return false;}
  const id=String(p.get('me')||'').trim(),region=String(p.get('region')||'').toLowerCase();
  try{history.replaceState(null,'',location.pathname+location.search);}catch{}

@@ -33,12 +33,12 @@ const (
 	defaultSite = "https://fluffynote.github.io/lbl-29pva4mq0w/"
 	runKey      = `Software\Microsoft\Windows\CurrentVersion\Run`
 	runValue    = "LeagueBuildLabCompanion"
-	version     = "0.1.0"
 	idYes       = 6 // MessageBox answer for Yes
 )
 
 type Settings struct {
 	AutoOpen         bool     `json:"autoOpen"`
+	AutoPick         *bool    `json:"autoPick,omitempty"` // nil = on (older settings files)
 	StartWithWindows bool     `json:"startWithWindows"`
 	Linked           []string `json:"linked"`
 	Site             string   `json:"site,omitempty"` // only to point at a test copy of the site
@@ -50,7 +50,13 @@ var (
 	mu           sync.Mutex
 	settings     = Settings{AutoOpen: true, StartWithWindows: true}
 	current      Account
+	currentPhase string
+	version      = "0.2.0" // set from the release tag when built by the workflow
+	mutex        windows.Handle
+	currentPick  *ChampSelect
 )
+
+func autoPick() bool { return settings.AutoPick == nil || *settings.AutoPick }
 
 func loadSettings() {
 	b, err := os.ReadFile(settingsPath)
@@ -117,6 +123,14 @@ func install() bool {
 	if err := os.MkdirAll(installDir, 0o755); err != nil {
 		return false
 	}
+	// An older copy may be running (installed before): move it aside (Windows allows renaming a
+	// running program), then close it so the new one takes over.
+	if _, err := os.Stat(target); err == nil {
+		os.Remove(target + ".old")
+		if os.Rename(target, target+".old") == nil {
+			stopOtherCopies()
+		}
+	}
 	if err := copyFile(self, target); err != nil {
 		log.Printf("install copy failed: %v", err)
 		return false // run from where it is
@@ -124,12 +138,42 @@ func install() bool {
 	loadSettings()
 	setStartWithWindows(settings.StartWithWindows, target)
 	saveSettings()
-	cmd := exec.Command(target, "--welcome")
+	cmd := exec.Command(target, "--welcome", "--updated")
 	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
 	if err := cmd.Start(); err != nil {
 		return false
 	}
 	return true
+}
+
+func stopOtherCopies() {
+	cmd := exec.Command("taskkill.exe", "/F", "/IM", exeName, "/FI", "PID ne "+itoa(uint32(os.Getpid())))
+	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: windows.CREATE_NO_WINDOW}
+	_ = cmd.Run()
+}
+
+// takeMutex makes sure only one copy runs. After an update the new copy waits for the old one to quit.
+func takeMutex(wait bool) bool {
+	for i := 0; i < 20; i++ {
+		h, err := windows.CreateMutex(nil, false, windows.StringToUTF16Ptr("Local\\LeagueBuildLabCompanion"))
+		if err != windows.ERROR_ALREADY_EXISTS {
+			mutex = h
+			return true
+		}
+		windows.CloseHandle(h)
+		if !wait {
+			return false
+		}
+		time.Sleep(500 * time.Millisecond)
+	}
+	return false
+}
+
+func releaseMutex() {
+	if mutex != 0 {
+		windows.CloseHandle(mutex)
+		mutex = 0
+	}
 }
 
 func copyFile(from, to string) error {
@@ -178,20 +222,23 @@ func main() {
 	log.Printf("%s companion %s starting", appName, version)
 
 	// One copy at a time. A second double-click just says where the running one is.
-	if _, err := windows.CreateMutex(nil, false, windows.StringToUTF16Ptr("Local\\LeagueBuildLabCompanion")); err == windows.ERROR_ALREADY_EXISTS {
+	if install() {
+		return
+	}
+	if !takeMutex(hasArg("--updated") || hasArg("--welcome")) {
 		if !hasArg("--background") {
 			messageBox("League Build Lab is already running.\n\nLook for its icon by the clock (click the ^ arrow if you don't see it). Right-click it for the menu.", windows.MB_ICONINFORMATION)
 		}
 		return
 	}
-	if install() {
-		return
-	}
+	go cleanupOld()
+	go updateLoop()
 	loadSettings()
 	if hasArg("--welcome") {
 		go messageBox("League Build Lab is installed.\n\n"+
 			"Open League and sign in. The first time, it links your Riot account by itself and opens My games on the site. "+
-			"After that, the site opens on its own with both teams when a game's loading screen starts.\n\n"+
+			"In champ select, when it's your turn to pick, it shows picks that fit your team, beat the enemy team and win your lane. "+
+			"When a game's loading screen starts, it opens Find my game with both teams.\n\n"+
 			"It lives by the clock (click the ^ arrow). Right-click the icon for the menu.", windows.MB_ICONINFORMATION)
 	}
 	systray.Run(onReady, func() { log.Print("exit") })
@@ -202,10 +249,12 @@ func onReady() {
 	systray.SetTooltip(appName + ": waiting for League")
 	mStatus := systray.AddMenuItem("Waiting for League to open…", "")
 	mStatus.Disable()
+	mPick := systray.AddMenuItem("Suggest my pick", "Champ select: picks that fit your team, the enemy team and your lane")
 	mGame := systray.AddMenuItem("Find my game", "Open the site with both teams from your current game")
 	mGames := systray.AddMenuItem("My last games", "Why did I lose? Your last 5 games")
 	mSite := systray.AddMenuItem("Open League Build Lab", "")
 	systray.AddSeparator()
+	mAutoPick := systray.AddMenuItemCheckbox("Suggest picks when it's my turn", "", autoPick())
 	mAuto := systray.AddMenuItemCheckbox("Open the site when a game starts", "", settings.AutoOpen)
 	mStart := systray.AddMenuItemCheckbox("Start with Windows", "", settings.StartWithWindows)
 	systray.AddSeparator()
@@ -227,6 +276,25 @@ func onReady() {
 
 	for {
 		select {
+		case <-mPick.ClickedCh:
+			mu.Lock()
+			cs := currentPick
+			mu.Unlock()
+			if cs == nil {
+				cs = &ChampSelect{}
+			}
+			openURL(PickURL(site(), *cs))
+		case <-mAutoPick.ClickedCh:
+			mu.Lock()
+			on := !autoPick()
+			settings.AutoPick = &on
+			saveSettings()
+			mu.Unlock()
+			if on {
+				mAutoPick.Check()
+			} else {
+				mAutoPick.Uncheck()
+			}
 		case <-mGame.ClickedCh:
 			openFor("game")
 		case <-mGames.ClickedCh:
@@ -301,6 +369,11 @@ func watch(status *systray.MenuItem) {
 				if snap.Phase == "InProgress" {
 					snap.GameID = client.GameID()
 				}
+				if snap.Phase == "ChampSelect" {
+					if cs, err := client.ChampSelect(); err == nil {
+						snap.Pick = &cs
+					}
+				}
 			}
 		} else {
 			client = nil
@@ -309,7 +382,9 @@ func watch(status *systray.MenuItem) {
 		if snap.Connected {
 			current = snap.Account
 		}
-		auto := settings.AutoOpen
+		currentPick = snap.Pick
+		currentPhase = snap.Phase
+		auto, autoP := settings.AutoOpen, autoPick()
 		mu.Unlock()
 
 		switch {
@@ -326,11 +401,13 @@ func watch(status *systray.MenuItem) {
 			txt := "Linked: " + snap.Account.RiotID() + where
 			if snap.Phase == "InProgress" {
 				txt += " · in game"
+			} else if snap.Phase == "ChampSelect" {
+				txt += " · champ select"
 			}
 			setStatus(txt, appName+": "+snap.Account.RiotID())
 		}
 
-		open, newly := d.Next(snap, auto)
+		open, newly := d.Next(snap, auto, autoP)
 		if newly {
 			mu.Lock()
 			key := snap.Account.PUUID
@@ -342,7 +419,10 @@ func watch(status *systray.MenuItem) {
 			mu.Unlock()
 			log.Printf("linked account in %s", snap.Account.Region)
 		}
-		if open != "" {
+		switch open {
+		case "pick":
+			openURL(PickURL(site(), *snap.Pick))
+		case "game", "games":
 			openURL(SiteURL(site(), snap.Account, open))
 		}
 		time.Sleep(3 * time.Second)

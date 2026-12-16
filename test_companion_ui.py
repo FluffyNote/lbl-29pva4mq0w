@@ -31,3 +31,18 @@ with sync_playwright() as p:
     assert pg.evaluate("localStorage.getItem('lbl:live')") is None,'bad ID is ignored'
     ctx.close();b.close()
 print('test_companion_ui: ok')
+
+# Champ select: #pick=... fills Full draft (position, teammates, enemies) and runs it.
+with sync_playwright() as p:
+    b=p.chromium.launch(headless=True,executable_path=(os.environ.get('CHROMIUM_PATH') or None),args=['--no-sandbox','--disable-gpu'])
+    ctx=b.new_context(viewport={'width':1280,'height':900},service_workers='block');pg=ctx.new_page();errors=[];pg.on('pageerror',lambda e:errors.append(str(e)))
+    pg.add_init_script("localStorage.setItem('lbl:mode','simple');localStorage.setItem('lbl:tour','1');")
+    pg.goto(URL+'#pick=1&role=top&allies=103,64,99999&enemies=122,238');pg.wait_for_function('!!window.__LAB_TEST__',timeout=30000)
+    pg.wait_for_selector('#draftResults .draft-pick',timeout=60000)
+    d=json.loads(pg.evaluate("localStorage.getItem('lbl:draft')"))
+    assert d['role']=='top' and d['allies'][:3]==['ahri','leesin',''] and d['enemies'][:3]==['darius','zed',''],d
+    assert pg.evaluate("localStorage.getItem('lbl:draftMode')")=='draft' and pg.evaluate('location.hash')==''
+    assert 'Darius' in pg.locator('.draft-sum').inner_text() or pg.locator('.draft-pick').count()>0
+    assert not errors,errors
+    ctx.close();b.close()
+print('test_companion_ui (champ select): ok')

@@ -1,6 +1,7 @@
 # Builds the Windows desktop companion (companion/). Every change runs its tests and builds
 # LeagueBuildLab.exe (download it from the run's "Artifacts"). Pushing a tag like companion-v0.1.0
-# also puts the .exe on a GitHub Release, so friends get one stable download link.
+# also puts the .exe on a GitHub Release, so friends get one stable download link, and every
+# installed copy updates itself to it within about 6 hours (it checks the Releases list).
 # The .exe is not code-signed: Windows shows "unknown publisher" the first time (see companion/README.md).
 name: Companion app
 on:
@@ -28,7 +29,14 @@ jobs:
       - run: go test ./...
       - run: GOOS=windows GOARCH=amd64 go vet ./...
       - name: Build LeagueBuildLab.exe
-        run: GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-H windowsgui" -o LeagueBuildLab.exe .
+        run: |
+          # On a companion-vX.Y.Z tag the app reports X.Y.Z (installed copies update to it); otherwise the version in the code.
+          VER=$(grep -o 'version      = "[0-9.]*"' app_windows.go | grep -o '[0-9.]*[0-9]')
+          case "$GITHUB_REF_NAME" in companion-v*) VER=${GITHUB_REF_NAME#companion-v};; esac
+          go run github.com/tc-hib/go-winres@v0.3.3 simply --icon app-icon.png --manifest gui --arch amd64 --product-name "League Build Lab" \
+            --file-description "League Build Lab companion" --product-version "$VER" --file-version "$VER" --original-filename LeagueBuildLab.exe
+          GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-H windowsgui -X main.version=$VER" -o LeagueBuildLab.exe .
+          echo "Built version $VER"
       - uses: actions/upload-artifact@v7
         with:
           name: LeagueBuildLab-windows
@@ -38,5 +46,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --title "Desktop companion ${GITHUB_REF_NAME#companion-v}" --notes "Windows app that fills in your Riot ID and opens Find my game when your game loads. Download LeagueBuildLab.exe below. See companion/README.md for install steps."
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --title "Desktop companion ${GITHUB_REF_NAME#companion-v}" --notes "Windows app for League Build Lab: links your Riot account, suggests picks in champ select and opens Find my game when your game loads. Download LeagueBuildLab.exe below; installed copies update by themselves. Install steps: companion/README.md."
           gh release upload "$GITHUB_REF_NAME" LeagueBuildLab.exe --clobber
