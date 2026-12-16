@@ -59,7 +59,7 @@ var (
 	settings      = Settings{AutoOpen: true, StartWithWindows: true}
 	current       Account
 	currentPhase  string
-	version       = "0.11.2" // set from the release tag when built by the workflow
+	version       = "0.11.3" // set from the release tag when built by the workflow
 	mutex         windows.Handle
 	hub           = NewHub()
 	liveClient    *Client
@@ -300,12 +300,14 @@ func startPhone() {
 		Do:       panelDo, Suggest: suggestRunes, Items: importItemsOnly}
 	mu.Unlock()
 	go func() {
-		srv := &http.Server{Addr: fmt.Sprintf(":%d", phonePort), Handler: p, ReadHeaderTimeout: 5 * time.Second}
-		if err := srv.ListenAndServe(); err != nil {
-			log.Printf("phone page off: %v", err)
-			mu.Lock()
-			phoneStarted = false
-			mu.Unlock()
+		// Right after an update the old copy may still hold the port for a moment: keep trying.
+		for i := 0; ; i++ {
+			srv := &http.Server{Addr: fmt.Sprintf(":%d", phonePort), Handler: p, ReadHeaderTimeout: 5 * time.Second}
+			err := srv.ListenAndServe()
+			if i == 0 || i%60 == 0 {
+				log.Printf("phone page waiting for the port: %v", err)
+			}
+			time.Sleep(time.Second)
 		}
 	}()
 }
@@ -424,9 +426,14 @@ func startHub() {
 	mux.Handle("/panel", &Panel{State: panelState, Do: panelDo, Log: readLog})
 	mux.Handle("/panel/", &Panel{State: panelState, Do: panelDo, Log: readLog})
 	mux.Handle("/", hub)
-	srv := &http.Server{Addr: hubAddr, Handler: mux, ReadHeaderTimeout: 5 * time.Second}
-	if err := srv.ListenAndServe(); err != nil {
-		log.Printf("tab link off: %v", err) // port busy: links open new tabs as before
+	// Right after an update the old copy may still hold the port for a moment: keep trying.
+	for i := 0; ; i++ {
+		srv := &http.Server{Addr: hubAddr, Handler: mux, ReadHeaderTimeout: 5 * time.Second}
+		err := srv.ListenAndServe()
+		if i == 0 || i%60 == 0 {
+			log.Printf("app window and tab link waiting for the port: %v", err)
+		}
+		time.Sleep(time.Second)
 	}
 }
 
