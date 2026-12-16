@@ -40,6 +40,10 @@ label.sw{display:flex;justify-content:space-between;align-items:center;padding:1
 .rv-head{margin:0 0 8px}.rv-fix{background:#2a2418;border:1px solid #6b5a33;border-radius:10px;padding:10px 12px;line-height:1.45}.rv-fix span{display:block;color:#c8a85a;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;margin-bottom:3px}
 .rv-lines{list-style:none;padding:0;margin:10px 0 0}.rv-lines li{padding:5px 0 5px 22px;position:relative;font-size:14px;line-height:1.4}.rv-lines li:before{position:absolute;left:0;font-weight:700}.rv-lines li.good:before{content:"✓";color:#3ddc84}.rv-lines li.bad:before{content:"✗";color:#ff8f80}
 #pick:not([hidden])~#err:not(:empty){position:fixed;left:14px;right:14px;bottom:92px;background:#2a1616;border:1px solid #6b2f2f;padding:10px;border-radius:10px;z-index:5}
+.lanes{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:6px 0 12px}.lanes button{background:#151c2a;border:2px solid transparent;border-radius:10px;padding:12px 4px;color:#e8edf5;font:inherit;font-size:15px;font-weight:600}.lanes button.on{border-color:#c8a85a;background:#2a2418}
+.big.find{background:#c8a85a}.big.stop{background:#2a3242;color:#e8edf5}
+.swp{display:flex;align-items:center;gap:8px;background:#151c2a;border-radius:10px;padding:8px;margin:6px 0}.swp img{width:36px;height:36px;border-radius:8px}.swp span{flex:1;font-size:14px}.swp button{border:0;border-radius:8px;padding:9px 12px;font:inherit;font-size:14px;font-weight:700;background:#c8a85a;color:#14110a}.swp button.alt{background:#1f2a3c;color:#e8edf5}
+.skins{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px}.skin{flex:none;width:92px;background:none;border:2px solid transparent;border-radius:10px;padding:2px;color:#c9d3e2;font-size:11px;text-align:center}.skin img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;display:block}.skin.on{border-color:#c8a85a}.skin.chroma{width:auto;padding:10px 12px;border-color:#2a3242}.skin.chroma.on{border-color:#c8a85a}
 </style></head><body>
 <h1>League Build Lab</h1>
 <div id="app"><p class="status">Connecting to your PC…</p></div>
@@ -75,7 +79,7 @@ function renderOpts(){const o=$('opts');if(!st||!st.connected){o.hidden=true;ret
 $('mAuto').onclick=()=>setOpt('auto-import',1);$('mManual').onclick=()=>setOpt('auto-import',0);
 $('impNow').onclick=()=>{$('impMsg').textContent='Importing…';setOpt('import-now',1);};$('aa').onchange=e=>setOpt('auto-accept',e.target.checked);
 function render(){renderOpts();syncLo();const a=$('app');if(!st){return}
- if(!(st.select&&st.select.action))$('pick').hidden=true;if(!st.select)lastTop='';
+ if(!(st.select&&st.select.action))$('pick').hidden=true;if(!st.select&&!st.lobby)lastTop='';
  if(!st.connected){a.innerHTML='<p class="status">Waiting for League to open on your PC…</p>';return}
  if(st.ready&&st.ready.state==='InProgress'){if(!buzzed&&navigator.vibrate)navigator.vibrate([300,150,300]);buzzed=true;
   const r=st.ready.response;a.innerHTML=r==='Accepted'?'<p class="status">Accepted ✓</p><p class="small">Waiting for the others…</p>':r==='Declined'?'<p class="status">Declined</p>':
@@ -83,11 +87,22 @@ function render(){renderOpts();syncLo();const a=$('app');if(!st){return}
  buzzed=false;
  const tips=(st.tips||[]).map(t=>`<div class="tip ${esc(t.kind)}"><span>${Math.floor(t.at/60)}:${String(Math.floor(t.at%60)).padStart(2,'0')}</span>${esc(t.text)}</div>`).join('');
  if(st.phase==='InProgress'){a.innerHTML=`<p class="status">In game</p>${st.share?`<a class="suggest" href="${esc(st.share)}" target="_blank" rel="noopener">Share the plan with my team</a>`:''}${tips||'<p class="small">Tips from your game show here: level 6 spikes, finished items, who is dead, when to back. Only what you can already see in the game.</p>'}`;return}
- const s=st.select;if(!s){a.innerHTML=(st.review?`<p class="status">Your last game</p>${reviewHtml(st.review,esc)}`:'')+`<p class="status">${esc({None:'Not in a game',Lobby:'In the lobby',Matchmaking:'In queue…',InProgress:'In game',WaitingForStats:'Game over',EndOfGame:'Game over',GameStart:'Game starting'}[st.phase]||st.phase||'Ready')}</p><p class="small">This page follows your League client. When a match is found you can accept it here, then ban and pick.</p>`;chosen=0;return}
+ const s=st.select;if(!s&&st.lobby){const L=st.lobby,LN=[['TOP','Top'],['JUNGLE','Jungle'],['MIDDLE','Mid'],['BOTTOM','Bot'],['UTILITY','Support'],['FILL','Fill']];
+  let h=`<p class="status">${L.searching?'Finding a match…':'In the lobby'} <span class="small" id="qtime">${L.searching?fmtT(L.timeInQueue)+(L.estimated?' · about '+fmtT(L.estimated):''):''}</span></p>`;
+  if(L.canPosition&&!L.searching){h+=`<div class="small">First lane</div><div class="lanes">${LN.map(([k,n])=>`<button class="${L.first===k?'on':''}" data-l1="${k}">${n}</button>`).join('')}</div>`;
+   if(L.first!=='FILL')h+=`<div class="small">Second lane</div><div class="lanes">${LN.filter(([k])=>k!==L.first).map(([k,n])=>`<button class="${L.second===k?'on':''}" data-l2="${k}">${n}</button>`).join('')}</div>`;}
+  h+=L.searching?`<button class="big stop" data-q="cancel-search">Stop looking</button>`:L.canSearch?`<button class="big find" data-q="search">Find match</button>`:`<p class="small">Only the lobby leader can start the queue.</p>`;
+  const sig=h.replace(/<span class="small" id="qtime">[^<]*<\/span>/,'');if(sig!==lastTop){lastTop=sig;a.innerHTML=h;}else{const q=$('qtime');if(q)q.textContent=L.searching?fmtT(L.timeInQueue)+(L.estimated?' · about '+fmtT(L.estimated):''):'';}return}
+ if(!s){lastTop='';a.innerHTML=(st.review?`<p class="status">Your last game</p>${reviewHtml(st.review,esc)}`:'')+`<p class="status">${esc({None:'Not in a game',Lobby:'In the lobby',Matchmaking:'In queue…',InProgress:'In game',WaitingForStats:'Game over',EndOfGame:'Game over',GameStart:'Game starting'}[st.phase]||st.phase||'Ready')}</p><p class="small">This page follows your League client. When a match is found you can accept it here, then ban and pick.</p>`;chosen=0;return}
  const t=s.action,role={top:'Top',jungle:'Jungle',mid:'Mid',bot:'Bot',support:'Support'}[s.role]||'';
  let h=`<p class="status">Champ select${role?' · '+role:''} <span class="small" id="tleft">${s.timeLeft>0?s.timeLeft+'s':''}</span></p>`;
  h+=`<div class="small">Your team</div><div class="team">${(s.mine?[s.mine]:[]).concat(s.allies||[]).map(face).join('')||'<span class="small">No picks yet</span>'}</div>`;
  h+=`<div class="small">Enemy team</div><div class="team enemy">${(s.enemies||[]).map(face).join('')||'<span class="small">No picks yet</span>'}</div>`;
+ const SWN={position:'Swap lanes',pickorder:'Swap pick order'},RN={top:'Top',jungle:'Jungle',mid:'Mid',bot:'Bot',support:'Support'};
+ for(const w of (s.swaps||[])){const who=`${w.champion?esc(nameOf(w.champion)):'Teammate'}${w.role?' ('+RN[w.role]+')':''}`,d=`data-sw="${w.kind}:${w.id}"`;
+  if(w.state==='RECEIVED')h+=`<div class="swp">${face(w.champion)}<span><b>${who}</b> asks: ${SWN[w.kind]}</span><button ${d} data-do="accept">Accept</button><button class="alt" ${d} data-do="decline">No</button></div>`;
+  else if(w.state==='SENT')h+=`<div class="swp">${face(w.champion)}<span>${SWN[w.kind]} with ${who}: waiting…</span><button class="alt" ${d} data-do="cancel">Cancel</button></div>`;
+  else if(w.state==='AVAILABLE')h+=`<div class="swp">${face(w.champion)}<span>${SWN[w.kind]} with ${who}</span><button class="alt" ${d} data-do="request">Ask</button></div>`;}
  if(st.suggest)h+=`<a class="suggest" href="${esc(st.suggest)}" target="_blank" rel="noopener">See suggested picks for this draft</a>`;
  if(t){if(turnId!==t.id){turnId=t.id;chosen=0;query='';$('q').value='';}const cur=chosen||t.champion;
   h+=`<div class="turn ${t.type}">Your turn to <b>${t.type==='ban'?'ban':'pick'}</b>${cur?': '+esc(nameOf(cur)):''}</div>`;}
@@ -145,6 +160,7 @@ function renderLo(){const el=$('lo');if(!lo||!st||!st.select){el.hidden=true;ret
  if(slot>=0)h+=`<div class="sps">${spells.map(id=>`<button class="sp ${lo.spells[slot]===id?'on':''}" data-spell="${id}">${spellIcon(id)}${SPELL[id][1]}</button>`).join('')}</div>`;
  h+=`<h3>Runes</h3><button class="act" data-new>Pick my own runes, one by one</button><h3>Suggested runes</h3>${lo.suggested.length?lo.suggested.map(p=>pageRow(p,false)).join(''):'<p class="small">No suggestion for this champion yet.</p>'}`;
  h+=`<h3>Your rune pages</h3>${lo.pages.map(p=>pageRow(p,true)).join('')||'<p class="small">No pages yet.</p>'}`;
+ const dd=champs[lo.champion]&&champs[lo.champion].id;if(lo.skins&&lo.skins.length>1)h+=`<h3>Skin</h3><div class="skins">${lo.skins.map(k=>k.chroma?`<button class="skin chroma ${lo.skin===k.id?'on':''}" data-skin="${k.id}">${esc(k.name)}</button>`:`<button class="skin ${lo.skin===k.id?'on':''}" data-skin="${k.id}">${dd?`<img loading="lazy" src="https://ddragon.leagueoflegends.com/cdn/img/champion/tiles/${dd}_${k.id%1000}.jpg" alt="">`:''}${esc(k.id%1000===0?'Default':k.name)}</button>`).join('')}</div>`;
  h+=`<h3>Item set</h3><button class="act alt" data-items>Add the suggested item set</button>`;
  el.innerHTML=h;bindLo();}
 function bindLo(){const el=$('lo'),on=(sel,f)=>el.querySelectorAll(sel).forEach(b=>b.onclick=()=>f(b));
@@ -153,7 +169,7 @@ function bindLo(){const el=$('lo'),on=(sel,f)=>el.querySelectorAll(sel).forEach(
  on('[data-use]',b=>loPost('runes',{id:Number(b.dataset.use)}));
  on('[data-sug]',b=>{const p=JSON.parse(b.dataset.sug);loPost('runes',{name:p.name,primary:p.primary,sub:p.sub,perks:p.perks})});
  on('[data-edit]',b=>startEdit(JSON.parse(b.dataset.edit)));on('[data-new]',()=>startEdit(null));
- on('[data-items]',()=>loPost('items'));on('[data-cancel]',()=>{ed=null;renderLo()});
+ on('[data-items]',()=>loPost('items'));on('[data-skin]',b=>loPost('skin?id='+b.dataset.skin));on('[data-cancel]',()=>{ed=null;renderLo()});
  on('[data-pt]',b=>{const t=Number(b.dataset.pt);if(t===ed.primary)return;ed.primary=t;ed.perks=[0,0,0,0];if(ed.sub===t){ed.sub=(runes.find(x=>x.id!==t)||{}).id;ed.second=[]}renderLo()});
  on('[data-st]',b=>{const t=Number(b.dataset.st);if(t!==ed.sub){ed.sub=t;ed.second=[]}renderLo()});
  on('[data-p]',b=>{const [i,id]=b.dataset.p.split(':').map(Number);ed.perks[i]=id;desc(id)});
@@ -164,6 +180,13 @@ function bindLo(){const el=$('lo'),on=(sel,f)=>el.querySelectorAll(sel).forEach(
 function desc(id){renderLo();const r=perk(id),d=$('rdesc');if(d&&r)d.innerHTML='<b>'+esc(r.name)+'</b>: '+esc(String(r.shortDesc||'').replace(/<[^>]*>/g,''));}
 function reviewHtml(r,esc){if(!r)return '';const res=r.result==='Win'?'Win':r.result==='Lose'?'Loss':'';
  return `<div class="rv"><p class="rv-head"><b>${esc(r.champion)}</b> · ${res?res+' · ':''}${r.minutes} min · ${esc(r.kda)}</p><div class="rv-fix"><span>One thing to fix</span>${esc(r.fix)}</div><ul class="rv-lines">${(r.lines||[]).map(l=>`<li class="${l.good?'good':'bad'}">${esc(l.text)}</li>`).join('')}</ul></div>`;}
+function fmtT(x){x=Math.max(0,Math.round(x||0));return Math.floor(x/60)+':'+String(x%60).padStart(2,'0');}
+async function lobbyPost(path){showErr('');try{const r=await fetch(path,{method:'POST'});const b=await r.json();if(b.error)showErr(b.error);}catch(e){showErr('Could not reach your PC.');}lastTop='';poll(true);}
+$('app').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||!st)return;const L=st.lobby;
+ if(b.dataset.l1&&L){const f=b.dataset.l1;let sec=L.second;if(f==='FILL')sec='UNSELECTED';else if(sec===f||!sec||sec==='UNSELECTED')sec='FILL';lobbyPost(`lanes?first=${f}&second=${sec}`);}
+ else if(b.dataset.l2&&L)lobbyPost(`lanes?first=${L.first||'FILL'}&second=${b.dataset.l2}`);
+ else if(b.dataset.q)lobbyPost(b.dataset.q);
+ else if(b.dataset.sw){const [k,id]=b.dataset.sw.split(':');lobbyPost(`swap?kind=${k}&id=${id}&do=${b.dataset.do}`);}});
 let timer=null;
 async function poll(once){try{const r=await fetch('state',{cache:'no-store'});st=await r.json();if(Date.now()>errUntil)$('err').textContent='';}catch(e){$('err').textContent='Can’t reach your PC. Is it on, with the app running, on the same Wi-Fi?';}
  render();

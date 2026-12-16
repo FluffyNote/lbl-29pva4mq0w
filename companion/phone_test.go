@@ -202,6 +202,12 @@ func TestMetaRunes(t *testing.T) {
 // A League client in champ select that remembers rune pages and spells, for looking at the phone page.
 type demoLCU struct {
 	mu      sync.Mutex
+	lobby   bool // in the lobby (Find match), else champ select
+	first   string
+	second  string
+	search  bool
+	swapSt  string
+	skin    int
 	draft   bool // a ban, then a pick, both still to do
 	acts    map[int]map[string]any
 	spells  [2]int
@@ -216,7 +222,38 @@ func (d *demoLCU) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	b, _ := io.ReadAll(r.Body)
 	switch {
 	case r.URL.Path == "/lol-gameflow/v1/gameflow-phase":
-		w.Write([]byte(`"ChampSelect"`))
+		switch {
+		case d.lobby && d.search:
+			w.Write([]byte(`"Matchmaking"`))
+		case d.lobby:
+			w.Write([]byte(`"Lobby"`))
+		default:
+			w.Write([]byte(`"ChampSelect"`))
+		}
+	case r.URL.Path == "/lol-lobby/v2/lobby":
+		fmt.Fprintf(w, `{"gameConfig":{"showPositionSelector":true},"localMember":{"firstPositionPreference":%q,"secondPositionPreference":%q,"isLeader":true}}`, d.first, d.second)
+	case r.URL.Path == "/lol-lobby/v2/lobby/members/localMember/position-preferences":
+		var p map[string]string
+		json.Unmarshal(b, &p)
+		d.first, d.second = p["firstPreference"], p["secondPreference"]
+	case r.URL.Path == "/lol-lobby/v2/lobby/matchmaking/search":
+		d.search = r.Method == "POST"
+	case r.URL.Path == "/lol-lobby/v2/lobby/matchmaking/search-state":
+		if d.search {
+			w.Write([]byte(`{"searchState":"Searching","timeInQueue":42,"estimatedQueueTime":120}`))
+		} else {
+			w.Write([]byte(`{"searchState":"Invalid"}`))
+		}
+	case r.URL.Path == "/lol-champ-select/v1/session/position-swaps":
+		fmt.Fprintf(w, `[{"id":3,"cellId":0,"state":%q}]`, d.swapSt)
+	case r.URL.Path == "/lol-champ-select/v1/session/pick-order-swaps":
+		w.Write([]byte(`[{"id":4,"cellId":0,"state":"AVAILABLE"}]`))
+	case strings.HasPrefix(r.URL.Path, "/lol-champ-select/v1/session/position-swaps/3/"):
+		d.swapSt = map[string]string{"request": "SENT", "cancel": "AVAILABLE", "accept": "INVALID", "decline": "AVAILABLE"}[strings.TrimPrefix(r.URL.Path, "/lol-champ-select/v1/session/position-swaps/3/")]
+	case r.URL.Path == "/lol-champ-select/v1/skin-carousel-skins":
+		w.Write([]byte(`[{"id":86000,"name":"Garen","unlocked":true},{"id":86001,"name":"Sanguine Garen","unlocked":true,"childSkins":[{"id":86020,"name":"Ruby","unlocked":true}]},{"id":86002,"name":"Desert Trooper Garen","unlocked":false}]`))
+	case r.URL.Path == "/lol-champ-select/v1/session/my-selection" && r.Method == "GET":
+		fmt.Fprintf(w, `{"selectedSkinId":%d}`, d.skin)
 	case r.URL.Path == "/lol-gameflow/v1/session":
 		w.Write([]byte(`{"gameData":{"queue":{"gameMode":"CLASSIC"}}}`))
 	case d.draft && r.URL.Path == "/lol-champ-select/v1/session" && r.Method == "GET":
@@ -253,7 +290,11 @@ func (d *demoLCU) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case r.URL.Path == "/lol-champ-select/v1/session/my-selection":
 		var s map[string]int
 		json.Unmarshal(b, &s)
-		d.spells = [2]int{s["spell1Id"], s["spell2Id"]}
+		if s["selectedSkinId"] > 0 {
+			d.skin = s["selectedSkinId"]
+		} else {
+			d.spells = [2]int{s["spell1Id"], s["spell2Id"]}
+		}
 	case r.URL.Path == "/lol-perks/v1/pages" && r.Method == "GET":
 		for _, p := range d.pages {
 			p["current"] = p["id"] == d.current
@@ -287,7 +328,7 @@ func TestPhoneDemo(t *testing.T) {
 	if os.Getenv("LBL_PHONE_DEMO") == "" {
 		t.Skip("demo only")
 	}
-	d := &demoLCU{draft: os.Getenv("LBL_PHONE_DEMO") == "draft", acts: map[int]map[string]any{
+	d := &demoLCU{lobby: os.Getenv("LBL_PHONE_DEMO") == "lobby", swapSt: "RECEIVED", skin: 86000, first: "UNSELECTED", second: "UNSELECTED", draft: os.Getenv("LBL_PHONE_DEMO") == "draft", acts: map[int]map[string]any{
 		5: {"id": 5, "actorCellId": 1, "type": "ban", "championId": 0},
 		9: {"id": 9, "actorCellId": 1, "type": "pick", "championId": 0}}, spells: [2]int{4, 12}, next: 2, current: 1, pages: []map[string]any{
 		{"id": int64(1), "name": "My Jinx", "primaryStyleId": 8000, "subStyleId": 8400, "selectedPerkIds": []int{8010, 9111, 9104, 8299, 8444, 8451, 5008, 5008, 5011}, "isEditable": true},

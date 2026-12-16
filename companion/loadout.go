@@ -38,6 +38,8 @@ type Loadout struct {
 	Spells    [2]int     `json:"spells"`
 	Suggested []RunePage `json:"suggested"`
 	Pages     []RunePage `json:"pages"`
+	Skins     []Skin     `json:"skins"`
+	Skin      int        `json:"skin"`
 }
 
 // The summoner spells the phone offers. The client says no to a spell this mode doesn't allow.
@@ -100,6 +102,9 @@ func (p *Phone) loadout() (Loadout, error) {
 			continue
 		}
 		lo.Pages = append(lo.Pages, RunePage{ID: pg.ID, Name: pg.Name, Primary: pg.Primary, Sub: pg.Sub, Perks: pg.Perks, Current: pg.Current, Editable: pg.IsEditable})
+	}
+	if cs.Mine > 0 {
+		lo.Skins, lo.Skin = p.skins(c)
 	}
 	if cs.Mine > 0 && p.Suggest != nil {
 		seen := map[string]bool{}

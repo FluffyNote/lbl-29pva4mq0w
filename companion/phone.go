@@ -67,6 +67,7 @@ type PhoneState struct {
 	AutoAccept bool         `json:"autoAccept"`
 	Share      string       `json:"share,omitempty"`
 	Review     *Review      `json:"review,omitempty"`
+	Lobby      *LobbyState  `json:"lobby,omitempty"`
 }
 
 type ReadyState struct {
@@ -86,6 +87,7 @@ type SelectState struct {
 	TimeLeft int    `json:"timeLeft"` // seconds
 	Phase    string `json:"phase"`    // PLANNING, BAN_PICK, FINALIZATION
 	Choices  []int  `json:"choices"`  // champions you can use for this action
+	Swaps    []Swap `json:"swaps,omitempty"`
 }
 
 type Turn struct {
@@ -166,6 +168,8 @@ func (p *Phone) state() PhoneState {
 		if c.get("/lol-matchmaking/v1/ready-check", &r) == nil {
 			st.Ready = &ReadyState{State: r.State, Response: r.PlayerResponse, Timer: r.Timer}
 		}
+	case "Lobby", "Matchmaking":
+		st.Lobby = p.lobbyState(c)
 	case "ChampSelect":
 		var raw json.RawMessage
 		if c.get("/lol-champ-select/v1/session", &raw) != nil {
@@ -213,6 +217,7 @@ func (p *Phone) state() PhoneState {
 				}
 			}
 		}
+		sel.Swaps = p.swaps(c, s)
 		st.Select = sel
 		if v.Ready() {
 			st.Suggest = TeamURL(p.Site(), v)
@@ -322,6 +327,16 @@ func (p *Phone) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		p.serveLoadout(w, r, sub)
+	case r.Method == http.MethodPost && (sub == "lanes" || sub == "search" || sub == "cancel-search" || sub == "swap" || sub == "skin"):
+		if o := r.Header.Get("Origin"); o != "" && o != "http://"+r.Host {
+			http.Error(w, "forbidden", http.StatusForbidden)
+			return
+		}
+		msg, err := p.lobbyAct(r, sub)
+		if err != nil {
+			log.Printf("phone: %s: %v", sub, err)
+		}
+		encodeReply(w, msg, err)
 	case r.Method == http.MethodPost && sub == "do" && p.Do != nil:
 		if o := r.Header.Get("Origin"); o != "" && o != "http://"+r.Host {
 			http.Error(w, "forbidden", http.StatusForbidden)
