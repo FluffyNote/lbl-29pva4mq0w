@@ -434,6 +434,21 @@ body.simple .lab-grid{grid-template-columns:minmax(237px,320px) minmax(0,1fr)}
 .game-card{border:1px solid #303747;border-left:4px solid #555;border-radius:12px;padding:12px 14px;background:#141b27;min-width:0}.game-card.win{border-left-color:#8ddcc8}.game-card.loss{border-left-color:#e58a7a}
 .game-head{display:flex;gap:10px;align-items:center}.game-head strong{display:block;font-size:14px}.game-head small{display:block;color:#9aa6b8;font-size:12px;margin-top:2px}
 .game-sub{display:block;margin-top:10px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#c9ac80}.game-reasons,.game-good{margin:6px 0 0;padding-left:18px;font-size:13px;line-height:1.5;color:#dfe5ee}.game-good{color:#b9e3d3}.game-note{margin:8px 0 0;font-size:12px;color:#9aa6b8}
+
+/* Live tips from the desktop app */
+.companion-tips{position:fixed;right:16px;bottom:16px;z-index:60;width:min(360px,calc(100vw - 32px));background:#121926;border:1px solid #2a3547;border-radius:14px;padding:12px 14px;box-shadow:0 12px 32px rgba(0,0,0,.45)}
+.companion-tips .ct-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}.companion-tips .ct-head b{color:#c8a85a;font-size:13px;letter-spacing:.06em;text-transform:uppercase}
+.companion-tips .ct-head button{background:none;border:0;color:#9aa7ba;font-size:16px;cursor:pointer;padding:4px 6px}
+.companion-tips .ct{margin:6px 0;padding:8px 10px;border-left:3px solid #5b7cff;background:#0e141f;border-radius:8px;font-size:14px;line-height:1.4}.companion-tips .ct span{display:block;color:#7d8ba0;font-size:11px}
+.companion-tips .ct.danger{border-color:#ff6b5a}.companion-tips .ct.chance{border-color:#3ddc84}
+.live-box .companion-get{display:block;margin-top:4px}
+/* Shared team plan: "which one are you?" */
+.who-am-i{background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:12px 14px;margin:0 0 14px}
+.who-am-i span{color:var(--muted);font-size:.9em}
+.who-row{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+.who-row button{background:none;border:2px solid transparent;border-radius:10px;padding:2px;cursor:pointer}
+.who-row button.on{border-color:var(--gold)}
+.who-row .roster-face{width:42px;height:42px}
 @media (max-width:550px){.toast{top:68px;bottom:auto;left:12px;right:12px;text-align:center}}
 
 </style>
@@ -864,6 +879,8 @@ if(typeof module!=='undefined'&&module.exports)module.exports=api;
  * shown next to it. */
 (function(root){
 const NOTES=[
+ {version:'0.5.6',date:'2026-12-16',quiet:true,title:'Companion fixes from a real game',notes:[
+  'Behind the scenes: the daily high-rank update now also counts summoner spells, so the desktop companion imports the spells high-rank players take (for example Barrier on bot laners). Lane guesses from the companion now use only the current game: Smite means jungle and the support item means support, so a Soraka mid is shown as mid.']},
  {version:'0.5.5',date:'2026-12-16',title:'Fixes from testing',
   brief:['Thresh, Leona, Akali, Shen and a few others now count as magic damage, so armor or magic resist advice is right.','Opening a search result in the lab shows the same numbers as the result, and keeps Simple view for next time.','The search box understands "i keep dying to zed as ahri" and "enemy darius lee zed jinx thresh".'],notes:[
   'Fixed: Thresh, Leona, Akali, Shen, Rammus, Blitzcrank, Taric and Kayle were counted as physical damage in Enemy team and Full draft. Their abilities deal magic damage, so they now count as magic.',
@@ -5990,7 +6007,7 @@ function nextBuy(o){const plan=itemPlan(o.me,o.role,[],(o.foes||[]).filter(Boole
 function enemyTeam(enemies,opts={}){const C=byId(),heal=HEALERS();
  const foes=(enemies||[]).filter(id=>C[id]).map(id=>{const c=C[id],d=info(id)||{};
   const roles=(d.pos||[]).map(p=>Object.keys(POSITIONS).find(k=>POSITIONS[k]===p)).filter(Boolean);
-  const pos=roles.map(r=>({r,g:(metaRowAny(c.portrait,r)||{}).games||0})).sort((a,b)=>b.g-a.g)[0];const role=pos?pos.r:'mid';
+  const pos=roles.map(r=>({r,g:(metaRowAny(c.portrait,r)||{}).games||0})).sort((a,b)=>b.g-a.g)[0];const role=(opts.roles&&POSITIONS[opts.roles[id]]&&opts.roles[id])||(pos?pos.r:'mid');
   let sp=null;try{sp=powerSpikes(id,role,{opponents:opts.opponents||5});}catch(e){sp=null;}
   const score=sp&&sp.points.length?avg(sp.points.map(p=>p.score)):null;
   return {id,name:c.name,portrait:c.portrait,role,damage:d.adaptive==='Magic'?'magic':'physical',control:d.control||0,tough:d.toughness||0,
@@ -6947,18 +6964,18 @@ function enemyView(P){const d=loadEnemy();
  <div class="draft-col"><b>Your team (optional)</b>${d.you.map((x,i)=>`<select data-yourteam="${i}" aria-label="Your ${POOL_ROLES[LANES5[i]]}">${champOptions(x,'Your '+POOL_ROLES[LANES5[i]])}</select>`).join('')}</div></div>
  <div class="disc-buttons"><button class="button-primary" data-action="enemy-run" ${d.enemies.some(Boolean)?'':'disabled'}>Sum up their team</button></div><div id="draftResults">${enemyResult?enemyHtml(enemyResult):''}</div>`;}
 function runEnemy(){const d=loadEnemy(),DR=window.LabDraft;if(!DR)return;const box=$('draftResults');if(box)box.innerHTML='<p class="disc-lead">Sizing up their team…</p>';
- setTimeout(()=>{try{enemyResult=DR.enemyTeam(d.enemies.filter(Boolean));if(enemyResult&&DR.gameOverview&&d.you.some(Boolean))enemyResult.lanes=DR.gameOverview(d.you,d.enemies).rows;
+ setTimeout(()=>{try{const roles={};d.enemies.forEach((x,i)=>{if(x)roles[x]=LANES5[i]});enemyResult=DR.enemyTeam(d.enemies.filter(Boolean),{roles});if(enemyResult&&DR.gameOverview&&d.you.some(Boolean))enemyResult.lanes=DR.gameOverview(d.you,d.enemies).rows;
   if(enemyResult&&d.live){enemyResult.players=d.live.players||{};const i=d.live.youIdx;const role=LANES5[i],foe=d.enemies[i];
    if(role&&foe){try{const q=DR.rank({role,allies:d.you.filter((x,n)=>x&&n!==i),enemies:d.enemies.filter(Boolean),lane:foe,limit:4,pool:poolFor(role),exclude:[d.you[i]]});enemyResult.counter={role,foe,you:d.you[i],picks:q.picks.filter(p=>p.id!==d.you[i]).slice(0,3)};}catch(e){}}}}catch(e){enemyResult=null;}if($('draftResults'))$('draftResults').innerHTML=enemyResult?enemyHtml(enemyResult):'<p class="disc-caveat">Could not sum up this team.</p>';},30);}
 function enemyHtml(r){const RN=POOL_ROLES;
- return `<div class="enemy-sum"><p class="draft-sum"><b>${safe(r.damage)}.</b> ${safe(r.when)}</p>
+ return `<div class="enemy-sum">${whoAmIHtml(r)}<p class="draft-sum"><b>${safe(r.damage)}.</b> ${safe(r.when)}</p>
  ${r.watch.length?`<h3>Watch out for</h3><ul>${r.watch.map(w=>`<li><b>${safe(w.name)}</b>: ${safe(w.why)}</li>`).join('')}</ul>`:''}
  ${r.spikes.length?`<h3>When they get strong</h3><ol class="enemy-spikes">${r.spikes.map(x=>`<li><b>Minute ${x.minute}</b> ${safe(x.name)}: ${safe(x.why.join(', '))}</li>`).join('')}</ol>`:''}
  ${r.tips.length?`<h3>What helps</h3><ul>${r.tips.map(x=>`<li>${safe(x)}</li>`).join('')}</ul>`:''}
  ${r.lanes&&r.lanes.length?`<h3>Lane by lane</h3><div class="lane-rows">${r.lanes.map(l=>`<div class="lane-row"><div class="lane-pair"><img class="roster-face" src="${img('champion',l.youPortrait)}" alt=""><b>${safe(l.youName)}</b><span>vs</span><b>${safe(l.foeName)}</b><img class="roster-face" src="${img('champion',l.foePortrait)}" alt=""><small>${RN[l.role]}</small></div><p>${safe(l.verdict)}.${l.meta?` High-rank games: you win ${l.meta.winRate}% of ${l.meta.games}.`:''}</p>${l.core?`<p class="lane-tip"><b>Items:</b> ${safe(l.core)}${l.alt?`, and ${safe(l.alt)} against ${safe(l.foeName)}`:''}.</p>`:''}<div class="disc-buttons"><button class="button-secondary" data-action="lane-compare" data-me="${safe(l.you)}" data-foe="${safe(l.foe)}" data-role="${l.role}">Compare items</button></div></div>`).join('')}</div>`:''}
  ${r.counter&&r.counter.picks.length?`<h3>Counter picks for your lane</h3><p class="disc-lead">Best ${POOL_ROLES[r.counter.role]} picks against ${safe(nameOf(r.counter.foe))} with these teams, for the next time you face them.</p><div class="team-rows">${r.counter.picks.map(p=>`<div class="team-row"><img class="roster-face" src="${img('champion',p.portrait)}" alt=""><div class="team-main"><strong>${safe(p.name)}</strong><span>${safe(p.reasons[0]||'')}</span></div><button class="button-secondary" data-action="lane-compare" data-me="${safe(p.id)}" data-foe="${safe(r.counter.foe)}" data-role="${r.counter.role}">Compare</button></div>`).join('')}</div>`:''}
  <h3>Their champions</h3><div class="team-rows">${r.foes.map(f=>`<div class="team-row"><img class="roster-face" src="${img('champion',f.portrait)}" alt=""><div class="team-main"><strong>${safe(f.name)} <small>${RN[f.role]||''} · ${f.damage} damage</small></strong><span>${safe(f.labels.join(' · ')||'Not enough duels to judge')}</span>${playerLine(r.players&&r.players[f.id])}</div><button class="button-secondary" data-action="champ-open" data-id="${safe(f.id)}">Page</button></div>`).join('')}</div>
- <div class="disc-buttons"><button class="button-secondary" data-action="enemy-draft">Pick against this team</button></div>
+ <div class="disc-buttons">${r.lanes&&r.lanes.length?'<button class="button-primary" data-action="team-share">Share this plan with my team</button>':''}<button class="button-secondary" data-action="enemy-draft">Pick against this team</button></div>
  <p class="disc-caveat">Strength and power spikes come from this site's 1v1 duels against champions in the same position, with typical builds by minute. They leave out teamfights, crowd control between several players and positioning, so treat them as a guide.</p></div>`;}
 // ---- Smart search history: your recent searches on this device, one tap to run again. ----
 const HIST_KEY='lbl:smartHist';
@@ -7016,7 +7033,7 @@ function liveRosterHtml(d){const pl=d&&d.live&&d.live.players;if(!pl||!liveUrl()
 const LIVE_REGIONS=[['euw1','EUW'],['eun1','EUNE'],['tr1','TR'],['na1','NA'],['kr','KR'],['br1','BR'],['la1','LAN'],['la2','LAS'],['oc1','OCE'],['jp1','JP'],['ru','RU'],['me1','ME'],['sg2','SEA'],['tw2','TW'],['vn2','VN']];
 function liveUrl(){const c=window.LabLiveConfig||{};return /^https:\/\/[a-z0-9.-]+\/?$/i.test(c.url||'')?c.url.replace(/\/$/,''):'';}
 function liveBoxHtml(){if(!liveUrl())return '';const l=loadJson('lbl:live',{id:'',region:'euw1'});
- return `<div class="live-box"><b>Find my game</b><small>Type your Riot ID while you are in a game (from the loading screen on). Both teams fill in by themselves.</small>
+ return `<div class="live-box"><b>Find my game</b><small>Type your Riot ID while you are in a game (from the loading screen on). Both teams fill in by themselves.</small><small class="companion-get">No typing on Windows: the free <a href="https://github.com/FluffyNote/lbl-29pva4mq0w/releases/latest" target="_blank" rel="noopener noreferrer">League Build Lab desktop app</a> fills this in, follows champ select and gives live tips.</small>
  <div class="live-row"><input class="live-id" data-live="id" type="text" autocomplete="off" spellcheck="false" maxlength="22" placeholder="Name#TAG" aria-label="Riot ID" value="${safe(l.id)}"><select data-live="region" aria-label="Region">${LIVE_REGIONS.map(([k,v])=>`<option value="${k}" ${l.region===k?'selected':''}>${v}</option>`).join('')}</select><button class="button-primary" data-action="live-find">Find</button></div>${liveSavedHtml(l)}<p class="live-msg" id="liveMsg" aria-live="polite"></p></div>`;}
 function liveSavedHtml(l){return `<small class="live-saved" id="liveSaved" ${l&&l.id?'':'hidden'}>Your Riot ID is remembered on this device only, so you don't have to type it again. <button type="button" class="link-btn" data-action="live-forget">Forget it</button></small>`;}
 function liveForget(){const l=loadJson('lbl:live',{id:'',region:'euw1'});l.id='';saveJson('lbl:live',l);const inp=document.querySelector('[data-live="id"]');if(inp)inp.value='';const sv=$('liveSaved');if(sv)sv.hidden=true;if($('liveMsg'))$('liveMsg').textContent='Your Riot ID was forgotten on this device.';}
@@ -7691,6 +7708,8 @@ function handleAction(b){const action=b.dataset.action;
  if(action==='shop-remove'){const d=loadShop();d.have.splice(Number(b.dataset.i),1);saveJson('lbl:shop',d);shopResult=null;draftView();return}
  if(action==='shop-bought'){shopBought();return}
  if(action==='enemy-run'){runEnemy();return}
+ if(action==='team-share'){teamShare();return}
+ if(action==='team-me'){const d=loadEnemy();if(d.live){d.live.youIdx=Number(b.dataset.i);saveJson('lbl:enemyTeam',d);runEnemy();}return}
  if(action==='enemy-draft'){const e=loadEnemy(),d=loadDraft();d.enemies=e.enemies.slice();if(d.lane&&!d.enemies.includes(d.lane))d.lane='';saveDraft(d);draftResult=null;try{localStorage.setItem('lbl:draftMode','draft');}catch{}draftView();return}
  if(action==='smart-hist'){const inp=$(b.dataset.box+'Input');if(inp){inp.value=b.dataset.q;smartRun(b.dataset.box,b.dataset.q,true);}return}
  if(action==='smart-hist-clear'){try{localStorage.removeItem(HIST_KEY);}catch{}const o=$(b.dataset.box+'Out');if(o)o.innerHTML='';return}
@@ -7964,18 +7983,26 @@ function openPickFromCompanion(h){let p;try{p=new URLSearchParams(h.slice(1));}c
  navigate('draft');if(al.length||en.length)runDraft();return true;}
 // Once the app has opened this site, the tab listens to it on this PC (long-poll to 127.0.0.1), so a new game or
 // champ select updates this tab instead of opening another one. Nothing is sent: the app only hands over the link.
-let companionOn=false;
+let companionOn=false,tipsHidden='';
+// Live tips from the desktop app during a game (from the game's own data: levels, items, who is dead).
+function companionTips(list){let box=document.getElementById('companionTips');const top=list[0]?list[0].text:'';
+ if(!list.length||top===tipsHidden){if(box)box.remove();return;}
+ if(!box){box=document.createElement('aside');box.id='companionTips';box.className='companion-tips';box.setAttribute('aria-live','polite');document.body.appendChild(box);}
+ const clock=t=>`${Math.floor(t/60)}:${String(Math.floor(t%60)).padStart(2,'0')}`;
+ box.innerHTML=`<div class="ct-head"><b>Live tips</b><button type="button" aria-label="Hide tips" data-ct="hide">✕</button></div>${list.slice(0,4).map(t=>`<p class="ct ${/^(danger|chance)$/.test(t.kind)?t.kind:''}"><span>${clock(Number(t.at)||0)}</span>${safe(t.text)}</p>`).join('')}`;
+ box.querySelector('[data-ct="hide"]').onclick=()=>{tipsHidden=top;box.remove();};}
 async function companionListen(){if(companionOn||LAB_FRAMED)return;if(location.protocol!=='https:'&&!window.__LAB_COMPANION_TEST__)return;
  let on=false;try{on=localStorage.getItem('lbl:companion')==='1';}catch{}if(!on)return;companionOn=true;
  let after=0,fails=0;
  for(;;){try{const r=await fetch(`http://127.0.0.1:47811/wait?after=${after}`,{cache:'no-store',credentials:'omit',targetAddressSpace:'loopback'});const b=await r.json();fails=0;
    const seq=Number(b&&b.seq)||0;if(after&&seq>after&&typeof b.hash==='string'&&/^#(me|pick|team|lanes)=/.test(b.hash))location.hash=b.hash;
+   if(Array.isArray(b.tips))companionTips(b.tips);
    if(after&&seq>after&&b.plan&&b.req){let out=null;try{out=companionPlan(b.plan);}catch{}fetch(`http://127.0.0.1:47811/plan?req=${encodeURIComponent(b.req)}`,{method:'POST',body:JSON.stringify(out||{}),credentials:'omit',targetAddressSpace:'loopback'}).catch(()=>{});}
    if(seq)after=seq;}
   catch{fails++;await new Promise(res=>setTimeout(res,Math.min(60000,2000*fails)));}}}
 // Lanes from the desktop app: your team's real positions from champ select, then both teams' positions from the
 // game's own live data. They come first; only champions without one are placed by guessing (usual roles and Smite).
-function laneHints(){const h=loadJson('lbl:laneHints',{you:{},them:{},at:0});return Date.now()-(h.at||0)<3*3600e3?{you:h.you||{},them:h.them||{}}:{you:{},them:{}};}
+function laneHints(){const h=loadJson('lbl:laneHints',{you:{},them:{},at:0});return Date.now()-(h.at||0)<75*60e3?{you:h.you||{},them:h.them||{}}:{you:{},them:{}};}
 function parseLanes(str){const K=window.LabChampKeys||{},byP={};for(const c of E.ROSTER_LIST)byP[c.portrait.toLowerCase()]=c.id;const out={};
  for(const x of String(str||'').split(',')){const [lane,k]=x.split(':');if(!LANES5.includes(lane)||!k)continue;const id=byP[String(/^\d+$/.test(k)?K[k]||'':k).toLowerCase()];if(id)out[id]=lane;}return out;}
 function placeHinted(ids,hint,smite){const out=['','','','',''],rest=[];hint=hint||{};smite=smite||[];
@@ -7986,7 +8013,8 @@ function placeHinted(ids,hint,smite){const out=['','','','',''],rest=[];hint=hin
  const arr=rest.slice(0,open.length);while(arr.length<open.length)arr.push('');perm(arr,0);best.a.forEach((id,n)=>{if(id)out[open[n]]=id;});return out;}
 // #lanes=1&you=mid:Yone,bot:Tristana&them=bot:Mel,top:Ezreal: the live game's positions; re-place both teams now.
 function openLanesFromCompanion(h){let p;try{p=new URLSearchParams(h.slice(1));}catch{return false;}try{history.replaceState(null,'',location.pathname+location.search);}catch{}
- const cur=laneHints(),you={...cur.you,...parseLanes(p.get('you'))},them={...cur.them,...parseLanes(p.get('them'))};saveJson('lbl:laneHints',{you,them,at:Date.now()});
+ // The app sends both whole teams from the game itself: replace (never mix with an earlier game's lanes).
+ const you=parseLanes(p.get('you')),them=parseLanes(p.get('them'));saveJson('lbl:laneHints',{you,them,at:Date.now()});
  const d=loadEnemy();if(!d.you.some(Boolean)&&!d.enemies.some(Boolean))return true;
  const me=d.live&&d.live.youIdx>=0?d.you[d.live.youIdx]:'';d.you=placeHinted(d.you.filter(Boolean),you,[]);d.enemies=placeHinted(d.enemies.filter(Boolean),them,Object.keys(them).filter(k=>them[k]==='jungle'));
  if(d.live)d.live.youIdx=me?d.you.indexOf(me):-1;saveJson('lbl:enemyTeam',d);enemyResult=null;
@@ -8004,9 +8032,26 @@ function companionPlan(q){const K=window.LabChampKeys||{},byPortrait={};for(cons
  const row=rows[role]&&rows[role].runes&&rows[role].runes.length?rows[role]:Object.values(rows).filter(r=>r&&r.runes&&r.runes.length).sort((a,b)=>b.games-a.games)[0];
  let runes=null;const m=row&&/^(\d+):([\d,]+)\|(\d+):([\d,]+)\|([\d,]+)$/.exec(row.runes[0][0]);
  if(m){const perks=[...m[2].split(','),...m[4].split(','),...m[5].split(',')].map(Number);if(perks.length===9)runes={primary:+m[1],sub:+m[3],perks};}
- return {champion:Number(q.champion),name:C.name,role,items,why:slots.map(x=>`${x.name}: ${x.why}`),runes,basedOnEnemies:!!(plan&&plan.basedOnEnemies)};}
+ const sr=rows[role]&&rows[role].spells&&rows[role].spells[0],spells=sr?String(sr[0]).split(',').map(Number).filter(n=>n>0):[];
+ return {champion:Number(q.champion),name:C.name,role,items,why:slots.map(x=>`${x.name}: ${x.why}`),runes,spells:spells.length===2?spells:[],basedOnEnemies:!!(plan&&plan.basedOnEnemies)};}
 // After you lock in: #team=1&role=top&me=86&allies=mid:103,jungle:64&enemies=122,238 opens Enemy team with your
 // team in its positions and theirs as far as it is known (positions guessed), and runs it: threats and each lane's plan.
+// ---- Shared team plan: one link with both teams by lane, for premade friends (no account, no server). ----
+function teamShareUrl(){const d=loadEnemy(),K=window.LabChampKeys||{},keyOf={};for(const [k,v] of Object.entries(K))keyOf[v]=k;
+ const portrait=id=>(E.ROSTER_LIST.find(c=>c.id===id)||{}).portrait;const enc=a=>a.map(id=>id&&keyOf[portrait(id)]||'0').join('.');
+ return location.origin+location.pathname+'#flex=1&you='+enc(d.you)+'&them='+enc(d.enemies);}
+async function teamShare(){const url=teamShareUrl(),text='Our game plan, lane by lane';
+ if(navigator.share){try{await navigator.share({title:'League Build Lab',text,url});return;}catch(e){if(e&&e.name==='AbortError')return;}}
+ copyText(url,'Link copied: send it to your team');}
+function whoAmIHtml(r){if(!r.lanes||!r.lanes.length)return '';const d=loadEnemy();if(!d.live||!d.live.shared)return '';
+ const i=d.live.youIdx;return `<div class="who-am-i"><b>${i>=0?'You play '+safe(nameOf(d.you[i]))+'.':'Which one are you?'}</b> <span>${i>=0?'Tap another champion to change.':'Tap your champion to get counter picks for your lane.'}</span><div class="who-row">${d.you.map((id,n)=>id?`<button class="${n===i?'on':''}" data-action="team-me" data-i="${n}" aria-label="${safe(nameOf(id))}"><img class="roster-face" src="${img('champion',(E.ROSTER_LIST.find(c=>c.id===id)||{}).portrait)}" alt=""></button>`:'').join('')}</div></div>`;}
+function openFlexShared(h){let p;try{p=new URLSearchParams(h.slice(1));}catch{return false;}
+ try{history.replaceState(null,'',location.pathname+location.search);}catch{}
+ const K=window.LabChampKeys||{},byPortrait={};for(const c of E.ROSTER_LIST)byPortrait[c.portrait]=c.id;const idOf=k=>byPortrait[K[String(k).trim()]]||'';
+ const lane=v=>{const a=String(v||'').split('.').slice(0,5).map(k=>idOf(k)||byPortrait[String(k).trim()]||'');while(a.length<5)a.push('');return a;};
+ const d=loadEnemy();d.you=lane(p.get('you'));d.enemies=lane(p.get('them'));if(!d.enemies.some(Boolean))return false;
+ const me=Number(p.get('me'));d.live={players:{},youIdx:me>=0&&me<5&&d.you[me]&&p.has('me')?me:-1,shared:true};
+ saveJson('lbl:enemyTeam',d);enemyResult=null;try{localStorage.setItem('lbl:draftMode','enemy');}catch{}navigate('draft');runEnemy();return true;}
 function openTeamFromCompanion(h){let p;try{p=new URLSearchParams(h.slice(1));}catch{return false;}
  try{history.replaceState(null,'',location.pathname+location.search);}catch{}
  const K=window.LabChampKeys||{},byPortrait={};for(const c of E.ROSTER_LIST)byPortrait[c.portrait]=c.id;const idOf=k=>byPortrait[K[String(k).trim()]]||'';
@@ -8018,7 +8063,7 @@ function openTeamFromCompanion(h){let p;try{p=new URLSearchParams(h.slice(1));}c
  const d=loadEnemy();d.you=you;d.enemies=window.LabDraft?window.LabDraft.assignPositions(foes,[]):[...foes,...Array(5-foes.length).fill('')];d.live={players:{},youIdx:me?you.indexOf(me):-1};
  saveJson('lbl:enemyTeam',d);enemyResult=null;try{localStorage.setItem('lbl:draftMode','enemy');}catch{}navigate('draft');if(foes.length)runEnemy();return true;}
 function openFromCompanion(){const h=location.hash;if(h.startsWith('#pick=')||h.startsWith('#me=')||h.startsWith('#team=')||h.startsWith('#lanes=')){try{localStorage.setItem('lbl:companion','1');}catch{}setTimeout(companionListen,0);}
- if(h.startsWith('#pick='))return openPickFromCompanion(h);if(h.startsWith('#team='))return openTeamFromCompanion(h);if(h.startsWith('#lanes='))return openLanesFromCompanion(h);if(!h.startsWith('#me='))return false;
+ if(h.startsWith('#flex='))return openFlexShared(h);if(h.startsWith('#pick='))return openPickFromCompanion(h);if(h.startsWith('#team='))return openTeamFromCompanion(h);if(h.startsWith('#lanes='))return openLanesFromCompanion(h);if(!h.startsWith('#me='))return false;
  let p;try{p=new URLSearchParams(h.slice(1));}catch{return false;}
  const id=String(p.get('me')||'').trim(),region=String(p.get('region')||'').toLowerCase();
  try{history.replaceState(null,'',location.pathname+location.search);}catch{}
@@ -8088,6 +8133,7 @@ const DRAFT_STEPS=[
  {mode:'draft',sel:'[data-action="draft-bans"]',title:'Suggest bans',text:'Champions that beat your teammates or your best picks, or that are strong this patch, with the reasons.'},
  {mode:'enemy',sel:'select[data-enemyteam="0"]',title:'Enemy team',text:'In a game, type in their champions from the loading screen and press “Sum up their team”: their damage type, who to watch out for, when each of them gets strong, and what helps against them. “Pick against this team” sends them to Full draft.'},
  {mode:'enemy',sel:'.live-box',when:()=>!!(root.LabLiveConfig&&root.LabLiveConfig.url),title:'Find my game',text:'In a game? Type your Riot ID (Name#TAG) and region and press Find. Both teams fill in by themselves, with positions guessed from each champion\'s usual role and Smite. Each enemy\'s solo queue rank and top mastery champions show right under the box, your Riot ID is remembered on this device ("Forget it" clears it), every lane matchup appears below, and you get counter picks for your lane.'},
+ {mode:'enemy',sel:'.companion-get',when:()=>!!(root.LabLiveConfig&&root.LabLiveConfig.url),title:'Desktop app for Windows',text:'Free, and no typing: it reads your League client. It links your Riot ID, follows champ select (suggested picks, then their team and your plan), imports runes, items and spells (at lock-in or when you press Import now), puts everyone in the right lane, gives live tips in game, and lets you accept, ban and pick from your phone. Accepting matches automatically is a switch in the app window: click the app\'s icon by the clock.'},
  {mode:'enemy',sel:'select[data-yourteam="0"]',title:'Lane by lane',text:'Add your own team too, by position, for every lane matchup: who wins the 1 v 1 and when, high-rank results, and the items to buy. “Compare items” opens that matchup.'},
  {mode:'shop',sel:'select[data-shop="me"]',title:'What to buy next',text:'Mid-game in the shop? Choose your champion, your position and, if you like, your lane opponent.'},
  {mode:'shop',sel:'.shop-gold',title:'Your gold and items',text:'Type the gold you have and add the items and parts you own. “What should I buy?” shows the next item of your build and marks each part “now”, “later” or “have”. After buying, tap “I bought these” and your items and gold update.'},

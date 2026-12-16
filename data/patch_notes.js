@@ -3,6 +3,8 @@
  * shown next to it. */
 (function(root){
 const NOTES=[
+ {version:'0.5.6',date:'2026-12-16',quiet:true,title:'Companion fixes from a real game',notes:[
+  'Behind the scenes: the daily high-rank update now also counts summoner spells, so the desktop companion imports the spells high-rank players take (for example Barrier on bot laners). Lane guesses from the companion now use only the current game: Smite means jungle and the support item means support, so a Soraka mid is shown as mid.']},
  {version:'0.5.5',date:'2026-12-16',title:'Fixes from testing',
   brief:['Thresh, Leona, Akali, Shen and a few others now count as magic damage, so armor or magic resist advice is right.','Opening a search result in the lab shows the same numbers as the result, and keeps Simple view for next time.','The search box understands "i keep dying to zed as ahri" and "enemy darius lee zed jinx thresh".'],notes:[
   'Fixed: Thresh, Leona, Akali, Shen, Rammus, Blitzcrank, Taric and Kayle were counted as physical damage in Enemy team and Full draft. Their abilities deal magic damage, so they now count as magic.',
