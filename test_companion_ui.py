@@ -1,0 +1,33 @@
+"""Desktop companion hand-off: #me=Name%23TAG&region=..&open=game|games fills the Riot ID, opens the right
+tab and runs the lookup; the hash is cleared; a bad ID does nothing."""
+import json,os
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+ROOT=Path(__file__).resolve().parent
+URL=(ROOT/'index.html').as_uri()
+with sync_playwright() as p:
+    b=p.chromium.launch(headless=True,executable_path=(os.environ.get('CHROMIUM_PATH') or None),args=['--no-sandbox','--disable-gpu'])
+    for hash_,path,mode in [('#me=Fluffy%23EUW&region=tr1&open=game','/game','enemy'),('#me=Fluffy%23EUW&region=kr&open=games','/history','games')]:
+        ctx=b.new_context(viewport={'width':1280,'height':900},service_workers='block');pg=ctx.new_page();errors=[];pg.on('pageerror',lambda e:errors.append(str(e)))
+        pg.add_init_script("localStorage.setItem('lbl:mode','simple');localStorage.setItem('lbl:tour','1');")
+        seen=[]
+        def answer(route):
+            seen.append(route.request.url)
+            body={'inGame':False} if '/game' in route.request.url else {'games':[]}
+            route.fulfill(status=200,headers={'Access-Control-Allow-Origin':'*','Content-Type':'application/json'},body=json.dumps(body))
+        pg.route('https://lbl-live.fluffynote.workers.dev/**',answer)
+        pg.goto(URL+hash_);pg.wait_for_function('!!window.__LAB_TEST__',timeout=30000)
+        pg.wait_for_function('document.getElementById("liveMsg")&&document.getElementById("liveMsg").textContent.length>0||document.querySelector("#gamesOut .disc-caveat")',timeout=30000)
+        assert not pg.locator('#draftPanel').is_hidden(),'draft tab is open'
+        assert pg.evaluate("localStorage.getItem('lbl:draftMode')")==mode
+        assert pg.input_value('[data-live="id"]')=='Fluffy#EUW'
+        assert any(path+'?id=Fluffy%23EUW&region='+('tr1' if mode=='enemy' else 'kr') in u for u in seen),seen
+        assert pg.evaluate('location.hash')=='','hash cleared'
+        assert not errors,errors
+        ctx.close()
+    ctx=b.new_context(service_workers='block');pg=ctx.new_page()
+    pg.add_init_script("localStorage.setItem('lbl:tour','1');")
+    pg.goto(URL+'#me=x&region=euw1');pg.wait_for_function('!!window.__LAB_TEST__',timeout=30000)
+    assert pg.evaluate("localStorage.getItem('lbl:live')") is None,'bad ID is ignored'
+    ctx.close();b.close()
+print('test_companion_ui: ok')

@@ -1633,7 +1633,7 @@ function wire(){
 document.addEventListener('click',e=>{const b=e.target.closest('[data-action]');if(b)handleAction(b);if(e.target===$('modalRoot'))closeModal()});
  [['yiLevel','level',1,20],['apRange','ap',0,null],['apInput','ap',0,null],['hpRange','hpPct',5,100],['meditate','meditate'],['shieldReady','shieldState'],['physicalFollowUp','physicalFollowUp']].forEach(([id,key,min,max])=>{$(id).addEventListener(id==='meditate'||id==='shieldReady'||id==='physicalFollowUp'||id.endsWith('Rank')?'change':'input',e=>{const previous=s[key];if(key==='meditate'&&E.player(s).id!=='yi')return;if(key==='ap'){const entered=Number(e.target.value);if(!e.target.value.trim()||!Number.isFinite(entered)||entered<0){return;}s[powerKey()]=E.apValue(entered,s[powerKey()]);}else s[key]=min!==undefined?E.clamp(e.target.value,min,max):e.target.value;if(key==='shieldState')s.shieldState=S.shieldState(s.shieldState);if(key==='physicalFollowUp')s.physicalFollowUp=S.followUpValue(s.physicalFollowUp);if(key==='level'){if(s.enemyLevelLinked!==false)s.veigarLevel=s.level;Object.assign(s,autoRanks());}update();});});
  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('modalRoot').hidden)closeModal();if(e.key==='/'&&!e.ctrlKey&&document.activeElement?.tagName!=='INPUT'&&!modalTarget){e.preventDefault();showModal('test');}});
- window.addEventListener('hashchange',()=>{if(location.hash.startsWith('#experiment=')&&openShared(location.hash.slice(12)))toast('Opened shared experiment.');else if(location.hash.startsWith('#vs='))openVs(parseVs(location.hash));});
+ window.addEventListener('hashchange',()=>{if(openFromCompanion())return;if(location.hash.startsWith('#experiment=')&&openShared(location.hash.slice(12)))toast('Opened shared experiment.');else if(location.hash.startsWith('#vs='))openVs(parseVs(location.hash));});
 }
 // Embedded (the hosted artifact page) has no sw.js beside it and blocks outside requests; the weekly update job keeps that copy current.
 const LAB_FRAMED=(()=>{try{return window.top!==window.self}catch{return true}})();
@@ -1664,7 +1664,18 @@ function maybeWhatsNew(){const PN=window.LabPatchNotes;if(!PN)return;const retur
  <div class="wn-body">${list.map(n=>`<h3>${safe(n.title)}</h3><ul>${short(n).map(x=>`<li>${safe(x)}</li>`).join('')}</ul>`).join('')}</div>
  <div class="wn-buttons"><button class="button-secondary" data-action="wn-more">Read more</button><button class="button-primary" data-action="wn-ok">Got it</button></div></div>`;
  const ok=$('modalRoot').querySelector('.button-primary');if(ok)ok.focus({preventScroll:true});}
+// ---- Desktop companion: it reads the League client on the player's PC and opens #me=Name%23TAG&region=euw1&open=game|games,
+// so nobody types their Riot ID. The ID is kept like a typed one (this device only), the hash is cleared, and the lookup runs.
+function openFromCompanion(){const h=location.hash;if(!h.startsWith('#me='))return false;
+ let p;try{p=new URLSearchParams(h.slice(1));}catch{return false;}
+ const id=String(p.get('me')||'').trim(),region=String(p.get('region')||'').toLowerCase();
+ try{history.replaceState(null,'',location.pathname+location.search);}catch{}
+ if(!/^.{3,16}#[A-Za-z0-9]{2,5}$/.test(id))return false;
+ const l=loadJson('lbl:live',{id:'',region:'euw1'});l.id=id;if(LIVE_REGIONS.some(([k])=>k===region))l.region=region;saveJson('lbl:live',l);
+ const mode=p.get('open')==='games'?'games':'enemy';try{localStorage.setItem('lbl:draftMode',mode);}catch{}
+ navigate('draft');if(liveUrl())setTimeout(()=>{mode==='games'?gamesFind():liveFind();},0);return true;}
 applyMode(viewMode());restoreState();wire();update();navigate('lab');renderFavCount();
+openFromCompanion();
 if(location.hash.startsWith('#vs='))setTimeout(()=>openVs(parseVs(location.hash)),50);
 setTimeout(maybeWhatsNew,900);window.LabWhatsNew={entries:whatsNewEntries,show:maybeWhatsNew};
 // Data Dragon: the bundled patch is the verified model. Online, check whether Riot shipped a newer

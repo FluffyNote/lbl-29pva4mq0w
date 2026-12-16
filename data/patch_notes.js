@@ -3,6 +3,8 @@
  * shown next to it. */
 (function(root){
 const NOTES=[
+ {version:'0.5.1',date:'2026-12-16',quiet:true,title:'Desktop companion link',notes:[
+  'Behind the scenes: the site can now be opened by the Windows desktop companion with your Riot ID already filled in. It opens Find my game or My games and starts the lookup by itself. The Riot ID is kept on this device only, like one you typed.']},
  {version:'0.5.0',date:'2026-12-15',title:'My games: why did I lose?',
   brief:['New "My games" tab: your last 5 games from Riot, and for each loss what most likely cost it.','Find my game shows enemy ranks right under the box and remembers your Riot ID.'],notes:[
   'New in Draft: "My games". Type your Riot ID once and press "Review my games" to see your last 5 games. Each loss lists what most likely cost it, using only the game\'s own numbers: deaths, deaths before 15 minutes, gold and farm against your lane opponent, your share of the damage, defense items against a one-sided enemy team, vision and objectives. Wins show what went well, and a summary points out anything that keeps coming up. These are clues, not the whole story.',
