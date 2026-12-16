@@ -41,6 +41,7 @@ type Phone struct {
 	Site   func() string
 	// Optional: the app's choices (import automatically, accept automatically) and its actions.
 	Settings func() (autoImport, autoAccept bool)
+	Tips     func() []Tip
 	Do       func(what string, on bool) (string, error)
 }
 
@@ -52,6 +53,7 @@ type PhoneState struct {
 	Select     *SelectState `json:"select,omitempty"`
 	Suggest    string       `json:"suggest,omitempty"` // site link with the draft so far
 	AutoImport bool         `json:"autoImport"`
+	Tips       []Tip        `json:"tips,omitempty"`
 	AutoAccept bool         `json:"autoAccept"`
 }
 
@@ -131,6 +133,9 @@ func (p *Phone) state() PhoneState {
 	st := PhoneState{Connected: true}
 	if p.Settings != nil {
 		st.AutoImport, st.AutoAccept = p.Settings()
+	}
+	if p.Tips != nil {
+		st.Tips = p.Tips()
 	}
 	st.Phase, _ = c.Phase()
 	switch st.Phase {
@@ -311,11 +316,12 @@ func pairPage(link, img, problem string) string {
 <ol><li>Your phone must be on the <b>same Wi-Fi</b> as this PC.</li>
 <li>Open your phone's camera and point it at the code, then tap the link.</li>
 <li>On the phone, add the page to your home screen so it's one tap next time.</li></ol>
+<p class="small"><b>Android opens Chrome's settings instead?</b> Newer Android asks before an app may reach devices on your Wi-Fi. Allow <b>Nearby devices</b> (or <b>Local network</b>) for Chrome on that page, then scan again. Or type the address below into Samsung Internet or another browser.</p>
 <p class="small">If Windows asked whether to allow League Build Lab on networks, choose <b>Allow</b> (private networks). Keep this link to yourself: anyone with it on your Wi-Fi can press the buttons.</p>
-<p class="small link">` + html.EscapeString(link) + `</p>`
+<p class="link"><b>` + html.EscapeString(link) + `</b></p>`
 	}
 	return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>League Build Lab on your phone</title>
-<style>body{font:16px system-ui,sans-serif;background:#0b0f17;color:#e8edf5;max-width:520px;margin:40px auto;padding:0 20px;text-align:center}img{background:#fff;padding:12px;border-radius:12px}ol{text-align:left;line-height:1.6}.small{color:#9aa7ba;font-size:14px}.link{word-break:break-all}.bad{color:#ffb4a8}h1{font-size:22px}</style></head>
+<style>body{font:16px system-ui,sans-serif;background:#0b0f17;color:#e8edf5;max-width:520px;margin:40px auto;padding:0 20px;text-align:center}img{background:#fff;padding:12px;border-radius:12px}ol{text-align:left;line-height:1.6}.small{color:#9aa7ba;font-size:14px}.link{word-break:break-all;font-size:18px}.bad{color:#ffb4a8}h1{font-size:22px}</style></head>
 <body><h1>Use League Build Lab from your phone</h1>` + body + `</body></html>`
 }
 

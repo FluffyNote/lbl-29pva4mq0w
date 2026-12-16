@@ -734,7 +734,7 @@ function liveRosterHtml(d){const pl=d&&d.live&&d.live.players;if(!pl||!liveUrl()
 const LIVE_REGIONS=[['euw1','EUW'],['eun1','EUNE'],['tr1','TR'],['na1','NA'],['kr','KR'],['br1','BR'],['la1','LAN'],['la2','LAS'],['oc1','OCE'],['jp1','JP'],['ru','RU'],['me1','ME'],['sg2','SEA'],['tw2','TW'],['vn2','VN']];
 function liveUrl(){const c=window.LabLiveConfig||{};return /^https:\/\/[a-z0-9.-]+\/?$/i.test(c.url||'')?c.url.replace(/\/$/,''):'';}
 function liveBoxHtml(){if(!liveUrl())return '';const l=loadJson('lbl:live',{id:'',region:'euw1'});
- return `<div class="live-box"><b>Find my game</b><small>Type your Riot ID while you are in a game (from the loading screen on). Both teams fill in by themselves.</small>
+ return `<div class="live-box"><b>Find my game</b><small>Type your Riot ID while you are in a game (from the loading screen on). Both teams fill in by themselves.</small><small class="companion-get">No typing on Windows: the free <a href="https://github.com/FluffyNote/lbl-29pva4mq0w/releases/latest" target="_blank" rel="noopener noreferrer">League Build Lab desktop app</a> fills this in, follows champ select and gives live tips.</small>
  <div class="live-row"><input class="live-id" data-live="id" type="text" autocomplete="off" spellcheck="false" maxlength="22" placeholder="Name#TAG" aria-label="Riot ID" value="${safe(l.id)}"><select data-live="region" aria-label="Region">${LIVE_REGIONS.map(([k,v])=>`<option value="${k}" ${l.region===k?'selected':''}>${v}</option>`).join('')}</select><button class="button-primary" data-action="live-find">Find</button></div>${liveSavedHtml(l)}<p class="live-msg" id="liveMsg" aria-live="polite"></p></div>`;}
 function liveSavedHtml(l){return `<small class="live-saved" id="liveSaved" ${l&&l.id?'':'hidden'}>Your Riot ID is remembered on this device only, so you don't have to type it again. <button type="button" class="link-btn" data-action="live-forget">Forget it</button></small>`;}
 function liveForget(){const l=loadJson('lbl:live',{id:'',region:'euw1'});l.id='';saveJson('lbl:live',l);const inp=document.querySelector('[data-live="id"]');if(inp)inp.value='';const sv=$('liveSaved');if(sv)sv.hidden=true;if($('liveMsg'))$('liveMsg').textContent='Your Riot ID was forgotten on this device.';}
@@ -1677,12 +1677,20 @@ function openPickFromCompanion(h){let p;try{p=new URLSearchParams(h.slice(1));}c
  navigate('draft');if(al.length||en.length)runDraft();return true;}
 // Once the app has opened this site, the tab listens to it on this PC (long-poll to 127.0.0.1), so a new game or
 // champ select updates this tab instead of opening another one. Nothing is sent: the app only hands over the link.
-let companionOn=false;
+let companionOn=false,tipsHidden='';
+// Live tips from the desktop app during a game (from the game's own data: levels, items, who is dead).
+function companionTips(list){let box=document.getElementById('companionTips');const top=list[0]?list[0].text:'';
+ if(!list.length||top===tipsHidden){if(box)box.remove();return;}
+ if(!box){box=document.createElement('aside');box.id='companionTips';box.className='companion-tips';box.setAttribute('aria-live','polite');document.body.appendChild(box);}
+ const clock=t=>`${Math.floor(t/60)}:${String(Math.floor(t%60)).padStart(2,'0')}`;
+ box.innerHTML=`<div class="ct-head"><b>Live tips</b><button type="button" aria-label="Hide tips" data-ct="hide">✕</button></div>${list.slice(0,4).map(t=>`<p class="ct ${/^(danger|chance)$/.test(t.kind)?t.kind:''}"><span>${clock(Number(t.at)||0)}</span>${safe(t.text)}</p>`).join('')}`;
+ box.querySelector('[data-ct="hide"]').onclick=()=>{tipsHidden=top;box.remove();};}
 async function companionListen(){if(companionOn||LAB_FRAMED)return;if(location.protocol!=='https:'&&!window.__LAB_COMPANION_TEST__)return;
  let on=false;try{on=localStorage.getItem('lbl:companion')==='1';}catch{}if(!on)return;companionOn=true;
  let after=0,fails=0;
  for(;;){try{const r=await fetch(`http://127.0.0.1:47811/wait?after=${after}`,{cache:'no-store',credentials:'omit',targetAddressSpace:'loopback'});const b=await r.json();fails=0;
    const seq=Number(b&&b.seq)||0;if(after&&seq>after&&typeof b.hash==='string'&&/^#(me|pick|team|lanes)=/.test(b.hash))location.hash=b.hash;
+   if(Array.isArray(b.tips))companionTips(b.tips);
    if(after&&seq>after&&b.plan&&b.req){let out=null;try{out=companionPlan(b.plan);}catch{}fetch(`http://127.0.0.1:47811/plan?req=${encodeURIComponent(b.req)}`,{method:'POST',body:JSON.stringify(out||{}),credentials:'omit',targetAddressSpace:'loopback'}).catch(()=>{});}
    if(seq)after=seq;}
   catch{fails++;await new Promise(res=>setTimeout(res,Math.min(60000,2000*fails)));}}}

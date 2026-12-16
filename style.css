@@ -428,3 +428,11 @@ body.simple .lab-grid{grid-template-columns:minmax(237px,320px) minmax(0,1fr)}
 .game-card{border:1px solid #303747;border-left:4px solid #555;border-radius:12px;padding:12px 14px;background:#141b27;min-width:0}.game-card.win{border-left-color:#8ddcc8}.game-card.loss{border-left-color:#e58a7a}
 .game-head{display:flex;gap:10px;align-items:center}.game-head strong{display:block;font-size:14px}.game-head small{display:block;color:#9aa6b8;font-size:12px;margin-top:2px}
 .game-sub{display:block;margin-top:10px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#c9ac80}.game-reasons,.game-good{margin:6px 0 0;padding-left:18px;font-size:13px;line-height:1.5;color:#dfe5ee}.game-good{color:#b9e3d3}.game-note{margin:8px 0 0;font-size:12px;color:#9aa6b8}
+
+/* Live tips from the desktop app */
+.companion-tips{position:fixed;right:16px;bottom:16px;z-index:60;width:min(360px,calc(100vw - 32px));background:#121926;border:1px solid #2a3547;border-radius:14px;padding:12px 14px;box-shadow:0 12px 32px rgba(0,0,0,.45)}
+.companion-tips .ct-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}.companion-tips .ct-head b{color:#c8a85a;font-size:13px;letter-spacing:.06em;text-transform:uppercase}
+.companion-tips .ct-head button{background:none;border:0;color:#9aa7ba;font-size:16px;cursor:pointer;padding:4px 6px}
+.companion-tips .ct{margin:6px 0;padding:8px 10px;border-left:3px solid #5b7cff;background:#0e141f;border-radius:8px;font-size:14px;line-height:1.4}.companion-tips .ct span{display:block;color:#7d8ba0;font-size:11px}
+.companion-tips .ct.danger{border-color:#ff6b5a}.companion-tips .ct.chance{border-color:#3ddc84}
+.live-box .companion-get{display:block;margin-top:4px}

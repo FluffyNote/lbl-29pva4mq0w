@@ -30,6 +30,8 @@ type PanelState struct {
 	AutoAccept bool   `json:"autoAccept"`
 	Phone      bool   `json:"phone"`
 	TabOpen    bool   `json:"tabOpen"`
+	Tips       []Tip  `json:"tips,omitempty"`
+	FirstRun   bool   `json:"firstRun"`
 }
 
 type Panel struct {

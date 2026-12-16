@@ -8,6 +8,7 @@ package main
 import (
 	"crypto/tls"
 	"encoding/json"
+	"io"
 	"net/http"
 	"sort"
 	"strconv"
@@ -130,4 +131,21 @@ func livePlayers(base string) ([]livePlayer, error) {
 	var out []livePlayer
 	err = json.NewDecoder(r.Body).Decode(&out)
 	return out, err
+}
+
+// liveGame asks the running game (this PC only) for everything it shows: players, levels, items.
+func liveGame(base string) (GameData, error) {
+	r, err := liveHTTP.Get(base + "/liveclientdata/allgamedata")
+	if err != nil {
+		return GameData{}, err
+	}
+	defer r.Body.Close()
+	if r.StatusCode != 200 {
+		return GameData{}, errNotReady
+	}
+	b, err := io.ReadAll(io.LimitReader(r.Body, 8<<20))
+	if err != nil {
+		return GameData{}, err
+	}
+	return ParseGameData(b)
 }

@@ -13,8 +13,21 @@ main{max-width:560px;margin:0 auto;padding:28px 20px 40px}h1{font-size:14px;lett
 label.sw{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-top:1px solid #1f2a3c;cursor:pointer}label.sw:first-of-type{border-top:0}
 label.sw input{width:20px;height:20px;flex:none;accent-color:#c8a85a}.champ{display:flex;align-items:center;gap:10px;margin-top:8px}.champ img{width:40px;height:40px;border-radius:8px}
 .msg{min-height:18px;color:#9fe0b4;font-size:13px;margin-top:8px}.msg.err{color:#ffb4a8}
+.guide summary{cursor:pointer;font-size:15px}.guide ol{padding-left:20px;margin:10px 0 0}.guide li{margin:6px 0}
+.tip{border-left:3px solid #5b7cff;background:#0e141f;border-radius:8px;padding:8px 10px;margin:6px 0}.tip.danger{border-color:#ff6b5a}.tip.chance{border-color:#3ddc84}.tip span{display:block;color:#7d8ba0;font-size:11px}
 </style></head><body><main>
 <h1>League Build Lab</h1><div class="ver" id="ver">…</div>
+<details class="card guide" id="guide"><summary><b>How it works</b> <span class="small">(1 minute read)</span></summary>
+<ol class="small">
+<li><b>Nothing to type.</b> Open League and sign in: the app links your Riot account by itself.</li>
+<li><b>Champ select.</b> The site opens and follows the draft for you: suggested picks that fit your team, beat their team and win your lane. Once you lock in it shows their threats and each lane's plan.</li>
+<li><b>Runes, items and spells.</b> Choose below: put in automatically when you lock in, or only when you press <b>Import now</b>. It only ever replaces its own "LBL:" page and item set.</li>
+<li><b>Loading screen.</b> Find my game opens with both teams, each champion in its real lane.</li>
+<li><b>In game.</b> Live tips from what you can see in your game: level 6 spikes, finished items, who is dead, when to back. On the site tab and on your phone.</li>
+<li><b>Your phone.</b> Press <b>Use from my phone</b> and scan the code: accept, ban, pick and lock in from the phone.</li>
+<li><b>Accept automatically.</b> A switch under Automatic help, off until you turn it on.</li>
+<li><b>Updates.</b> The app updates itself. Click the icon by the clock any time to come back here.</li></ol></details>
+<div class="card" id="tipsCard" hidden><h2>Live tips</h2><div id="tips"></div></div>
 <div class="card"><h2>League</h2><div class="status" id="status">Checking…</div><div class="small" id="sub"></div><div id="champ"></div></div>
 <div class="card"><h2>Runes, items and spells</h2>
  <div class="seg" role="radiogroup" aria-label="Import"><button id="modeAuto" role="radio" data-mode="1">Import when I lock in</button><button id="modeManual" role="radio" data-mode="0">Only when I press Import</button></div>
@@ -33,7 +46,9 @@ const $=id=>document.getElementById(id);let st=null,champs={},ver='';
 async function loadChamps(){try{ver=(await (await fetch('https://ddragon.leagueoflegends.com/api/versions.json')).json())[0];const d=await (await fetch(`https://ddragon.leagueoflegends.com/cdn/${ver}/data/en_US/champion.json`)).json();for(const c of Object.values(d.data))champs[c.key]={id:c.id,name:c.name};}catch(e){}render();}
 const PH={None:'Not in a game',Lobby:'In the lobby',Matchmaking:'In queue',ReadyCheck:'Match found',ChampSelect:'Champ select',GameStart:'Game starting',InProgress:'In game',WaitingForStats:'Game over',PreEndOfGame:'Game over',EndOfGame:'Game over'};
 async function act(what,on,msgEl){try{const r=await fetch(`/panel/do?what=${what}&on=${on?1:0}`,{method:'POST'});const b=await r.json();if(msgEl){msgEl.className='msg'+(b.error?' err':'');msgEl.textContent=b.error||b.ok||'';}}catch(e){if(msgEl){msgEl.className='msg err';msgEl.textContent='The app is not answering.';}}poll();}
-function render(){if(!st)return;$('ver').textContent='App version '+st.version+(st.tabOpen?' · a site tab is connected':'');
+let guided=false;
+function render(){if(!st)return;if(!guided){guided=true;if(st.firstRun)$('guide').open=true;}
+ const tips=st.tips||[];$('tipsCard').hidden=!(st.phase==='InProgress'&&tips.length);$('tips').innerHTML=tips.map(t=>`<div class="tip ${t.kind==='danger'||t.kind==='chance'?t.kind:''}"><span>${Math.floor(t.at/60)}:${String(Math.floor(t.at%60)).padStart(2,'0')}</span>${String(t.text).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))}</div>`).join('');$('ver').textContent='App version '+st.version+(st.tabOpen?' · a site tab is connected':'');
  $('status').textContent=st.league==='linked'?(PH[st.phase]||st.phase||'Ready'):st.league==='starting'?'League is starting…':'Waiting for League to open';
  $('sub').textContent=st.league==='linked'?'Linked: '+st.account:'Open League and sign in. Nothing to type.';
  const c=st.champion&&champs[st.champion];$('champ').innerHTML=st.phase==='ChampSelect'&&st.champion?`<div class="champ">${c?`<img src="https://ddragon.leagueoflegends.com/cdn/${ver}/img/champion/${c.id}.png" alt="">`:''}<div><b>${c?c.name:'Your champion'}</b><div class="small">${st.locked?'Locked in':'Hovering'}</div></div></div>`:'';

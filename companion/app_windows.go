@@ -47,6 +47,7 @@ type Settings struct {
 	PhoneOn          bool     `json:"phoneOn,omitempty"`
 	AutoImport       *bool    `json:"autoImport,omitempty"` // nil = on
 	AutoAccept       bool     `json:"autoAccept,omitempty"`
+	SeenGuide        bool     `json:"seenGuide,omitempty"`
 	PhoneToken       string   `json:"phoneToken,omitempty"`
 }
 
@@ -57,10 +58,11 @@ var (
 	settings     = Settings{AutoOpen: true, StartWithWindows: true}
 	current      Account
 	currentPhase string
-	version      = "0.7.0" // set from the release tag when built by the workflow
+	version      = "0.8.0" // set from the release tag when built by the workflow
 	mutex        windows.Handle
 	hub          = NewHub()
 	liveClient   *Client
+	currentTips  []Tip
 	phoneStarted bool
 	currentPick  *ChampSelect
 )
@@ -164,6 +166,7 @@ func startPhone() {
 	}
 	p := &Phone{Token: settings.PhoneToken, Site: site, Client: func() *Client { mu.Lock(); defer mu.Unlock(); return liveClient },
 		Settings: func() (bool, bool) { mu.Lock(); defer mu.Unlock(); return autoImport(), settings.AutoAccept },
+		Tips:     func() []Tip { mu.Lock(); defer mu.Unlock(); return currentTips },
 		Do:       panelDo}
 	mu.Unlock()
 	go func() {
@@ -209,6 +212,12 @@ func panelState() PanelState {
 		st.Champion, st.Locked = currentPick.Chosen(), currentPick.Ready()
 	}
 	st.TabOpen = hub.Listening()
+	st.Tips = currentTips
+	st.FirstRun = !settings.SeenGuide
+	if !settings.SeenGuide {
+		settings.SeenGuide = true
+		saveSettings()
+	}
 	return st
 }
 
@@ -428,6 +437,7 @@ func main() {
 	go updateLoop()
 	loadSettings()
 	if hasArg("--welcome") {
+		go func() { time.Sleep(2 * time.Second); openURL("http://" + hubAddr + "/panel") }()
 		go messageBox("League Build Lab is installed.\n\n"+
 			"Open League and sign in. The first time, it links your Riot account by itself and opens My games on the site. "+
 			"In champ select the site follows the draft: picks that fit your team, beat the enemy team and win your lane, then their threats and your plan once you lock in. "+
@@ -581,6 +591,7 @@ func watch(status *systray.MenuItem) {
 	lastPhase, lastPickLog, accepted := "-", "", false
 	var lastSelect *ChampSelect // your team's positions from the last champ select
 	sentLanes := ""             // the live-game lanes last sent to the site tab
+	var tipster *Tipster        // live tips for the current game
 	setStatus := func(text, tip string) {
 		if text != lastText {
 			status.SetTitle(text)
@@ -660,6 +671,15 @@ func watch(status *systray.MenuItem) {
 			if snap.Phase == "ChampSelect" || snap.Phase == "Lobby" || snap.Phase == "Matchmaking" {
 				lastSelect = nil
 			}
+			if snap.Phase == "ChampSelect" || snap.Phase == "Lobby" || snap.Phase == "None" || snap.Phase == "Matchmaking" {
+				if tipster != nil {
+					tipster = nil
+					mu.Lock()
+					currentTips = nil
+					mu.Unlock()
+					hub.SetTips(nil)
+				}
+			}
 			lastPhase = snap.Phase
 			accepted = false
 			sentLanes = ""
@@ -670,7 +690,22 @@ func watch(status *systray.MenuItem) {
 		}
 		// In game: the game's own live data has both teams' positions; correct the site tab with them.
 		if snap.Phase == "InProgress" && snap.Connected {
-			if ps, err := livePlayers("https://127.0.0.1:2999"); err == nil {
+			if g, err := liveGame("https://127.0.0.1:2999"); err == nil {
+				if tipster == nil {
+					tipster = NewTipster()
+				}
+				if tipster.Step(g) {
+					tips := append([]Tip(nil), tipster.Tips()...)
+					mu.Lock()
+					currentTips = tips
+					mu.Unlock()
+					hub.SetTips(tips)
+					log.Printf("tip: %s", tips[0].Key)
+				}
+				ps := make([]livePlayer, len(g.AllPlayers))
+				for i, p := range g.AllPlayers {
+					ps[i] = p.livePlayer
+				}
 				if you, them, ok := LaneHints(ps, snap.Account.RiotID()); ok {
 					if h := LanesHash(you, them); h != sentLanes && hub.Publish(h) {
 						sentLanes = h

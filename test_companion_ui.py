@@ -147,3 +147,24 @@ with sync_playwright() as p:
     assert not errors,errors
     ctx.close();b.close()
 print('test_companion_ui (lanes): ok')
+
+# Live tips from the app show in a small box, newest first; hiding keeps them hidden until a new tip.
+with sync_playwright() as p:
+    b=p.chromium.launch(headless=True,executable_path=(os.environ.get('CHROMIUM_PATH') or None),args=['--no-sandbox','--disable-gpu'])
+    ctx=b.new_context(viewport={'width':390,'height':844},service_workers='block');pg=ctx.new_page();errors=[];pg.on('pageerror',lambda e:errors.append(str(e)))
+    pg.add_init_script("localStorage.setItem('lbl:mode','simple');localStorage.setItem('lbl:tour','1');localStorage.setItem('lbl:companion','1');window.__LAB_COMPANION_TEST__=1;")
+    tips=[{'text':'Mel reached level 6 before you and has their ultimate: play safe until you hit 6.','kind':'danger','at':401},{'text':'You have 1400 gold: back to buy when it\'s safe.','kind':'info','at':300}]
+    state={'n':0}
+    def app(route):
+        state['n']+=1;u=route.request.url
+        body={'seq':100,'tips':tips} if 'after=0' in u else {'seq':100+state['n']}
+        route.fulfill(status=200,headers={'Access-Control-Allow-Origin':'*','Content-Type':'application/json'},body=json.dumps(body))
+    pg.route('http://127.0.0.1:47811/**',app)
+    pg.goto(URL);pg.wait_for_function('!!window.__LAB_TEST__',timeout=30000)
+    pg.wait_for_selector('#companionTips .ct',timeout=20000)
+    t=pg.inner_text('#companionTips');assert 'LIVE TIPS' in t.upper() and '6:41' in t and 'Mel reached level 6' in t,t
+    assert pg.evaluate("document.documentElement.scrollWidth<=window.innerWidth+1")
+    pg.click('#companionTips [data-ct="hide"]');assert pg.locator('#companionTips').count()==0
+    assert not errors,errors
+    ctx.close();b.close()
+print('test_companion_ui (live tips): ok')

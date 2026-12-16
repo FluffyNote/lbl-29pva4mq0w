@@ -26,7 +26,11 @@ type Hub struct {
 	waiting  int           // tabs waiting right now
 	lastSeen time.Time     // when a tab last finished or started waiting
 	hold     time.Duration
-	plan     *PlanRequest             // the newest plan request, sent with seq
+	plan     *PlanRequest // the newest plan request, sent with seq
+	hashSeq  int64        // seq of the newest link
+	planSeq  int64        // seq of the newest plan request
+	tips     []Tip        // live game tips, newest first
+	tipsSeq  int64
 	answers  map[string]chan SitePlan // plan requests waiting for a tab's answer
 }
 
@@ -67,8 +71,7 @@ func (h *Hub) AskPlan(q PlanRequest, wait time.Duration) (SitePlan, bool) {
 	}
 	h.answers[q.Req] = ch
 	h.seq++
-	h.hash = ""
-	h.plan = &q
+	h.plan, h.planSeq = &q, h.seq
 	close(h.changed)
 	h.changed = make(chan struct{})
 	h.mu.Unlock()
@@ -102,8 +105,7 @@ func (h *Hub) Publish(hash string) bool {
 	listening := h.Listening()
 	h.mu.Lock()
 	h.seq++
-	h.hash = hash
-	h.plan = nil
+	h.hash, h.hashSeq = hash, h.seq
 	close(h.changed)
 	h.changed = make(chan struct{})
 	h.mu.Unlock()
@@ -158,7 +160,7 @@ func (h *Hub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	h.waiting++
 	h.lastSeen = time.Now()
 	ch := h.changed
-	ready := after > 0 && h.seq > after && (h.hash != "" || h.plan != nil)
+	ready := after > 0 && (h.hashSeq > after || h.planSeq > after || h.tipsSeq > after)
 	h.mu.Unlock()
 	defer func() {
 		h.mu.Lock()
@@ -177,11 +179,15 @@ func (h *Hub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	h.mu.Lock()
 	out := map[string]any{"seq": h.seq}
 	// after=0 is the tab's first call: it only learns the current number, so an old link is not replayed.
-	if after > 0 && h.seq > after && strings.HasPrefix(h.hash, "#") {
+	if after > 0 && h.hashSeq > after && strings.HasPrefix(h.hash, "#") {
 		out["hash"] = h.hash
 	}
-	if after > 0 && h.seq > after && h.plan != nil {
+	if after > 0 && h.planSeq > after && h.plan != nil {
 		out["plan"], out["req"] = h.plan, h.plan.Req
+	}
+	// Tips go to every call (also the first), so a tab opened mid-game shows them.
+	if h.tipsSeq > 0 && (after == 0 || h.tipsSeq > after) {
+		out["tips"] = h.tips
 	}
 	h.mu.Unlock()
 	w.Header().Set("Content-Type", "application/json")
@@ -195,4 +201,14 @@ func HashOf(u string) string {
 		return u[i:]
 	}
 	return ""
+}
+
+// SetTips replaces the live game tips shown on the site tab (nil clears them after a game).
+func (h *Hub) SetTips(t []Tip) {
+	h.mu.Lock()
+	h.seq++
+	h.tips, h.tipsSeq = t, h.seq
+	close(h.changed)
+	h.changed = make(chan struct{})
+	h.mu.Unlock()
 }
