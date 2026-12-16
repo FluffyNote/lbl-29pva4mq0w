@@ -17,7 +17,7 @@ assert.equal(D.rank({role:'mid',enemies:['darius','ahri'],lane:'darius',limit:3}
 // Team only, no enemies: an AD-heavy team with no tank gets tanky magic-damage tops, scored on the team part alone.
 {const r=D.rank({role:'top',allies:['jarvaniv','talon','ashe','seraphine'],enemies:[],limit:5});
  assert.equal(r.picks.length,5);assert(r.teamOnly&&r.lane==='');
- for(const p of r.picks){assert.equal(p.lane,null);assert.equal(p.vsTeam,null);assert(Math.abs(p.score-p.team)<1e-9);}
+ for(const p of r.picks){assert.equal(p.lane,null);assert.equal(p.vsTeam,null);const want=p.fight==null?p.team:(.25*p.team+.2*p.fight)/.45;assert(Math.abs(p.score-want)<1e-9,'team only: your team and teamfight parts');}
  const top=r.picks.map(p=>p.id);assert(top.some(id=>['malphite','gragas','maokai','zac','chogath','tahmkench'].includes(id)),top);
  const all=r.all.map(p=>p.id);assert(all.indexOf('malphite')<all.indexOf('kennen')&&all.indexOf('ornn')<all.indexOf('fiora'),'tanks rank above squishy or carry tops here');}
 // Nobody entered: nothing to score.

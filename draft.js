@@ -1,10 +1,11 @@
 /* League Build Lab — draft helper: which champion fits this draft best.
  * Scores every champion that plays your position on three things, all from the site's own models:
- *  1. Lane (30%): the 1v1 duel against your lane opponent at minutes 5, 10, 15 and 25, both sides with the
+ *  1. Lane (25%): the 1v1 duel against your lane opponent at minutes 5, 10, 15 and 25, both sides with the
  *     typical build, level, runes and summoner spells for that minute (the same duel as the Duel screen).
- *  2. Your team (30%): what the pick adds that your team is missing — AD or AP damage balance, a frontline
+ *  2. Your team (25%): what the pick adds that your team is missing — AD or AP damage balance, a frontline
  *     (toughness) and crowd control — from the League Wiki's champion ratings.
- *  3. The enemy team (30%): the duel at minute 15 against each of the other enemies.
+ *  3. The enemy team (20%): the duel at minute 15 against each of the other enemies.
+ *  4. Teamfight (20%): how the pick fits the 5 v 5 by champion class (see teamfight below).
  * It does not use win rates or popularity, and says so on screen. */
 (function(root){
 'use strict';
@@ -62,6 +63,58 @@ function teamFit(id,allies){
  const score=.3*dmgType+.35*front+.2*cc+.1*dmg+.05*util;
  return {score,reasons,parts:{dmgType,front,cc,dmg,util}};
 }
+/* Teamfight fit: how a pick fits the 5 v 5, from each champion's class (League Wiki roles such as Vanguard,
+ * Diver or Enchanter) and its style ratings. It follows the usual team-comp rules: engage beats poke, poke
+ * beats peel and slow sieges, peel and disengage beat dive and engage; sustained damage beats a tanky team,
+ * burst and dive punish a squishy one; and fights go best when someone starts them and others follow up.
+ * A rule of thumb from champion classes, not a simulated teamfight. Returns {score, reasons} or null. */
+const ROLE_W={
+ engage:{Vanguard:1,Catcher:.7,Diver:.7,Juggernaut:.3},dive:{Assassin:1,Diver:.8,Skirmisher:.6},
+ poke:{Artillery:1,Marksman:.4,Burst:.3,Battlemage:.3},peel:{Warden:1,Enchanter:1,Catcher:.3},
+ sustain:{Marksman:1,Juggernaut:.8,Battlemage:.8,Skirmisher:.6,Specialist:.4},burst:{Assassin:1,Burst:1,Diver:.4},
+ follow:{Battlemage:.9,Burst:.6,Artillery:.6,Marksman:.6}};
+function axes(id){const d=info(id);if(!d)return null;const roles=d.role||[],ranged=d.range==='Ranged';
+ const w=k=>Math.min(1,Math.max(0,...roles.map(r=>ROLE_W[k][r]||0)));
+ const a={engage:w('engage'),dive:w('dive'),poke:w('poke')*(ranged?1:.3),peel:w('peel'),sustain:w('sustain'),burst:w('burst'),follow:w('follow'),
+  front:(d.toughness||1)>=3?1:(d.toughness||1)>=2?.4:0,mobile:(d.mobility||1)>=2,ranged,squishy:(d.toughness||1)<=1,control:d.control||0};
+ if(a.control>=3&&a.front>=1)a.engage=Math.max(a.engage,.8);if(a.control>=3&&ranged)a.peel=Math.max(a.peel,.4);
+ return a;}
+function teamfight(id,allies,enemies){const me=axes(id),C=byId();if(!me)return null;
+ const E=enemies.map(e=>[e,axes(e)]).filter(x=>x[1]),A=allies.map(e=>[e,axes(e)]).filter(x=>x[1]);
+ if(E.length<2&&A.length<2)return null;
+ const sum=(L,k)=>L.reduce((s,x)=>s+x[1][k],0),who=(L,k,min)=>L.filter(x=>x[1][k]>=min).map(x=>C[x[0]].name),list=n=>n.length>1?n.slice(0,-1).join(', ')+' and '+n[n.length-1]:n[0]||'';
+ let d=0;const reasons=[];const add=(v,t)=>{d+=v;if(t&&Math.abs(v)>=4)reasons.push(t);};
+ if(E.length>=2){
+  // Their dive and assassins: peel and a frontline help; a squishy carry with no escape is their target.
+  if(sum(E,'dive')>=1.6){const n=who(E,'dive',.6);
+   if(me.peel>=.6||me.front>=1)add(10*Math.max(me.peel,me.front),`They dive the backline (${list(n)}): this pick ${me.peel>=.6?'peels and protects':'stands in front'}`);
+   else if(me.squishy&&!me.mobile)add(-8,`They dive the backline (${list(n)}): this pick is squishy with no escape, an easy target`);}
+  // Their poke and long range: hard engage or dive gets on top of them; a slow melee pick gets worn down.
+  if(sum(E,'poke')>=1.4){const n=who(E,'poke',.4),go=Math.max(me.engage,me.dive)*(me.mobile?1:.7);
+   if(go>=.6)add(12*go,`They poke from range (${list(n)}): this pick can jump on them`);
+   else if(!me.ranged&&!me.mobile)add(-6,`They poke from range (${list(n)}): this slow melee pick gets worn down`);}
+  // Their engage: peel, disengage and range to kite.
+  if(sum(E,'engage')>=1.4){const n=who(E,'engage',.7),v=me.peel>=.6?10:me.ranged&&me.control>=2?6:me.front>=1?4:0;
+   if(v)add(v,`They want to start fights (${list(n)}): this pick ${me.peel>=.6?'can disengage and peel':me.ranged?'can kite and slow them':'can take the first hit'}`);}
+  // Their frontline: sustained damage beats tanks, burst falls off.
+  const tanks=who(E,'front',1);
+  if(tanks.length>=2){if(me.sustain>=.6)add(10*me.sustain,`They have ${tanks.length} tanks (${list(tanks)}): this pick keeps dealing damage through them`);
+   else if(me.burst>=.8&&me.sustain<.4)add(-8,`They have ${tanks.length} tanks (${list(tanks)}): burst damage falls off against them`);}
+  // A squishy enemy team: burst and dive punish it.
+  const soft=E.filter(x=>x[1].squishy).map(x=>C[x[0]].name);
+  if(soft.length>=3&&Math.max(me.burst,me.dive)>=.8)add(9,`Their team is squishy (${list(soft)}): this pick can kill them quickly`);
+ }
+ if(A.length>=1){
+  // Someone starts the fight, others follow up.
+  const starters=who(A,'engage',.7),followers=who(A,'follow',.6),guards=who(A,'peel',.6);
+  if(starters.length&&me.follow>=.6&&me.engage<.7)add(8,`Follows up when ${list(starters)} starts a fight`);
+  if(me.engage>=.7&&followers.length>=1&&!starters.length)add(10,`Starts fights for ${list(followers)} to follow up`);
+  else if(me.engage>=.7&&followers.length>=1&&starters.length<2)add(4,`Another way to start fights for ${list(followers)}`);
+  if(guards.length&&me.sustain>=1&&me.ranged)add(8,`${list(guards)} can protect this carry`);
+  if(me.peel>=.6&&A.some(x=>x[1].sustain>=1&&x[1].ranged))add(6,`Protects ${list(A.filter(x=>x[1].sustain>=1&&x[1].ranged).map(x=>C[x[0]].name))}`);
+  if(me.engage>=.7&&starters.length>=2)add(-5,`Your team already has ${list(starters)} to start fights; it may lack damage`);
+ }
+ return {score:clamp(50+d,0,100),reasons};}
 function laneText(rows){const win=rows.filter(r=>r.margin>0).map(r=>r.minute),lose=rows.filter(r=>r.margin<0).map(r=>r.minute);
  if(!rows.length)return '';if(!lose.length)return 'Wins the lane duel at every minute checked';if(!win.length)return 'Loses the lane duel at every minute checked';
  return `Lane duel: ahead at minute ${win.join(', ')}, behind at minute ${lose.join(', ')}`;}
@@ -249,16 +302,17 @@ function rank(opts){
   const tf=teamFit(id,allies);
   // Only the parts that have something to go on count; their weights are scaled back up to 100%.
   const ms=metaStrength(id,role,lane);
-  // Lane, your team and their whole team count the same (a lane win can still lose the game); meta is a small tiebreaker.
-  const parts=[[laneRows.length,.3,laneScore],[allies.length,.3,tf.score],[vsRows.length,.3,vsScore],[ms?1:0,.1,ms?ms.score:50]].filter(x=>x[0]);
+  // Lane 25%, your team 25%, the enemy team 40% (duels 20%, teamfight 20%); meta is a small tiebreaker. A lane win can still lose the game.
+  const fight=teamfight(id,allies,enemies);
+  const parts=[[laneRows.length,.25,laneScore],[allies.length,.25,tf.score],[vsRows.length,.2,vsScore],[fight?1:0,.2,fight?fight.score:50],[ms?1:0,.1,ms?ms.score:50]].filter(x=>x[0]);
   const wsum=parts.reduce((a,x)=>a+x[1],0),score=wsum?parts.reduce((a,x)=>a+x[1]*x[2],0)/wsum:50;
   const reasons=[];if(laneRows.length)reasons.push(laneText(laneRows)+` against ${C[lane].name}`);
-  reasons.push(...tf.reasons);if(ms)reasons.push(...ms.reasons);
+  reasons.push(...tf.reasons);if(fight)reasons.push(...fight.reasons);if(ms)reasons.push(...ms.reasons);
   const beats=vsRows.filter(r=>r.margin>0).map(r=>C[r.vs].name),loses=vsRows.filter(r=>r.margin<0).map(r=>C[r.vs].name);
   if(beats.length)reasons.push(`Wins 1v1 at minute ${TEAM_MINUTE} against ${beats.join(', ')}`);
   if(loses.length)reasons.push(`Loses 1v1 at minute ${TEAM_MINUTE} against ${loses.join(', ')}`);
   const c=C[id],typ=O.typicalSetup(c.portrait,(E.threatStats(id)||{}).melee,role),b=F.typicalBuild(c.portrait,(E.threatStats(id)||{}).melee,35,E.ITEMS);
-  out.push({id,name:c.name,portrait:c.portrait,score,lane:laneRows.length?laneScore:null,team:allies.length?tf.score:null,vsTeam:vsRows.length?vsScore:null,meta:ms?ms.score:null,metaInfo:ms,laneRows,vsRows,reasons,
+  out.push({id,name:c.name,portrait:c.portrait,score,lane:laneRows.length?laneScore:null,team:allies.length?tf.score:null,vsTeam:vsRows.length?vsScore:null,fight:fight?fight.score:null,meta:ms?ms.score:null,metaInfo:ms,laneRows,vsRows,reasons,
    runes:runePages(id,role),setup:{keystone:typ.keystone,damageRune:typ.damageRune,spells:typ.spells,why:typ.why,items:b.items,boots:b.boots},plan:itemPlan(id,role,allies,enemies)});}
  out.sort((a,b)=>b.score-a.score);
  return {picks:out.slice(0,opts.limit||5),all:out,lane,considered:pool.length,skipped,role,teamOnly:!enemies.length,fromPool:!!own};
@@ -553,6 +607,6 @@ function assignPositions(ids){const C=byId(),list=(ids||[]).filter(id=>C[id]).sl
  const open=LANE_ORDER.map((r,i)=>i).filter(i=>!out[i]);let best=null;
  const perm=(arr,k=0)=>{if(k===arr.length){let s=0;arr.forEach((id,n)=>{if(n<open.length)s+=fit(id,LANE_ORDER[open[n]]);});if(!best||s>best.s)best={s,a:arr.slice()};return;}for(let i=k;i<arr.length;i++){[arr[k],arr[i]]=[arr[i],arr[k]];perm(arr,k+1);[arr[k],arr[i]]=[arr[i],arr[k]];}};
  while(rest.length<open.length)rest.push('');perm(rest);if(best)best.a.forEach((id,n)=>{if(n<open.length)out[open[n]]=id;});return out;}
-const API={assignPositions,gameOverview,LANE_ORDER,tierList,buildPath,nextBuy,enemyTeam,matchupItems,plainLabels,counters,buildAt,patchAlerts,powerSpikes,SPIKE_MINUTES,runePages,matchup,suggestBans,botDuo,suggestTeam,metaStrength,rank,itemPlan,metaFor,META_MIN_GAMES,duelAt,teamFit,plays,POSITIONS,LANE_MINUTES,TEAM_MINUTE};
+const API={teamfight,assignPositions,gameOverview,LANE_ORDER,tierList,buildPath,nextBuy,enemyTeam,matchupItems,plainLabels,counters,buildAt,patchAlerts,powerSpikes,SPIKE_MINUTES,runePages,matchup,suggestBans,botDuo,suggestTeam,metaStrength,rank,itemPlan,metaFor,META_MIN_GAMES,duelAt,teamFit,plays,POSITIONS,LANE_MINUTES,TEAM_MINUTE};
 root.LabDraft=API;if(typeof module!=='undefined')module.exports=API;
 })(typeof window!=='undefined'?window:globalThis);

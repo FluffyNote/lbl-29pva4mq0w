@@ -3,6 +3,10 @@
  * shown next to it. */
 (function(root){
 const NOTES=[
+ {version:'0.5.3',date:'2026-12-16',title:'Teamfight part in Find my best pick',
+  brief:['Find my best pick now judges the 5 v 5 teamfight, not only 1v1 duels: engage, poke, peel, dive, tanks and follow-up.','Each reason names the champions, like "They dive the backline (Vi and Zed): this pick peels and protects".','New weights: lane 25%, your team 25%, their team 1v1s 20%, teamfight 20%, win rates 10%.'],notes:[
+  'Full draft: a new Teamfight part (20%) judges how a pick fits the 5 v 5 by champion class, using the usual team-comp rules. Engage beats poke, poke beats peel, and peel and disengage beat dive and engage. Sustained damage beats a tanky team, and burst punishes a squishy one. Fights also go best when someone starts them and others follow up. Each reason names the champions, for example "They dive the backline (Vi and Zed): this pick peels and protects" or "Follows up when Malphite starts a fight". It is a rule of thumb from champion classes, not a simulated fight.',
+  'New weights: lane 25%, your team 25%, 1v1s against the rest of their team 20%, teamfight 20% and high-rank win rates 10%. Each pick shows a Teamfight bar next to Lane, Your team and Enemy team.']},
  {version:'0.5.2',date:'2026-12-16',title:'Full draft thinks 5 v 5',
   brief:['Find my best pick now weighs your team and their whole team as much as your lane opponent.'],notes:[
   'Full draft: "Find my best pick" now counts three things equally: the duel against your lane opponent (30%), what your team is missing (30%) and how the pick does against the rest of their team (30%). High-rank win rates are a small tiebreaker (10%). Before, the lane counted for half, so a pick could win lane but fit badly into the game. Each pick still shows its Lane, Your team and Enemy team bars.',
