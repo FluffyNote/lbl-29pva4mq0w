@@ -1,6 +1,6 @@
 /* Versioned PWA cache. Network-first for JS/CSS/HTML so a previous offline build
    cannot silently hide newly added champion selectors after an update. */
-const CACHE='lbl-experiment-v39-live';
+const CACHE='lbl-experiment-v40-live';
 const LOCAL=['./','./index.html','./style.css','./data/champion_stats.js','./data/items_catalog.js','./data/items.js','./roster.js','./data/patch_notes.js','./ability_models.js','./passive_models.js','./data/ability_review.js','./sequence_conditions.js','./role_quests.js','./inventory.js','./item_passives.js','./engine.js','./data/ability_cooldowns.js','./data/ability_cc.js','./data/ability_heals.js','./offense_models.js','./tradeoff_models.js','./reliability_models.js','./response_models.js','./search.js','./data/champion_profiles.js','./item_fit.js','./data/champion_draft.js','./data/meta_builds.js','./data/runes_catalog.js','./data/meta_prev.js','./data/champion_keys.js','./data/live_config.js','./smart_search.js','./draft.js','./review.js','./app.js','./tour.js','./icon.svg','./icon-192.png','./icon-512.png','./manifest.webmanifest'];
 self.addEventListener('install',event=>{
  event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(LOCAL)).then(()=>self.skipWaiting()));

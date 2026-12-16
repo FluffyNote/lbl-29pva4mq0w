@@ -202,7 +202,7 @@ body.focus .hero-section{display:none}body.focus .encounter-bar{min-height:70px}
 @media(max-width:520px){.inventory-slot .swap-btn,.inventory-slot .swap-tag{grid-column:1}}
 /* Tutorial */
 .tour-ring{position:fixed;z-index:9998;border:2px solid #c9ac80;border-radius:12px;box-shadow:0 0 0 9999px rgba(5,7,12,.62);pointer-events:none;transition:all .18s ease}
-.tour-box{position:fixed;z-index:9999;background:#141b27;border:1px solid #c9ac80;border-radius:14px;padding:18px 18px 14px;color:#e8e6df;box-shadow:0 18px 50px rgba(0,0,0,.55);font-size:14px;line-height:1.5}
+.tour-box{position:fixed;z-index:9999;max-height:calc(100vh - 24px);overflow:auto;background:#141b27;border:1px solid #c9ac80;border-radius:14px;padding:18px 18px 14px;color:#e8e6df;box-shadow:0 18px 50px rgba(0,0,0,.55);font-size:14px;line-height:1.5}
 .tour-box h3{margin:4px 0 6px;font-size:17px;color:#fff}
 .tour-box p{margin:0 0 14px;color:#cdd5e0}
 .tour-count{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#c9ac80}

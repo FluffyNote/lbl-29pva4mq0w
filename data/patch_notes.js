@@ -3,6 +3,11 @@
  * shown next to it. */
 (function(root){
 const NOTES=[
+ {version:'0.5.2',date:'2026-12-16',title:'Full draft thinks 5 v 5',
+  brief:['Find my best pick now weighs your team and their whole team as much as your lane opponent.'],notes:[
+  'Full draft: "Find my best pick" now counts three things equally: the duel against your lane opponent (30%), what your team is missing (30%) and how the pick does against the rest of their team (30%). High-rank win rates are a small tiebreaker (10%). Before, the lane counted for half, so a pick could win lane but fit badly into the game. Each pick still shows its Lane, Your team and Enemy team bars.',
+  'The Draft tour now lists all seven tools, including My games.',
+  'Behind the scenes: the Windows desktop companion can open Full draft from champion select with your position, teammates and enemies already filled in.']},
  {version:'0.5.1',date:'2026-12-16',quiet:true,title:'Desktop companion link',notes:[
   'Behind the scenes: the site can now be opened by the Windows desktop companion with your Riot ID already filled in. It opens Find my game or My games and starts the lookup by itself. The Riot ID is kept on this device only, like one you typed.']},
  {version:'0.5.0',date:'2026-12-15',title:'My games: why did I lose?',

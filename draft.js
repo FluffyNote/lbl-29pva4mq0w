@@ -1,10 +1,10 @@
 /* League Build Lab — draft helper: which champion fits this draft best.
  * Scores every champion that plays your position on three things, all from the site's own models:
- *  1. Lane (50%): the 1v1 duel against your lane opponent at minutes 5, 10, 15 and 25, both sides with the
+ *  1. Lane (30%): the 1v1 duel against your lane opponent at minutes 5, 10, 15 and 25, both sides with the
  *     typical build, level, runes and summoner spells for that minute (the same duel as the Duel screen).
- *  2. Your team (25%): what the pick adds that your team is missing — AD or AP damage balance, a frontline
+ *  2. Your team (30%): what the pick adds that your team is missing — AD or AP damage balance, a frontline
  *     (toughness) and crowd control — from the League Wiki's champion ratings.
- *  3. The enemy team (25%): the duel at minute 15 against each of the other enemies.
+ *  3. The enemy team (30%): the duel at minute 15 against each of the other enemies.
  * It does not use win rates or popularity, and says so on screen. */
 (function(root){
 'use strict';
@@ -249,7 +249,8 @@ function rank(opts){
   const tf=teamFit(id,allies);
   // Only the parts that have something to go on count; their weights are scaled back up to 100%.
   const ms=metaStrength(id,role,lane);
-  const parts=[[laneRows.length,.5,laneScore],[allies.length,.25,tf.score],[vsRows.length,.25,vsScore],[ms?1:0,.25,ms?ms.score:50]].filter(x=>x[0]);
+  // Lane, your team and their whole team count the same (a lane win can still lose the game); meta is a small tiebreaker.
+  const parts=[[laneRows.length,.3,laneScore],[allies.length,.3,tf.score],[vsRows.length,.3,vsScore],[ms?1:0,.1,ms?ms.score:50]].filter(x=>x[0]);
   const wsum=parts.reduce((a,x)=>a+x[1],0),score=wsum?parts.reduce((a,x)=>a+x[1]*x[2],0)/wsum:50;
   const reasons=[];if(laneRows.length)reasons.push(laneText(laneRows)+` against ${C[lane].name}`);
   reasons.push(...tf.reasons);if(ms)reasons.push(...ms.reasons);

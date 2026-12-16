@@ -208,7 +208,7 @@ body.focus .hero-section{display:none}body.focus .encounter-bar{min-height:70px}
 @media(max-width:520px){.inventory-slot .swap-btn,.inventory-slot .swap-tag{grid-column:1}}
 /* Tutorial */
 .tour-ring{position:fixed;z-index:9998;border:2px solid #c9ac80;border-radius:12px;box-shadow:0 0 0 9999px rgba(5,7,12,.62);pointer-events:none;transition:all .18s ease}
-.tour-box{position:fixed;z-index:9999;background:#141b27;border:1px solid #c9ac80;border-radius:14px;padding:18px 18px 14px;color:#e8e6df;box-shadow:0 18px 50px rgba(0,0,0,.55);font-size:14px;line-height:1.5}
+.tour-box{position:fixed;z-index:9999;max-height:calc(100vh - 24px);overflow:auto;background:#141b27;border:1px solid #c9ac80;border-radius:14px;padding:18px 18px 14px;color:#e8e6df;box-shadow:0 18px 50px rgba(0,0,0,.55);font-size:14px;line-height:1.5}
 .tour-box h3{margin:4px 0 6px;font-size:17px;color:#fff}
 .tour-box p{margin:0 0 14px;color:#cdd5e0}
 .tour-count{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#c9ac80}
@@ -863,6 +863,11 @@ if(typeof module!=='undefined'&&module.exports)module.exports=api;
  * shown next to it. */
 (function(root){
 const NOTES=[
+ {version:'0.5.2',date:'2026-12-16',title:'Full draft thinks 5 v 5',
+  brief:['Find my best pick now weighs your team and their whole team as much as your lane opponent.'],notes:[
+  'Full draft: "Find my best pick" now counts three things equally: the duel against your lane opponent (30%), what your team is missing (30%) and how the pick does against the rest of their team (30%). High-rank win rates are a small tiebreaker (10%). Before, the lane counted for half, so a pick could win lane but fit badly into the game. Each pick still shows its Lane, Your team and Enemy team bars.',
+  'The Draft tour now lists all seven tools, including My games.',
+  'Behind the scenes: the Windows desktop companion can open Full draft from champion select with your position, teammates and enemies already filled in.']},
  {version:'0.5.1',date:'2026-12-16',quiet:true,title:'Desktop companion link',notes:[
   'Behind the scenes: the site can now be opened by the Windows desktop companion with your Riot ID already filled in. It opens Find my game or My games and starts the lookup by itself. The Riot ID is kept on this device only, like one you typed.']},
  {version:'0.5.0',date:'2026-12-15',title:'My games: why did I lose?',
@@ -5420,11 +5425,11 @@ root.LabDraftData=DRAFT;if(typeof module!=="undefined")module.exports=DRAFT;})(t
 </script><script>
 /* League Build Lab — draft helper: which champion fits this draft best.
  * Scores every champion that plays your position on three things, all from the site's own models:
- *  1. Lane (50%): the 1v1 duel against your lane opponent at minutes 5, 10, 15 and 25, both sides with the
+ *  1. Lane (30%): the 1v1 duel against your lane opponent at minutes 5, 10, 15 and 25, both sides with the
  *     typical build, level, runes and summoner spells for that minute (the same duel as the Duel screen).
- *  2. Your team (25%): what the pick adds that your team is missing — AD or AP damage balance, a frontline
+ *  2. Your team (30%): what the pick adds that your team is missing — AD or AP damage balance, a frontline
  *     (toughness) and crowd control — from the League Wiki's champion ratings.
- *  3. The enemy team (25%): the duel at minute 15 against each of the other enemies.
+ *  3. The enemy team (30%): the duel at minute 15 against each of the other enemies.
  * It does not use win rates or popularity, and says so on screen. */
 (function(root){
 'use strict';
@@ -5669,7 +5674,8 @@ function rank(opts){
   const tf=teamFit(id,allies);
   // Only the parts that have something to go on count; their weights are scaled back up to 100%.
   const ms=metaStrength(id,role,lane);
-  const parts=[[laneRows.length,.5,laneScore],[allies.length,.25,tf.score],[vsRows.length,.25,vsScore],[ms?1:0,.25,ms?ms.score:50]].filter(x=>x[0]);
+  // Lane, your team and their whole team count the same (a lane win can still lose the game); meta is a small tiebreaker.
+  const parts=[[laneRows.length,.3,laneScore],[allies.length,.3,tf.score],[vsRows.length,.3,vsScore],[ms?1:0,.1,ms?ms.score:50]].filter(x=>x[0]);
   const wsum=parts.reduce((a,x)=>a+x[1],0),score=wsum?parts.reduce((a,x)=>a+x[1]*x[2],0)/wsum:50;
   const reasons=[];if(laneRows.length)reasons.push(laneText(laneRows)+` against ${C[lane].name}`);
   reasons.push(...tf.reasons);if(ms)reasons.push(...ms.reasons);
@@ -7146,7 +7152,7 @@ function draftView(){if(draftMode()==='quick')return quickView($('draftPanel'));
  </div>
  ${poolBox()}<div class="disc-buttons"><button class="button-primary" data-action="draft-run" ${anyone?'':'disabled'}>Find my best pick</button><button class="button-secondary" data-action="draft-team">Suggest my whole team</button><button class="button-secondary" data-action="draft-bans">Suggest bans</button><button class="button-secondary" data-action="draft-clear">Clear</button></div>
  <div id="draftResults">${draftResult?draftResultsHtml(draftResult):anyone?'':'<p class="disc-caveat">Add at least one teammate or enemy to start.</p>'}</div>
- <p class="disc-caveat">How the score works: lane 50% (the 1v1 duel against your lane opponent at minutes 5, 10, 15 and 25, both with the typical build, level, runes and spells for that minute), your team 25% (AD and AP balance, a frontline and crowd control, from the League Wiki's champion ratings), the enemy team 25% (the 1v1 duel at minute 15 against each other enemy). With only your team entered, the score is your team part alone; with only enemies, it is the lane and enemy parts. Once high-rank games are collected, a meta part (25%) adds each champion's win rate this patch from Riot's match data. A standing duel leaves out dodging, range and teamfights. Positions come from the League Wiki.</p>`;}
+ <p class="disc-caveat">How the score works: your lane, your team and their whole team count the same, so a pick that wins lane but fits badly or loses to their team does not come out on top. Lane 30% (the 1v1 duel against your lane opponent at minutes 5, 10, 15 and 25, both with the typical build, level, runes and spells for that minute), your team 30% (AD and AP balance, a frontline and crowd control, from the League Wiki's champion ratings), the enemy team 30% (the 1v1 duel at minute 15 against each of the other four enemies). With only your team entered, the score is your team part alone; with only enemies, it is the lane and enemy parts. Once high-rank games are collected, a small meta part (10%) adds each champion's win rate this patch from Riot's match data. A standing duel leaves out dodging, range and teamfights. Positions come from the League Wiki.</p>`;}
 function draftResultsHtml(r){const O2=window.LabOffense,C={};for(const c of E.ROSTER_LIST)C[c.id]=c;
  if(!r.picks.length)return '<p class="disc-caveat">No champion for this position could be scored against this draft.</p>';
  const bar=(label,v)=>`<div class="draft-bar"><span>${label}</span><i><em style="width:${Math.max(2,Math.min(100,v)).toFixed(0)}%"></em></i><b>${Math.round(v)}</b></div>`;
@@ -7862,7 +7868,16 @@ function maybeWhatsNew(){const PN=window.LabPatchNotes;if(!PN)return;const retur
  const ok=$('modalRoot').querySelector('.button-primary');if(ok)ok.focus({preventScroll:true});}
 // ---- Desktop companion: it reads the League client on the player's PC and opens #me=Name%23TAG&region=euw1&open=game|games,
 // so nobody types their Riot ID. The ID is kept like a typed one (this device only), the hash is cleared, and the lookup runs.
-function openFromCompanion(){const h=location.hash;if(!h.startsWith('#me='))return false;
+// In champ select it opens #pick=1&role=mid&allies=103,64&enemies=238,122 (Riot champion ids): Full draft, filled in and run.
+function openPickFromCompanion(h){let p;try{p=new URLSearchParams(h.slice(1));}catch{return false;}
+ try{history.replaceState(null,'',location.pathname+location.search);}catch{}
+ const K=window.LabChampKeys||{},byPortrait={};for(const c of E.ROSTER_LIST)byPortrait[c.portrait]=c.id;
+ const ids=(k,n)=>String(p.get(k)||'').split(',').map(x=>byPortrait[K[x.trim()]]||'').filter(Boolean).slice(0,n);
+ const d=loadDraft(),role=String(p.get('role')||'');if(POOL_ROLES[role])d.role=role;
+ const al=ids('allies',4),en=ids('enemies',5);d.allies=[...al,...Array(4-al.length).fill('')];d.enemies=[...en,...Array(5-en.length).fill('')];d.lane='';
+ saveDraft(d);draftResult=null;try{localStorage.setItem('lbl:draftMode','draft');}catch{}
+ navigate('draft');if(al.length||en.length)runDraft();return true;}
+function openFromCompanion(){const h=location.hash;if(h.startsWith('#pick='))return openPickFromCompanion(h);if(!h.startsWith('#me='))return false;
  let p;try{p=new URLSearchParams(h.slice(1));}catch{return false;}
  const id=String(p.get('me')||'').trim(),region=String(p.get('region')||'').toLowerCase();
  try{history.replaceState(null,'',location.pathname+location.search);}catch{}
@@ -7902,7 +7917,7 @@ window.__LAB_TEST__={feedbackText:()=>feedbackText(),shareCardSize:async()=>{con
 const STEPS=[
  {sel:null,title:'Welcome to League Build Lab',text:'This site shows what really happens in a fight. Will you survive the enemy\'s burst? How much damage do you deal? Would one item change the outcome? This short tour shows you how to use it.'},
  {sel:'#smartLab',title:'The search box',text:'Type what you want in your own words, like “I\'m Ahri, he\'s Zed”, “Garen top vs Darius” or “counter Yasuo”. Suggestions appear as you type and narrow with each letter; nicknames (MF, TF) and typos work. For a matchup it shows the two items worth comparing, and one tap opens the fight in the lab. Your recent searches show under the box, and “Share this comparison” gives a link that opens straight to it.'},
- {sel:'.rail-link[data-view="draft"]',title:'Draft',text:'Picking in champion select? Quick pick gives one answer for your lane against one enemy. Full draft finds the champion that fits your whole team and beats theirs, suggests your whole team or bans, and keeps your champion pool. Also: the bot lane 2 v 2 and patch alerts.'},
+ {sel:'.rail-link[data-view="draft"]',title:'Draft',text:'Picking in champion select? Quick pick gives one answer for your lane against one enemy. Full draft finds the champion that fits your whole team and beats theirs, suggests your whole team or bans, and keeps your champion pool. Also: the bot lane 2 v 2, a review of your last games and patch alerts.'},
  {sel:'.rail-link[data-view="champions"]',title:'Champions',text:'One page per champion: its build and runes from high-rank games, who gives it trouble, its good matchups, and when it is strongest.'},
  {sel:'.encounter-duel',title:'Your matchup',text:'You on the left, the enemy on the right. Tap either champion to change it at any time.'},
  {sel:'.intent',title:'What are you testing?',text:'Choose a goal: survive the enemy\'s burst, keep your damage, or spend your gold well. The results change to answer that question.'},
@@ -7922,11 +7937,11 @@ const STEPS=[
  {sel:'#feedbackLink',title:'Tell us what you think',text:'Found a bug or have an idea? Send feedback here. You can replay this tour anytime from the Help button.'}
 ];
 const DRAFT_STEPS=[
- {sel:'#draftPanel .draft-tabs',title:'Six draft tools',text:'Quick pick, Full draft, Enemy team, What to buy, Bot lane 2 v 2 and Patch alerts. This tour opens each one for you; tap a tab anytime to switch.'},
+ {sel:'#draftPanel .draft-tabs',title:'Seven draft tools',text:'Quick pick, Full draft, Enemy team, What to buy, Bot lane 2 v 2, My games and Patch alerts. This tour opens each one for you; tap a tab anytime to switch.'},
  {mode:'quick',sel:'select[data-quick="foe"]',title:'Quick pick',text:'Choose your position above, then the enemy you will face, and press “Show my pick”. You get one champion with its runes and items. “More” shows the full reasons.'},
  {mode:'draft',sel:'.draft-form',title:'Full draft',text:'Your position, your teammates, the enemy team and your lane opponent. Fill in as much or as little as you know: even only your teammates works.'},
  {mode:'draft',sel:'.draft-pool',title:'My champion pool',text:'Add the champions you play in each position. With the box ticked, every suggestion sticks to your pool.'},
- {mode:'draft',sel:'[data-action="draft-run"]',title:'Find my best pick',text:'Ranks every champion for your position on four things: the lane duel, what your team is missing (the synergy part), how it fights the enemy team (the counter part), and high-rank win rates. Each pick lists six items with why, a build path for each item (cheap parts first), and the high-rank rune page.'},
+ {mode:'draft',sel:'[data-action="draft-run"]',title:'Find my best pick',text:'Ranks every champion for your position on four things: the lane duel, what your team is missing (the synergy part), how it fights the enemy team (the counter part), and high-rank win rates. Your lane, your team and their team count the same, so the top pick is good for the whole game, not only the lane. Each pick lists six items with why, a build path for each item (cheap parts first), and the high-rank rune page.'},
  {mode:'draft',sel:'[data-action="draft-team"]',title:'Suggest my whole team',text:'Builds a full team from what you know, even from one enemy pick. Each pick also fits the ones before it.'},
  {mode:'draft',sel:'[data-action="draft-bans"]',title:'Suggest bans',text:'Champions that beat your teammates or your best picks, or that are strong this patch, with the reasons.'},
  {mode:'enemy',sel:'select[data-enemyteam="0"]',title:'Enemy team',text:'In a game, type in their champions from the loading screen and press “Sum up their team”: their damage type, who to watch out for, when each of them gets strong, and what helps against them. “Pick against this team” sends them to Full draft.'},
@@ -7976,6 +7991,10 @@ function place(){
  const last=idx===list.length-1;
  box.innerHTML=`<div class="tour-count">Step ${idx+1} of ${list.length}</div><h3>${esc(st.title)}</h3><p>${esc(st.text)}</p>
  <div class="tour-actions">${idx>0?'<button type="button" class="tour-back" data-tour="back">Back</button>':''}<button type="button" class="tour-skip" data-tour="skip">${last?'Close':'Skip tutorial'}</button><button type="button" class="tour-next" data-tour="next">${last?'Got it, finish':'Got it'}</button></div>`;
+ // Keep the whole box (and its buttons) on screen now that its real height is known: below the target,
+ // else above it, else as low as fits.
+ if(el&&!mobile){const r=el.getBoundingClientRect(),h=box.offsetHeight,top=parseFloat(box.style.top)||12;
+  if(top+h>innerHeight-12){const above=r.top-14-h;box.style.top=(above>=12&&r.height<=innerHeight*.6?above:Math.max(12,innerHeight-h-12))+'px';}}
  box.querySelector('.tour-next').focus({preventScroll:true});
 }
 function show(){

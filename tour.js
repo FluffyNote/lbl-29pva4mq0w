@@ -6,7 +6,7 @@
 const STEPS=[
  {sel:null,title:'Welcome to League Build Lab',text:'This site shows what really happens in a fight. Will you survive the enemy\'s burst? How much damage do you deal? Would one item change the outcome? This short tour shows you how to use it.'},
  {sel:'#smartLab',title:'The search box',text:'Type what you want in your own words, like “I\'m Ahri, he\'s Zed”, “Garen top vs Darius” or “counter Yasuo”. Suggestions appear as you type and narrow with each letter; nicknames (MF, TF) and typos work. For a matchup it shows the two items worth comparing, and one tap opens the fight in the lab. Your recent searches show under the box, and “Share this comparison” gives a link that opens straight to it.'},
- {sel:'.rail-link[data-view="draft"]',title:'Draft',text:'Picking in champion select? Quick pick gives one answer for your lane against one enemy. Full draft finds the champion that fits your whole team and beats theirs, suggests your whole team or bans, and keeps your champion pool. Also: the bot lane 2 v 2 and patch alerts.'},
+ {sel:'.rail-link[data-view="draft"]',title:'Draft',text:'Picking in champion select? Quick pick gives one answer for your lane against one enemy. Full draft finds the champion that fits your whole team and beats theirs, suggests your whole team or bans, and keeps your champion pool. Also: the bot lane 2 v 2, a review of your last games and patch alerts.'},
  {sel:'.rail-link[data-view="champions"]',title:'Champions',text:'One page per champion: its build and runes from high-rank games, who gives it trouble, its good matchups, and when it is strongest.'},
  {sel:'.encounter-duel',title:'Your matchup',text:'You on the left, the enemy on the right. Tap either champion to change it at any time.'},
  {sel:'.intent',title:'What are you testing?',text:'Choose a goal: survive the enemy\'s burst, keep your damage, or spend your gold well. The results change to answer that question.'},
@@ -26,11 +26,11 @@ const STEPS=[
  {sel:'#feedbackLink',title:'Tell us what you think',text:'Found a bug or have an idea? Send feedback here. You can replay this tour anytime from the Help button.'}
 ];
 const DRAFT_STEPS=[
- {sel:'#draftPanel .draft-tabs',title:'Six draft tools',text:'Quick pick, Full draft, Enemy team, What to buy, Bot lane 2 v 2 and Patch alerts. This tour opens each one for you; tap a tab anytime to switch.'},
+ {sel:'#draftPanel .draft-tabs',title:'Seven draft tools',text:'Quick pick, Full draft, Enemy team, What to buy, Bot lane 2 v 2, My games and Patch alerts. This tour opens each one for you; tap a tab anytime to switch.'},
  {mode:'quick',sel:'select[data-quick="foe"]',title:'Quick pick',text:'Choose your position above, then the enemy you will face, and press “Show my pick”. You get one champion with its runes and items. “More” shows the full reasons.'},
  {mode:'draft',sel:'.draft-form',title:'Full draft',text:'Your position, your teammates, the enemy team and your lane opponent. Fill in as much or as little as you know: even only your teammates works.'},
  {mode:'draft',sel:'.draft-pool',title:'My champion pool',text:'Add the champions you play in each position. With the box ticked, every suggestion sticks to your pool.'},
- {mode:'draft',sel:'[data-action="draft-run"]',title:'Find my best pick',text:'Ranks every champion for your position on four things: the lane duel, what your team is missing (the synergy part), how it fights the enemy team (the counter part), and high-rank win rates. Each pick lists six items with why, a build path for each item (cheap parts first), and the high-rank rune page.'},
+ {mode:'draft',sel:'[data-action="draft-run"]',title:'Find my best pick',text:'Ranks every champion for your position on four things: the lane duel, what your team is missing (the synergy part), how it fights the enemy team (the counter part), and high-rank win rates. Your lane, your team and their team count the same, so the top pick is good for the whole game, not only the lane. Each pick lists six items with why, a build path for each item (cheap parts first), and the high-rank rune page.'},
  {mode:'draft',sel:'[data-action="draft-team"]',title:'Suggest my whole team',text:'Builds a full team from what you know, even from one enemy pick. Each pick also fits the ones before it.'},
  {mode:'draft',sel:'[data-action="draft-bans"]',title:'Suggest bans',text:'Champions that beat your teammates or your best picks, or that are strong this patch, with the reasons.'},
  {mode:'enemy',sel:'select[data-enemyteam="0"]',title:'Enemy team',text:'In a game, type in their champions from the loading screen and press “Sum up their team”: their damage type, who to watch out for, when each of them gets strong, and what helps against them. “Pick against this team” sends them to Full draft.'},
@@ -80,6 +80,10 @@ function place(){
  const last=idx===list.length-1;
  box.innerHTML=`<div class="tour-count">Step ${idx+1} of ${list.length}</div><h3>${esc(st.title)}</h3><p>${esc(st.text)}</p>
  <div class="tour-actions">${idx>0?'<button type="button" class="tour-back" data-tour="back">Back</button>':''}<button type="button" class="tour-skip" data-tour="skip">${last?'Close':'Skip tutorial'}</button><button type="button" class="tour-next" data-tour="next">${last?'Got it, finish':'Got it'}</button></div>`;
+ // Keep the whole box (and its buttons) on screen now that its real height is known: below the target,
+ // else above it, else as low as fits.
+ if(el&&!mobile){const r=el.getBoundingClientRect(),h=box.offsetHeight,top=parseFloat(box.style.top)||12;
+  if(top+h>innerHeight-12){const above=r.top-14-h;box.style.top=(above>=12&&r.height<=innerHeight*.6?above:Math.max(12,innerHeight-h-12))+'px';}}
  box.querySelector('.tour-next').focus({preventScroll:true});
 }
 function show(){
