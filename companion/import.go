@@ -23,12 +23,30 @@ var roleName = map[string]string{"top": "Top", "jungle": "Jungle", "mid": "Mid",
 
 // Spell ids: Flash 4, Teleport 12, Smite 11, Ignite 14, Heal 7, Exhaust 3. The second spell for
 // each position is the site's (Flash plus Teleport top, Smite jungle, Ignite mid, Heal bot, Ignite support).
-var positionSpell = map[string]int{"top": 12, "jungle": 11, "mid": 14, "bot": 7, "support": 14}
+// Used only until the site's high-rank data has spells for that champion (bot: Barrier, as ADCs take now).
+var positionSpell = map[string]int{"top": 12, "jungle": 11, "mid": 14, "bot": 21, "support": 14}
 
 const flash = 4
 
-// SpellsFor keeps Flash on the key you already use for it.
-func SpellsFor(role string, current [2]int) ([2]int, bool) {
+// SpellsFor picks the spells: the pair high-rank players take with this champion (meta), else the
+// usual pair for the position. Flash stays on the key you already use for it.
+func SpellsFor(role string, current [2]int, meta ...int) ([2]int, bool) {
+	if len(meta) == 2 && meta[0] > 0 && meta[1] > 0 && meta[0] != meta[1] {
+		a, b := meta[0], meta[1]
+		if b == flash {
+			a, b = b, a
+		}
+		if a == flash && current[1] == flash {
+			return [2]int{b, flash}, true
+		}
+		if a == flash {
+			return [2]int{flash, b}, true
+		}
+		if current[1] == a || current[0] == b {
+			return [2]int{b, a}, true
+		}
+		return [2]int{a, b}, true
+	}
 	other, ok := positionSpell[role]
 	if !ok {
 		return current, false
@@ -89,7 +107,7 @@ func Import(c *Client, p SitePlan, cs ChampSelect, spells bool) ImportResult {
 		}
 	}
 	if spells {
-		if want, ok := SpellsFor(cs.Role, cs.Spells); ok && want != cs.Spells {
+		if want, ok := SpellsFor(cs.Role, cs.Spells, p.Spells...); ok && want != cs.Spells {
 			if err := c.send("PATCH", "/lol-champ-select/v1/session/my-selection", map[string]int{"spell1Id": want[0], "spell2Id": want[1]}); err == nil {
 				res.Spells = true
 			}
@@ -168,10 +186,11 @@ func importItems(c *Client, label string, p SitePlan) error {
 
 type metaFile struct {
 	Builds map[string]map[string]struct {
-		Games int          `json:"games"`
-		Items [][2]float64 `json:"items"`
-		Boots [][2]float64 `json:"boots"`
-		Runes [][]any      `json:"runes"`
+		Games  int          `json:"games"`
+		Items  [][2]float64 `json:"items"`
+		Boots  [][2]float64 `json:"boots"`
+		Runes  [][]any      `json:"runes"`
+		Spells [][]any      `json:"spells"`
 	} `json:"builds"`
 }
 
@@ -223,10 +242,11 @@ func MetaPlan(metaJS, keysJS string, champion int, role string) (SitePlan, bool)
 		return SitePlan{}, false
 	}
 	var rows map[string]struct {
-		Games int          `json:"games"`
-		Items [][2]float64 `json:"items"`
-		Boots [][2]float64 `json:"boots"`
-		Runes [][]any      `json:"runes"`
+		Games  int          `json:"games"`
+		Items  [][2]float64 `json:"items"`
+		Boots  [][2]float64 `json:"boots"`
+		Runes  [][]any      `json:"runes"`
+		Spells [][]any      `json:"spells"`
 	}
 	for k, v := range m.Builds {
 		if strings.EqualFold(k, ddID) {
@@ -261,6 +281,11 @@ func MetaPlan(metaJS, keysJS string, champion int, role string) (SitePlan, bool)
 	if len(row.Runes) > 0 {
 		if sig, ok := row.Runes[0][0].(string); ok {
 			p.Runes = parseRuneSig(sig)
+		}
+	}
+	if len(row.Spells) > 0 {
+		if pair, ok := row.Spells[0][0].(string); ok {
+			p.Spells = parseSpellPair(pair)
 		}
 	}
 	return p, len(p.Items) > 0
@@ -299,4 +324,15 @@ func parseRuneSig(sig string) *struct {
 		Sub     int   `json:"sub"`
 		Perks   []int `json:"perks"`
 	}{a, b, perks}
+}
+
+// parseSpellPair reads "4,21".
+func parseSpellPair(s string) []int {
+	a, b, ok := strings.Cut(s, ",")
+	x, e1 := strconv.Atoi(a)
+	y, e2 := strconv.Atoi(b)
+	if !ok || e1 != nil || e2 != nil || x <= 0 || y <= 0 || x == y {
+		return nil
+	}
+	return []int{x, y}
 }

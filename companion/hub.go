@@ -49,6 +49,7 @@ type SitePlan struct {
 	Name           string   `json:"name"`
 	Role           string   `json:"role"`
 	Items          []int    `json:"items"`
+	Spells         []int    `json:"spells"` // the pair high-rank players take most, when known
 	Why            []string `json:"why"`
 	BasedOnEnemies bool     `json:"basedOnEnemies"`
 	Runes          *struct {

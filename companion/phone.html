@@ -39,9 +39,11 @@ label.sw{display:flex;justify-content:space-between;align-items:center;padding:1
 .desc{font-size:13px;color:#c9d3e2;min-height:18px;margin:6px 0}
 .rv-head{margin:0 0 8px}.rv-fix{background:#2a2418;border:1px solid #6b5a33;border-radius:10px;padding:10px 12px;line-height:1.45}.rv-fix span{display:block;color:#c8a85a;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;margin-bottom:3px}
 .rv-lines{list-style:none;padding:0;margin:10px 0 0}.rv-lines li{padding:5px 0 5px 22px;position:relative;font-size:14px;line-height:1.4}.rv-lines li:before{position:absolute;left:0;font-weight:700}.rv-lines li.good:before{content:"✓";color:#3ddc84}.rv-lines li.bad:before{content:"✗";color:#ff8f80}
+#pick:not([hidden])~#err:not(:empty){position:fixed;left:14px;right:14px;bottom:92px;background:#2a1616;border:1px solid #6b2f2f;padding:10px;border-radius:10px;z-index:5}
 </style></head><body>
 <h1>League Build Lab</h1>
 <div id="app"><p class="status">Connecting to your PC…</p></div>
+<div id="pick" hidden><input id="q" type="search" placeholder="Search champions" autocomplete="off" autocapitalize="off" spellcheck="false"><div class="grid" id="grid"></div><button class="big lock" id="lockBtn" disabled>Lock in</button></div>
 <p class="err" id="err"></p>
 <div class="lo" id="lo" hidden></div>
 <div id="opts" hidden>
@@ -51,7 +53,7 @@ label.sw{display:flex;justify-content:space-between;align-items:center;padding:1
  <label class="sw"><span>Accept matches automatically</span><input type="checkbox" id="aa"></label>
 </div>
 <script>
-const $=id=>document.getElementById(id);let champs={},ver='',st=null,chosen=0,query='',buzzed=false,busy=false;
+const $=id=>document.getElementById(id);let champs={},ver='',st=null,chosen=0,query='',buzzed=false,busy=false,turnId=0,lastTop='',lastGrid='',errUntil=0;
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 async function loadChamps(){try{const v=await (await fetch('https://ddragon.leagueoflegends.com/api/versions.json')).json();ver=v[0];
  const d=await (await fetch(`https://ddragon.leagueoflegends.com/cdn/${ver}/data/en_US/champion.json`)).json();
@@ -59,9 +61,11 @@ async function loadChamps(){try{const v=await (await fetch('https://ddragon.leag
 const icon=k=>champs[k]&&ver?`https://ddragon.leagueoflegends.com/cdn/${ver}/img/champion/${champs[k].id}.png`:'';
 const face=k=>icon(k)?`<img src="${icon(k)}" alt="${esc(champs[k].name)}">`:'';
 const nameOf=k=>champs[k]?champs[k].name:'Champion '+k;
-async function act(what,champion){if(busy)return;busy=true;$('err').textContent='';
- try{const r=await fetch(`${what}?champion=${champion||0}`,{method:'POST'});const b=await r.json();if(b.error)$('err').textContent=b.error;}catch(e){$('err').textContent='Could not reach your PC.';}
- busy=false;poll(true);}
+async function act(what,champion){if(busy&&what!=='lock')return;busy=true;showErr('');
+ const ctl=new AbortController(),to=setTimeout(()=>ctl.abort(),8000);
+ try{const r=await fetch(`${what}?champion=${champion||0}`,{method:'POST',signal:ctl.signal});const b=await r.json();if(b.error)showErr(b.error);}catch(e){showErr('Could not reach your PC.');}
+ clearTimeout(to);busy=false;poll(true);}
+function showErr(m){$('err').textContent=m;errUntil=m?Date.now()+5000:0;}
 async function setOpt(what,on){try{const r=await fetch(`do?what=${what}&on=${on?1:0}`,{method:'POST'});const b=await r.json();$('impMsg').textContent=b.error||b.ok||'';}catch(e){$('impMsg').textContent='Could not reach your PC.';}poll(true);}
 function renderOpts(){const o=$('opts');if(!st||!st.connected){o.hidden=true;return}o.hidden=false;
  $('mAuto').classList.toggle('on',st.autoImport);$('mManual').classList.toggle('on',!st.autoImport);
@@ -69,6 +73,7 @@ function renderOpts(){const o=$('opts');if(!st||!st.connected){o.hidden=true;ret
 $('mAuto').onclick=()=>setOpt('auto-import',1);$('mManual').onclick=()=>setOpt('auto-import',0);
 $('impNow').onclick=()=>{$('impMsg').textContent='Importing…';setOpt('import-now',1);};$('aa').onchange=e=>setOpt('auto-accept',e.target.checked);
 function render(){renderOpts();syncLo();const a=$('app');if(!st){return}
+ if(!(st.select&&st.select.action))$('pick').hidden=true;if(!st.select)lastTop='';
  if(!st.connected){a.innerHTML='<p class="status">Waiting for League to open on your PC…</p>';return}
  if(st.ready&&st.ready.state==='InProgress'){if(!buzzed&&navigator.vibrate)navigator.vibrate([300,150,300]);buzzed=true;
   const r=st.ready.response;a.innerHTML=r==='Accepted'?'<p class="status">Accepted ✓</p><p class="small">Waiting for the others…</p>':r==='Declined'?'<p class="status">Declined</p>':
@@ -78,21 +83,27 @@ function render(){renderOpts();syncLo();const a=$('app');if(!st){return}
  if(st.phase==='InProgress'){a.innerHTML=`<p class="status">In game</p>${st.share?`<a class="suggest" href="${esc(st.share)}" target="_blank" rel="noopener">Share the plan with my team</a>`:''}${tips||'<p class="small">Tips from your game show here: level 6 spikes, finished items, who is dead, when to back. Only what you can already see in the game.</p>'}`;return}
  const s=st.select;if(!s){a.innerHTML=(st.review?`<p class="status">Your last game</p>${reviewHtml(st.review,esc)}`:'')+`<p class="status">${esc({None:'Not in a game',Lobby:'In the lobby',Matchmaking:'In queue…',InProgress:'In game',WaitingForStats:'Game over',EndOfGame:'Game over',GameStart:'Game starting'}[st.phase]||st.phase||'Ready')}</p><p class="small">This page follows your League client. When a match is found you can accept it here, then ban and pick.</p>`;chosen=0;return}
  const t=s.action,role={top:'Top',jungle:'Jungle',mid:'Mid',bot:'Bot',support:'Support'}[s.role]||'';
- let h=`<p class="status">Champ select${role?' · '+role:''} <span class="small">${s.timeLeft>0?s.timeLeft+'s':''}</span></p>`;
+ let h=`<p class="status">Champ select${role?' · '+role:''} <span class="small" id="tleft">${s.timeLeft>0?s.timeLeft+'s':''}</span></p>`;
  h+=`<div class="small">Your team</div><div class="team">${(s.mine?[s.mine]:[]).concat(s.allies||[]).map(face).join('')||'<span class="small">No picks yet</span>'}</div>`;
  h+=`<div class="small">Enemy team</div><div class="team enemy">${(s.enemies||[]).map(face).join('')||'<span class="small">No picks yet</span>'}</div>`;
  if(st.suggest)h+=`<a class="suggest" href="${esc(st.suggest)}" target="_blank" rel="noopener">See suggested picks for this draft</a>`;
- if(t){const choices=(s.choices||[]).map(String).filter(k=>champs[k]||!ver).sort((x,y)=>nameOf(x).localeCompare(nameOf(y)));
-  const q=query.trim().toLowerCase();const shown=choices.filter(k=>!q||nameOf(k).toLowerCase().includes(q));
-  const cur=chosen||t.champion;
-  h+=`<div class="turn ${t.type}">Your turn to <b>${t.type==='ban'?'ban':'pick'}</b>${cur?': '+esc(nameOf(cur)):''}</div>
-  <input id="q" type="search" placeholder="Search champions" value="${esc(query)}" autocomplete="off">
-  <div class="grid">${shown.map(k=>`<button class="${String(cur)===k?'on':''}" data-k="${k}">${icon(k)?`<img src="${icon(k)}" alt="" loading="lazy">`:''}${esc(nameOf(k))}</button>`).join('')}</div>
-  <button class="big lock ${t.type}" ${cur?'':'disabled'} onclick="act('lock',${Number(cur)||0})">${t.type==='ban'?'Ban':'Lock in'}${cur?' '+esc(nameOf(cur)):''}</button>`;}
- else{chosen=0;h+=`<p class="small">${s.locked?'Locked in: '+esc(nameOf(s.mine)):'Waiting for your turn…'}</p>`;}
- const focused=document.activeElement&&document.activeElement.id==='q';a.innerHTML=h;
- const q=$('q');if(q){q.oninput=()=>{query=q.value;render()};if(focused){q.focus();q.setSelectionRange(q.value.length,q.value.length)}}
- a.querySelectorAll('.grid button').forEach(b=>b.onclick=()=>{chosen=Number(b.dataset.k);act('hover',chosen)});}
+ if(t){if(turnId!==t.id){turnId=t.id;chosen=0;query='';$('q').value='';}const cur=chosen||t.champion;
+  h+=`<div class="turn ${t.type}">Your turn to <b>${t.type==='ban'?'ban':'pick'}</b>${cur?': '+esc(nameOf(cur)):''}</div>`;}
+ else{chosen=0;turnId=0;h+=`<p class="small">${s.locked?'Locked in: '+esc(nameOf(s.mine)):'Waiting for your turn…'}</p>`;}
+ // Only rebuild what changed, so a tap is never lost to a refresh; the search box is never rebuilt.
+ const sig=h.replace(/<span class="small" id="tleft">[^<]*<\/span>/,'');if(sig!==lastTop){lastTop=sig;a.innerHTML=h;}else{const tl=$('tleft');if(tl)tl.textContent=s.timeLeft>0?s.timeLeft+'s':'';}
+ $('pick').hidden=!t;if(t)renderPick();}
+// The champion grid and the Ban / Lock in button (only while it's your turn).
+function renderPick(){const s=st&&st.select,t=s&&s.action;if(!t)return;
+ const choices=(s.choices||[]).map(String).filter(k=>champs[k]||!ver).sort((x,y)=>nameOf(x).localeCompare(nameOf(y)));
+ const norm=x=>x.toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g,'');const q=norm(query);const shown=choices.filter(k=>!q||norm(nameOf(k)).includes(q));
+ const cur=chosen||t.champion;
+ const g=shown.map(k=>`<button class="${String(cur)===k?'on':''}" data-k="${k}">${icon(k)?`<img src="${icon(k)}" alt="" loading="lazy">`:''}${esc(nameOf(k))}</button>`).join('')||`<p class="small">${choices.length?'No champion with that name.':'Loading champions…'}</p>`;
+ if(g!==lastGrid){lastGrid=g;$('grid').innerHTML=g;}
+ const b=$('lockBtn'),label=(t.type==='ban'?'Ban':'Lock in')+(cur?' '+nameOf(cur):'');b.className='big lock '+t.type;b.disabled=!cur||busy;if(b.textContent!==label)b.textContent=label;b.dataset.k=cur||0;}
+$('q').addEventListener('input',()=>{query=$('q').value;renderPick();});
+$('grid').addEventListener('click',e=>{const b=e.target.closest('button[data-k]');if(!b)return;chosen=Number(b.dataset.k);renderPick();act('hover',chosen);});
+$('lockBtn').addEventListener('click',()=>{const k=Number($('lockBtn').dataset.k)||0;if(k)act('lock',k);});
 
 // ---- Runes, spells and item set from the phone (champ select only; each change is a button you press) ----
 let lo=null,loChamp=-1,loMsg='',runes=[],ed=null,slot=-1,loBusy=false;
@@ -152,8 +163,8 @@ function desc(id){renderLo();const r=perk(id),d=$('rdesc');if(d&&r)d.innerHTML='
 function reviewHtml(r,esc){if(!r)return '';const res=r.result==='Win'?'Win':r.result==='Lose'?'Loss':'';
  return `<div class="rv"><p class="rv-head"><b>${esc(r.champion)}</b> · ${res?res+' · ':''}${r.minutes} min · ${esc(r.kda)}</p><div class="rv-fix"><span>One thing to fix</span>${esc(r.fix)}</div><ul class="rv-lines">${(r.lines||[]).map(l=>`<li class="${l.good?'good':'bad'}">${esc(l.text)}</li>`).join('')}</ul></div>`;}
 let timer=null;
-async function poll(once){try{const r=await fetch('state',{cache:'no-store'});st=await r.json();$('err').textContent='';}catch(e){$('err').textContent='Can’t reach your PC. Is it on, with the app running, on the same Wi-Fi?';}
- if(!(document.activeElement&&document.activeElement.id==='q'&&st&&st.select&&st.select.action))render();
+async function poll(once){try{const r=await fetch('state',{cache:'no-store'});st=await r.json();if(Date.now()>errUntil)$('err').textContent='';}catch(e){$('err').textContent='Can’t reach your PC. Is it on, with the app running, on the same Wi-Fi?';}
+ render();
  if(!once){clearTimeout(timer);timer=setTimeout(poll,1000);}}
 loadChamps();poll();
 </script></body></html>

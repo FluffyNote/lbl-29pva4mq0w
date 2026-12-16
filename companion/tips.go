@@ -26,10 +26,9 @@ type gameItem struct {
 
 type gamePlayer struct {
 	livePlayer
-	ChampionName string     `json:"championName"`
-	Level        int        `json:"level"`
-	IsDead       bool       `json:"isDead"`
-	Items        []gameItem `json:"items"`
+	ChampionName string `json:"championName"`
+	Level        int    `json:"level"`
+	IsDead       bool   `json:"isDead"`
 	Scores       struct {
 		Kills      int     `json:"kills"`
 		Deaths     int     `json:"deaths"`
@@ -128,7 +127,7 @@ func (t *Tipster) Step(g GameData) bool {
 	if me == nil {
 		return false
 	}
-	myLane := livePos[strings.ToUpper(me.Position)]
+	myLane := me.lane()
 	var opp, jungler *gamePlayer
 	alliesDead, enemiesDead := 0, 0
 	for i := range g.AllPlayers {
@@ -142,10 +141,7 @@ func (t *Tipster) Step(g GameData) bool {
 		if p.IsDead {
 			enemiesDead++
 		}
-		lane := livePos[strings.ToUpper(p.Position)]
-		if lane == "" && p.has("SummonerSmite") {
-			lane = "jungle"
-		}
+		lane := p.lane()
 		if myLane != "" && lane == myLane {
 			opp = p
 		}

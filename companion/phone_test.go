@@ -107,9 +107,12 @@ func TestPhoneChampSelect(t *testing.T) {
 	if r, _ := http.Post(base+"lock?champion=86", "", nil); r.StatusCode != 200 {
 		t.Fatal("lock")
 	}
-	want := []string{`PATCH /lol-champ-select/v1/session/actions/9 {"championId":86}`, "POST /lol-champ-select/v1/session/actions/9/complete "}
-	if len(f.calls) != 2 || f.calls[0] != want[0] || f.calls[1] != want[1] {
+	if len(f.calls) != 1 || f.calls[0] != `PATCH /lol-champ-select/v1/session/actions/9 {"championId":86,"completed":true}` {
 		t.Fatalf("%q", f.calls)
+	}
+	f.calls = nil
+	if r, _ := http.Post(base+"hover?champion=122", "", nil); r.StatusCode != 200 || len(f.calls) != 1 || f.calls[0] != `PATCH /lol-champ-select/v1/session/actions/9 {"championId":122}` {
+		t.Fatalf("hover %q", f.calls)
 	}
 }
 
@@ -199,6 +202,8 @@ func TestMetaRunes(t *testing.T) {
 // A League client in champ select that remembers rune pages and spells, for looking at the phone page.
 type demoLCU struct {
 	mu      sync.Mutex
+	draft   bool // a ban, then a pick, both still to do
+	acts    map[int]map[string]any
 	spells  [2]int
 	pages   []map[string]any
 	current int64
@@ -214,6 +219,29 @@ func (d *demoLCU) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.Write([]byte(`"ChampSelect"`))
 	case r.URL.Path == "/lol-gameflow/v1/session":
 		w.Write([]byte(`{"gameData":{"queue":{"gameMode":"CLASSIC"}}}`))
+	case d.draft && r.URL.Path == "/lol-champ-select/v1/session" && r.Method == "GET":
+		ban, pick := d.acts[5], d.acts[9]
+		ban["isInProgress"] = ban["completed"] != true
+		pick["isInProgress"] = ban["completed"] == true && pick["completed"] != true
+		a, _ := json.Marshal([][]map[string]any{{ban}, {pick}})
+		champ := 0
+		if pick["completed"] == true {
+			champ, _ = pick["championId"].(int)
+			if f, ok := pick["championId"].(float64); ok {
+				champ = int(f)
+			}
+		}
+		fmt.Fprintf(w, `{"localPlayerCellId":1,"myTeam":[{"cellId":0,"championId":103,"assignedPosition":"middle"},{"cellId":1,"championId":%d,"spell1Id":%d,"spell2Id":%d,"assignedPosition":"bottom"}],
+		"theirTeam":[],"bans":{"myTeamBans":[],"theirTeamBans":[]},"timer":{"adjustedTimeLeftInPhase":25500,"phase":"BAN_PICK"},"actions":%s}`, champ, d.spells[0], d.spells[1], a)
+	case d.draft && (r.URL.Path == "/lol-champ-select/v1/bannable-champion-ids" || r.URL.Path == "/lol-champ-select/v1/pickable-champion-ids"):
+		w.Write([]byte(`[21,22,51,81,222,498,236,202,145,18,67,119]`))
+	case d.draft && strings.HasPrefix(r.URL.Path, "/lol-champ-select/v1/session/actions/") && r.Method == "PATCH":
+		id, _ := strconv.Atoi(strings.TrimPrefix(r.URL.Path, "/lol-champ-select/v1/session/actions/"))
+		var p map[string]any
+		json.Unmarshal(b, &p)
+		for k, v := range p {
+			d.acts[id][k] = v
+		}
 	case r.URL.Path == "/lol-champ-select/v1/session" && r.Method == "GET":
 		fmt.Fprintf(w, `{"localPlayerCellId":1,"myTeam":[{"cellId":0,"championId":103,"assignedPosition":"middle"},{"cellId":1,"championId":86,"spell1Id":%d,"spell2Id":%d,"assignedPosition":"top"}],
 		"theirTeam":[{"championId":122}],"bans":{"myTeamBans":[],"theirTeamBans":[]},"timer":{"adjustedTimeLeftInPhase":31500,"phase":"FINALIZATION"},
@@ -255,7 +283,9 @@ func TestPhoneDemo(t *testing.T) {
 	if os.Getenv("LBL_PHONE_DEMO") == "" {
 		t.Skip("demo only")
 	}
-	d := &demoLCU{spells: [2]int{4, 12}, next: 2, current: 1, pages: []map[string]any{
+	d := &demoLCU{draft: os.Getenv("LBL_PHONE_DEMO") == "draft", acts: map[int]map[string]any{
+		5: {"id": 5, "actorCellId": 1, "type": "ban", "championId": 0},
+		9: {"id": 9, "actorCellId": 1, "type": "pick", "championId": 0}}, spells: [2]int{4, 12}, next: 2, current: 1, pages: []map[string]any{
 		{"id": int64(1), "name": "My Garen", "primaryStyleId": 8000, "subStyleId": 8400, "selectedPerkIds": []int{8010, 9111, 9104, 8299, 8444, 8451, 5008, 5008, 5011}, "isEditable": true},
 		{"id": int64(2), "name": "Phase Rush", "primaryStyleId": 8200, "subStyleId": 8400, "selectedPerkIds": []int{8230, 8226, 8210, 8237, 8444, 8451, 5008, 5008, 5011}, "isEditable": true},
 	}}

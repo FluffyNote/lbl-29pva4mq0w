@@ -59,7 +59,7 @@ var (
 	settings      = Settings{AutoOpen: true, StartWithWindows: true}
 	current       Account
 	currentPhase  string
-	version       = "0.10.0" // set from the release tag when built by the workflow
+	version       = "0.11.0" // set from the release tag when built by the workflow
 	mutex         windows.Handle
 	hub           = NewHub()
 	liveClient    *Client
@@ -858,7 +858,7 @@ func watch(status *systray.MenuItem) {
 					mu.Unlock()
 				}
 				if you, them, ok := LaneHints(ps, snap.Account.RiotID()); ok {
-					if h := LanesHash(you, them); h != sentLanes && hub.Publish(h) {
+					if h := LanesHash(AddSelect(you, lastSelect), them); h != sentLanes && hub.Publish(h) {
 						sentLanes = h
 						log.Printf("lanes from the live game: %d of yours, %d of theirs", len(you), len(them))
 					}

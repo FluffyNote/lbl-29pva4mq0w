@@ -147,6 +147,12 @@ def add_match(counts, match, finished, boots_base, timeline=None):
         if page:
             rr = row.setdefault('runes', {})
             rr[page] = rr.get(page, 0) + 1
+        # Summoner spells, as a pair (the key each one is on doesn't matter).
+        sp = sorted(x for x in (p.get('summoner1Id'), p.get('summoner2Id')) if x)
+        if len(sp) == 2:
+            ss = row.setdefault('spells', {})
+            k = f'{sp[0]},{sp[1]}'
+            ss[k] = ss.get(k, 0) + 1
         # Buy order: the position (0 = first) at which each finished item was first bought.
         for idx, iid in enumerate(orders.get(p.get('participantId'), [])):
             o = row.setdefault('order', {}).setdefault(iid, [0, 0])
@@ -187,6 +193,9 @@ def summarize(counts):
             pages = sorted((r.get('runes') or {}).items(), key=lambda x: (-x[1], x[0]))[:2]
             if pages:
                 out[champ][pos]['runes'] = [[k, round(100 * c / g), c] for k, c in pages]
+            spells = sorted((r.get('spells') or {}).items(), key=lambda x: (-x[1], x[0]))[:2]
+            if spells:
+                out[champ][pos]['spells'] = [[k, round(100 * c / g), c] for k, c in spells]
             order = r.get('order') or {}
             ords = {i: round(order[i][0] / order[i][1], 2) for i, _ in top if i in order and order[i][1] >= 3}
             if ords:

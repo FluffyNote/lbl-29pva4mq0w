@@ -217,15 +217,32 @@ func (p *Phone) act(what string, champion int) error {
 			if !ok {
 				return errors.New("that champion can't be chosen now")
 			}
-			if err := c.send("PATCH", "/lol-champ-select/v1/session/actions/"+strconv.Itoa(t.ID), map[string]int{"championId": champion}); err != nil {
-				return err
+			if what == "hover" {
+				if err := c.send("PATCH", "/lol-champ-select/v1/session/actions/"+strconv.Itoa(t.ID), map[string]int{"championId": champion}); err != nil {
+					return err
+				}
 			}
 		}
 		if what == "lock" {
-			if champion == 0 && t.Champion == 0 {
+			if champion == 0 {
+				champion = t.Champion
+			}
+			if champion == 0 {
 				return errors.New("choose a champion first")
 			}
-			return c.send("POST", "/lol-champ-select/v1/session/actions/"+strconv.Itoa(t.ID)+"/complete", nil)
+			// Lock in (or ban) the way the client does: the action with the champion, marked completed.
+			path := "/lol-champ-select/v1/session/actions/" + strconv.Itoa(t.ID)
+			err := c.send("PATCH", path, map[string]any{"championId": champion, "completed": true})
+			if err != nil {
+				err = c.send("POST", path+"/complete", nil)
+			}
+			if err != nil {
+				if t.Type == "ban" {
+					return errors.New("the client didn't take the ban: try again, or ban on the PC")
+				}
+				return errors.New("the client didn't lock in: try again, or lock in on the PC")
+			}
+			return nil
 		}
 		return nil
 	}

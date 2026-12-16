@@ -17,11 +17,12 @@ import (
 )
 
 type livePlayer struct {
-	RawChampionName string `json:"rawChampionName"`
-	Position        string `json:"position"`
-	Team            string `json:"team"`
-	RiotID          string `json:"riotId"`
-	SummonerName    string `json:"summonerName"`
+	RawChampionName string     `json:"rawChampionName"`
+	Position        string     `json:"position"`
+	Team            string     `json:"team"`
+	RiotID          string     `json:"riotId"`
+	SummonerName    string     `json:"summonerName"`
+	Items           []gameItem `json:"items"`
 	Spells          struct {
 		One struct {
 			Raw string `json:"rawDescription"`
@@ -42,12 +43,32 @@ func champKey(raw string) string {
 	return raw
 }
 
+// The support item and its upgrades (World Atlas line): only the support carries one.
+var supportItems = map[int]bool{3865: true, 3866: true, 3867: true, 3869: true, 3870: true, 3871: true, 3876: true, 3877: true}
+
+// lane is the player's position: the game's own, or from a clear sign anyone sees on the
+// scoreboard: Smite means jungle, the support item means support.
+func (p livePlayer) lane() string {
+	if l := livePos[strings.ToUpper(p.Position)]; l != "" {
+		return l
+	}
+	if p.has("SummonerSmite") {
+		return "jungle"
+	}
+	for _, it := range p.Items {
+		if supportItems[it.ItemID] {
+			return "support"
+		}
+	}
+	return ""
+}
+
 func (p livePlayer) has(spell string) bool {
 	return strings.Contains(p.Spells.One.Raw, spell) || strings.Contains(p.Spells.Two.Raw, spell)
 }
 
 // LaneHints reads both teams' positions from the live game. me is your Riot ID (Name#TAG).
-// A player without a position gets one only from a clear sign: Smite means jungle.
+// A player without a position gets one only from a clear sign: Smite means jungle, the support item support.
 func LaneHints(players []livePlayer, me string) (you, them map[string]string, ok bool) {
 	myTeam := ""
 	for _, p := range players {
@@ -64,10 +85,7 @@ func LaneHints(players []livePlayer, me string) (you, them map[string]string, ok
 		if k == "" {
 			continue
 		}
-		lane := livePos[strings.ToUpper(p.Position)]
-		if lane == "" && p.has("SummonerSmite") {
-			lane = "jungle"
-		}
+		lane := p.lane()
 		if lane == "" {
 			continue
 		}
@@ -100,6 +118,30 @@ func hintList(m map[string]string) string {
 // LanesHash is the link part that corrects the open site tab: #lanes=1&you=...&them=...
 func LanesHash(you, them map[string]string) string {
 	return "#lanes=1&you=" + hintList(you) + "&them=" + hintList(them)
+}
+
+// AddSelect fills your team's lanes from champ select (Riot ids) where the game didn't say.
+func AddSelect(you map[string]string, cs *ChampSelect) map[string]string {
+	if cs == nil {
+		return you
+	}
+	out := map[string]string{}
+	used := map[string]bool{}
+	for k, l := range you {
+		out[k], used[l] = l, true
+	}
+	add := func(id int, lane string) {
+		if id > 0 && lane != "" && !used[lane] {
+			out[strconv.Itoa(id)], used[lane] = lane, true
+		}
+	}
+	add(cs.Mine, cs.Role)
+	for i, id := range cs.Allies {
+		if i < len(cs.AllyRoles) {
+			add(id, cs.AllyRoles[i])
+		}
+	}
+	return out
 }
 
 // TeamFromSelect is your team's positions from champ select, as Riot champion ids: "bot:18,mid:103".
@@ -175,10 +217,7 @@ func FlexURL(site string, players []livePlayer, me string) string {
 		if p.Team == myTeam {
 			t = 0
 		}
-		lane := livePos[strings.ToUpper(p.Position)]
-		if lane == "" && p.has("SummonerSmite") {
-			lane = "jungle"
-		}
+		lane := p.lane()
 		if i, ok := order[lane]; ok && teams[t][i] == "" {
 			teams[t][i] = k
 			if t == 0 && (strings.EqualFold(p.RiotID, me) || strings.EqualFold(p.SummonerName, me)) {

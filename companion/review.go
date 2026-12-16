@@ -52,7 +52,7 @@ func (r *Recorder) Step(g GameData, tips []Tip) {
 	}
 	now := g.GameData.GameTime
 	r.last, r.seen = g, true
-	r.role = livePos[strings.ToUpper(me.Position)]
+	r.role = me.lane()
 	if me.IsDead && !r.wasDead {
 		r.deaths = append(r.deaths, now)
 	}

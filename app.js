@@ -1703,7 +1703,7 @@ async function companionListen(){if(companionOn||LAB_FRAMED)return;if(location.p
   catch{fails++;await new Promise(res=>setTimeout(res,Math.min(60000,2000*fails)));}}}
 // Lanes from the desktop app: your team's real positions from champ select, then both teams' positions from the
 // game's own live data. They come first; only champions without one are placed by guessing (usual roles and Smite).
-function laneHints(){const h=loadJson('lbl:laneHints',{you:{},them:{},at:0});return Date.now()-(h.at||0)<3*3600e3?{you:h.you||{},them:h.them||{}}:{you:{},them:{}};}
+function laneHints(){const h=loadJson('lbl:laneHints',{you:{},them:{},at:0});return Date.now()-(h.at||0)<75*60e3?{you:h.you||{},them:h.them||{}}:{you:{},them:{}};}
 function parseLanes(str){const K=window.LabChampKeys||{},byP={};for(const c of E.ROSTER_LIST)byP[c.portrait.toLowerCase()]=c.id;const out={};
  for(const x of String(str||'').split(',')){const [lane,k]=x.split(':');if(!LANES5.includes(lane)||!k)continue;const id=byP[String(/^\d+$/.test(k)?K[k]||'':k).toLowerCase()];if(id)out[id]=lane;}return out;}
 function placeHinted(ids,hint,smite){const out=['','','','',''],rest=[];hint=hint||{};smite=smite||[];
@@ -1714,7 +1714,8 @@ function placeHinted(ids,hint,smite){const out=['','','','',''],rest=[];hint=hin
  const arr=rest.slice(0,open.length);while(arr.length<open.length)arr.push('');perm(arr,0);best.a.forEach((id,n)=>{if(id)out[open[n]]=id;});return out;}
 // #lanes=1&you=mid:Yone,bot:Tristana&them=bot:Mel,top:Ezreal: the live game's positions; re-place both teams now.
 function openLanesFromCompanion(h){let p;try{p=new URLSearchParams(h.slice(1));}catch{return false;}try{history.replaceState(null,'',location.pathname+location.search);}catch{}
- const cur=laneHints(),you={...cur.you,...parseLanes(p.get('you'))},them={...cur.them,...parseLanes(p.get('them'))};saveJson('lbl:laneHints',{you,them,at:Date.now()});
+ // The app sends both whole teams from the game itself: replace (never mix with an earlier game's lanes).
+ const you=parseLanes(p.get('you')),them=parseLanes(p.get('them'));saveJson('lbl:laneHints',{you,them,at:Date.now()});
  const d=loadEnemy();if(!d.you.some(Boolean)&&!d.enemies.some(Boolean))return true;
  const me=d.live&&d.live.youIdx>=0?d.you[d.live.youIdx]:'';d.you=placeHinted(d.you.filter(Boolean),you,[]);d.enemies=placeHinted(d.enemies.filter(Boolean),them,Object.keys(them).filter(k=>them[k]==='jungle'));
  if(d.live)d.live.youIdx=me?d.you.indexOf(me):-1;saveJson('lbl:enemyTeam',d);enemyResult=null;
@@ -1732,7 +1733,8 @@ function companionPlan(q){const K=window.LabChampKeys||{},byPortrait={};for(cons
  const row=rows[role]&&rows[role].runes&&rows[role].runes.length?rows[role]:Object.values(rows).filter(r=>r&&r.runes&&r.runes.length).sort((a,b)=>b.games-a.games)[0];
  let runes=null;const m=row&&/^(\d+):([\d,]+)\|(\d+):([\d,]+)\|([\d,]+)$/.exec(row.runes[0][0]);
  if(m){const perks=[...m[2].split(','),...m[4].split(','),...m[5].split(',')].map(Number);if(perks.length===9)runes={primary:+m[1],sub:+m[3],perks};}
- return {champion:Number(q.champion),name:C.name,role,items,why:slots.map(x=>`${x.name}: ${x.why}`),runes,basedOnEnemies:!!(plan&&plan.basedOnEnemies)};}
+ const sr=rows[role]&&rows[role].spells&&rows[role].spells[0],spells=sr?String(sr[0]).split(',').map(Number).filter(n=>n>0):[];
+ return {champion:Number(q.champion),name:C.name,role,items,why:slots.map(x=>`${x.name}: ${x.why}`),runes,spells:spells.length===2?spells:[],basedOnEnemies:!!(plan&&plan.basedOnEnemies)};}
 // After you lock in: #team=1&role=top&me=86&allies=mid:103,jungle:64&enemies=122,238 opens Enemy team with your
 // team in its positions and theirs as far as it is known (positions guessed), and runs it: threats and each lane's plan.
 // ---- Shared team plan: one link with both teams by lane, for premade friends (no account, no server). ----

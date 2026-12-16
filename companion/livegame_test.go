@@ -72,3 +72,24 @@ func TestFlexURL(t *testing.T) {
 		t.Fatal("not in this game")
 	}
 }
+
+// Started in the middle of a game: positions empty. Smite and the support item are clear signs;
+// a Soraka without the support item is not put in support.
+func TestLaneSignsMidGame(t *testing.T) {
+	ps := []livePlayer{
+		{RawChampionName: "game_character_displayname_Tristana", Team: "ORDER", RiotID: "Me#EUW"},
+		{RawChampionName: "game_character_displayname_Soraka", Team: "CHAOS", Items: []gameItem{{ItemID: 3108}}},
+		{RawChampionName: "game_character_displayname_Leona", Team: "CHAOS", Items: []gameItem{{ItemID: 3867}}},
+		{RawChampionName: "game_character_displayname_Khazix", Team: "CHAOS"},
+	}
+	ps[3].Spells.Two.Raw = "GeneratedTip_SummonerSpell_SummonerSmite_Description"
+	you, them, ok := LaneHints(ps, "Me#EUW")
+	if !ok || len(you) != 0 || them["Leona"] != "support" || them["Khazix"] != "jungle" || them["Soraka"] != "" {
+		t.Fatal(you, them)
+	}
+	cs := &ChampSelect{Mine: 18, Role: "bot", Allies: []int{103, 64}, AllyRoles: []string{"mid", "bot"}}
+	got := AddSelect(map[string]string{"Garen": "top"}, cs)
+	if got["18"] != "bot" || got["103"] != "mid" || got["64"] != "" || got["Garen"] != "top" {
+		t.Fatal("champ select fills your team, one champion per lane", got)
+	}
+}

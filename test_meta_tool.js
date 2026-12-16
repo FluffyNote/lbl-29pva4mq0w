@@ -15,7 +15,7 @@ assert(!m.items.some(x=>x[0]===2003||x[0]===3340),'no potions or trinkets');
 assert.deepEqual(m.boots[0],[3047,100],'Armored Advance folds into Plated Steelcaps');
 assert(M.builds.Ahri.mid.boots.some(b=>b[0]===3020));assert(M.builds.Ahri.mid.boots.some(b=>b[0]===3006),'Gunmetal Greaves folds into Berserker');assert(!M.builds.Ahri.mid.items.some(i=>i[0]===3172));
 assert.deepEqual(m.vs.Darius,[1,1],'lane matchup counted');assert.deepEqual(M.builds.Darius.top.vs.Malphite,[1,0]);
-assert.deepEqual(m.runes[0],['8400:8437,8446,8444,8242|8000:9111,8014|5008,5008,5011',75,3],'most common rune page first');assert.equal(m.runes.length,2);
+assert.deepEqual(m.spells,[['4,12',75,3],['4,14',25,1]],'summoner spells as pairs');assert.deepEqual(m.runes[0],['8400:8437,8446,8444,8242|8000:9111,8014|5008,5008,5011',75,3],'most common rune page first');assert.equal(m.runes.length,2);
 const R=require(path.join(dir,'runes_catalog.js'));assert.equal(R.perks[8437].name,'Grasp of the Undying');assert.equal(R.styles[8400].name,'Resolve');assert.equal(R.shards[5011],'Health');
 // Running again does not count the same games twice.
 run();M=load();assert.equal(M.games,4);

@@ -15,8 +15,14 @@ func TestSpellsFor(t *testing.T) {
 	if s, _ := SpellsFor("jungle", [2]int{14, 4}); s != [2]int{11, 4} {
 		t.Fatal("Flash stays on F", s)
 	}
-	if s, _ := SpellsFor("bot", [2]int{4, 14}); s != [2]int{4, 7} {
-		t.Fatal(s)
+	if s, _ := SpellsFor("bot", [2]int{4, 14}); s != [2]int{4, 21} {
+		t.Fatal("ADCs take Barrier now", s)
+	}
+	if s, _ := SpellsFor("bot", [2]int{7, 4}, 21, 4); s != [2]int{21, 4} {
+		t.Fatal("the high-rank pair, Flash kept on F", s)
+	}
+	if s, _ := SpellsFor("top", [2]int{4, 14}, 12, 6); s != [2]int{12, 6} {
+		t.Fatal("a pair without Flash", s)
 	}
 	if _, ok := SpellsFor("", [2]int{4, 14}); ok {
 		t.Fatal("blind pick: leave spells alone")
