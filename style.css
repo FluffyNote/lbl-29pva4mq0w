@@ -444,3 +444,4 @@ body.simple .lab-grid{grid-template-columns:minmax(237px,320px) minmax(0,1fr)}
 .who-row button.on{border-color:var(--gold)}
 .who-row .roster-face{width:42px;height:42px}
 @media (max-width:550px){.toast{top:68px;bottom:auto;left:12px;right:12px;text-align:center}}
+.footer{flex-wrap:wrap}.footer .legal{flex-basis:100%;letter-spacing:0;line-height:1.5;max-width:900px}

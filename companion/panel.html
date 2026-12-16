@@ -47,6 +47,7 @@ label.sw input{width:20px;height:20px;flex:none;accent-color:#c8a85a}.champ{disp
 </div>
 <div class="card"><h2>More</h2><div class="row"><button class="btn" id="site">Open the website</button><button class="btn" id="phone">Use from my phone</button><button class="btn" id="report">Copy a report</button></div>
  <div class="msg" id="moreMsg"></div><p class="small">If something doesn't work, press <b>Copy a report</b> and paste it in a message. It shows what the app saw, without passwords.</p></div>
+<p style="color:#6f7b8e;font-size:11px;line-height:1.5;margin-top:24px">League Build Lab isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.</p>
 </main><script>let shareLink='';
 function reviewHtml(r,esc){if(!r)return '';const res=r.result==='Win'?'Win':r.result==='Lose'?'Loss':'';
  return `<div class="rv"><p class="rv-head"><b>${esc(r.champion)}</b> · ${res?res+' · ':''}${r.minutes} min · ${esc(r.kda)}</p><div class="rv-fix"><span>One thing to fix</span>${esc(r.fix)}</div><ul class="rv-lines">${(r.lines||[]).map(l=>`<li class="${l.good?'good':'bad'}">${esc(l.text)}</li>`).join('')}</ul></div>`;}

@@ -52,6 +52,7 @@ label.sw{display:flex;justify-content:space-between;align-items:center;padding:1
  <p class="small" id="impMsg"></p>
  <label class="sw"><span>Accept matches automatically</span><input type="checkbox" id="aa"></label>
 </div>
+<p style="color:#6f7b8e;font-size:11px;line-height:1.5;margin-top:24px">League Build Lab isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.</p>
 <script>
 const $=id=>document.getElementById(id);let champs={},ver='',st=null,chosen=0,query='',buzzed=false,busy=false,turnId=0,lastTop='',lastGrid='',errUntil=0;
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -117,8 +118,8 @@ async function fetchLo(){try{const r=await fetch('loadout',{cache:'no-store'});c
 async function loPost(path,body){if(loBusy)return;loBusy=true;loMsg='Working…';renderLo();
  try{const r=await fetch(path,{method:'POST',body:body?JSON.stringify(body):undefined});const b=await r.json();loMsg=b.error||b.ok||'';}catch(e){loMsg='Could not reach your PC.'}
  loBusy=false;await fetchLo();}
-function syncLo(){const s=st&&st.select,c=s?(s.mine||(s.action&&s.action.type==='pick'&&s.action.champion)||0):0;
- if(!s){$('lo').hidden=true;lo=null;loChamp=-1;ed=null;return}
+function syncLo(){const s=st&&st.select,c=s?((s.mine||(s.action&&s.action.type==='pick'&&s.action.champion)||0)+':'+(s.locked?1:0)):'';
+ if(!s){$('lo').hidden=true;lo=null;loChamp='';ed=null;return}
  if(c!==loChamp){loChamp=c;ed=null;loMsg='';fetchLo();}}
 function pageRow(p,own){const k=perk(p.perks[0]),sub=tree(p.sub);
  return `<div class="pg ${p.current?'cur':''}">${rimg(k)}${rimg(sub)}<div class="tx"><b>${esc(p.name)}</b><span>${esc(p.note||(p.current?'In use now':''))}</span></div>

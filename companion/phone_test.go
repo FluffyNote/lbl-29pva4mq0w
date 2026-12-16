@@ -286,15 +286,15 @@ func TestPhoneDemo(t *testing.T) {
 	d := &demoLCU{draft: os.Getenv("LBL_PHONE_DEMO") == "draft", acts: map[int]map[string]any{
 		5: {"id": 5, "actorCellId": 1, "type": "ban", "championId": 0},
 		9: {"id": 9, "actorCellId": 1, "type": "pick", "championId": 0}}, spells: [2]int{4, 12}, next: 2, current: 1, pages: []map[string]any{
-		{"id": int64(1), "name": "My Garen", "primaryStyleId": 8000, "subStyleId": 8400, "selectedPerkIds": []int{8010, 9111, 9104, 8299, 8444, 8451, 5008, 5008, 5011}, "isEditable": true},
+		{"id": int64(1), "name": "My Jinx", "primaryStyleId": 8000, "subStyleId": 8400, "selectedPerkIds": []int{8010, 9111, 9104, 8299, 8444, 8451, 5008, 5008, 5011}, "isEditable": true},
 		{"id": int64(2), "name": "Phase Rush", "primaryStyleId": 8200, "subStyleId": 8400, "selectedPerkIds": []int{8230, 8226, 8210, 8237, 8444, 8451, 5008, 5008, 5011}, "isEditable": true},
 	}}
 	lcu := httptest.NewTLSServer(d)
 	defer lcu.Close()
-	meta := RunePage{Name: "Garen Top", Primary: 8010 - 10, Sub: 8300, Perks: []int{8010, 9111, 9104, 8299, 8304, 8347, 5005, 5008, 5011}, Note: "High-rank Top, 40% of games"}
+	meta := RunePage{Name: "Jinx Bot", Primary: 8010 - 10, Sub: 8300, Perks: []int{8010, 9111, 9104, 8299, 8304, 8347, 5005, 5008, 5011}, Note: "High-rank Bot, 40% of games"}
 	p := &Phone{Token: strings.Repeat("0", 32), Client: func() *Client { return newClientURL(lcu.URL, "pw") }, Site: func() string { return "https://x.test/" },
 		Suggest: func(cs ChampSelect) []RunePage {
-			return []RunePage{{Name: "Garen Top", Primary: 8000, Sub: 8400, Perks: []int{8010, 9111, 9104, 8299, 8444, 8451, 5008, 5008, 5011}, Note: "Picked for this draft"}, meta}
+			return []RunePage{{Name: "Jinx Bot", Primary: 8000, Sub: 8400, Perks: []int{8010, 9111, 9104, 8299, 8444, 8451, 5008, 5008, 5011}, Note: "Picked for this draft"}, meta}
 		},
 		Items: func(cs ChampSelect) (string, error) { return "Item set added: open the shop in game to see it.", nil }}
 	http.ListenAndServe("127.0.0.1:47899", p)

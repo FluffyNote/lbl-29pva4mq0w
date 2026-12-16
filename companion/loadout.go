@@ -44,11 +44,20 @@ type Loadout struct {
 var spellChoices = map[int]bool{1: true, 3: true, 4: true, 6: true, 7: true, 11: true, 12: true, 13: true, 14: true, 21: true, 32: true}
 
 func champSelectNow(c *Client) (ChampSelect, error) {
-	var s csSession
-	if err := c.get("/lol-champ-select/v1/session", &s); err != nil {
+	var raw json.RawMessage
+	if err := c.get("/lol-champ-select/v1/session", &raw); err != nil {
 		return ChampSelect{}, errors.New("this works in champ select")
 	}
+	var s fullSession
+	_ = json.Unmarshal(raw, &s)
 	cs := s.view()
+	turn, mine, _ := s.myTurn(raw)
+	if cs.Mine == 0 {
+		cs.Mine = mine // your pick action's champion (hovered or locked)
+	}
+	if cs.Mine == 0 && turn != nil && turn.Type == "pick" {
+		cs.Mine = turn.Champion
+	}
 	if cs.Mine == 0 {
 		cs.Mine = cs.Hover
 	}
