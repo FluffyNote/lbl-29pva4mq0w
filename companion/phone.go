@@ -39,15 +39,20 @@ type Phone struct {
 	Token  string
 	Client func() *Client // the League client right now, or nil
 	Site   func() string
+	// Optional: the app's choices (import automatically, accept automatically) and its actions.
+	Settings func() (autoImport, autoAccept bool)
+	Do       func(what string, on bool) (string, error)
 }
 
 // PhoneState is what the phone page shows.
 type PhoneState struct {
-	Connected bool         `json:"connected"`
-	Phase     string       `json:"phase"`
-	Ready     *ReadyState  `json:"ready,omitempty"`
-	Select    *SelectState `json:"select,omitempty"`
-	Suggest   string       `json:"suggest,omitempty"` // site link with the draft so far
+	Connected  bool         `json:"connected"`
+	Phase      string       `json:"phase"`
+	Ready      *ReadyState  `json:"ready,omitempty"`
+	Select     *SelectState `json:"select,omitempty"`
+	Suggest    string       `json:"suggest,omitempty"` // site link with the draft so far
+	AutoImport bool         `json:"autoImport"`
+	AutoAccept bool         `json:"autoAccept"`
 }
 
 type ReadyState struct {
@@ -124,6 +129,9 @@ func (p *Phone) state() PhoneState {
 		return PhoneState{}
 	}
 	st := PhoneState{Connected: true}
+	if p.Settings != nil {
+		st.AutoImport, st.AutoAccept = p.Settings()
+	}
 	st.Phase, _ = c.Phase()
 	switch st.Phase {
 	case "ReadyCheck":
@@ -155,7 +163,11 @@ func (p *Phone) state() PhoneState {
 			_ = c.get(path, &sel.Choices)
 		}
 		st.Select = sel
-		st.Suggest = PickURL(p.Site(), v)
+		if v.Ready() {
+			st.Suggest = TeamURL(p.Site(), v)
+		} else {
+			st.Suggest = PickURL(p.Site(), v)
+		}
 	}
 	return st
 }
@@ -233,6 +245,24 @@ func (p *Phone) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case sub == "state" && r.Method == http.MethodGet:
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(p.state())
+	case r.Method == http.MethodPost && sub == "do" && p.Do != nil:
+		if o := r.Header.Get("Origin"); o != "" && o != "http://"+r.Host {
+			http.Error(w, "forbidden", http.StatusForbidden)
+			return
+		}
+		what := r.URL.Query().Get("what")
+		if what != "auto-import" && what != "auto-accept" && what != "import-now" {
+			http.NotFound(w, r)
+			return
+		}
+		msg, err := p.Do(what, r.URL.Query().Get("on") == "1")
+		w.Header().Set("Content-Type", "application/json")
+		if err != nil {
+			w.WriteHeader(http.StatusConflict)
+			json.NewEncoder(w).Encode(map[string]string{"error": err.Error()})
+			return
+		}
+		json.NewEncoder(w).Encode(map[string]string{"ok": msg})
 	case r.Method == http.MethodPost && (sub == "accept" || sub == "decline" || sub == "hover" || sub == "lock"):
 		// Only the page itself (same address) may press buttons.
 		if o := r.Header.Get("Origin"); o != "" && o != "http://"+r.Host {

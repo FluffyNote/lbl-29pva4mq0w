@@ -8,6 +8,7 @@ package main
 import (
 	_ "embed"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log"
@@ -45,6 +46,7 @@ type Settings struct {
 	Site             string   `json:"site,omitempty"` // only to point at a test copy of the site
 	PhoneOn          bool     `json:"phoneOn,omitempty"`
 	AutoImport       *bool    `json:"autoImport,omitempty"` // nil = on
+	AutoAccept       bool     `json:"autoAccept,omitempty"`
 	PhoneToken       string   `json:"phoneToken,omitempty"`
 }
 
@@ -55,7 +57,7 @@ var (
 	settings     = Settings{AutoOpen: true, StartWithWindows: true}
 	current      Account
 	currentPhase string
-	version      = "0.5.0" // set from the release tag when built by the workflow
+	version      = "0.6.0" // set from the release tag when built by the workflow
 	mutex        windows.Handle
 	hub          = NewHub()
 	liveClient   *Client
@@ -76,8 +78,10 @@ var (
 func planFor(cs ChampSelect) (SitePlan, bool) {
 	q := PlanRequest{Champion: cs.Mine, Role: cs.Role, Allies: cs.Allies, Enemies: cs.Enemies}
 	if p, ok := hub.AskPlan(q, 5*time.Second); ok {
+		log.Print("import: plan from the open site tab")
 		return p, true
 	}
+	log.Print("import: no site tab answered, using the site's high-rank builds")
 	if time.Since(metaFetched) > 6*time.Hour || metaCache[0] == "" {
 		m, err1 := fetchText(site() + "data/meta_builds.js")
 		k, err2 := fetchText(site() + "data/champion_keys.js")
@@ -89,17 +93,19 @@ func planFor(cs ChampSelect) (SitePlan, bool) {
 	return MetaPlan(metaCache[0], metaCache[1], cs.Mine, cs.Role)
 }
 
-func runImport(c *Client, cs ChampSelect) {
+func runImport(c *Client, cs ChampSelect) string {
+	log.Printf("import: champion %d, position %q", cs.Mine, cs.Role)
 	p, ok := planFor(cs)
 	if !ok {
 		log.Print("import: no plan for this champion")
-		return
+		return "No build found for this champion yet."
 	}
 	res := Import(c, p, cs, true)
 	mu.Lock()
 	lastImport = res.Summary()
 	mu.Unlock()
 	log.Print("import: " + res.Summary())
+	return res.Summary()
 }
 
 func loadSettings() {
@@ -156,7 +162,9 @@ func startPhone() {
 		settings.PhoneToken = NewPhoneToken()
 		saveSettings()
 	}
-	p := &Phone{Token: settings.PhoneToken, Site: site, Client: func() *Client { mu.Lock(); defer mu.Unlock(); return liveClient }}
+	p := &Phone{Token: settings.PhoneToken, Site: site, Client: func() *Client { mu.Lock(); defer mu.Unlock(); return liveClient },
+		Settings: func() (bool, bool) { mu.Lock(); defer mu.Unlock(); return autoImport(), settings.AutoAccept },
+		Do:       panelDo}
 	mu.Unlock()
 	go func() {
 		srv := &http.Server{Addr: fmt.Sprintf(":%d", phonePort), Handler: p, ReadHeaderTimeout: 5 * time.Second}
@@ -169,14 +177,107 @@ func startPhone() {
 	}()
 }
 
+func autoAcceptOn() bool {
+	mu.Lock()
+	defer mu.Unlock()
+	return settings.AutoAccept
+}
+
 func autoImportOn() bool {
 	mu.Lock()
 	defer mu.Unlock()
 	return autoImport()
 }
 
+// panelState is what the app's window shows.
+func panelState() PanelState {
+	mu.Lock()
+	defer mu.Unlock()
+	st := PanelState{Version: version, Phase: currentPhase, AutoImport: autoImport(), LastImport: lastImport, AutoPick: autoPick(),
+		AutoOpen: settings.AutoOpen, AutoAccept: settings.AutoAccept, Phone: settings.PhoneOn, League: "waiting"}
+	if liveClient != nil {
+		st.League = "starting"
+	}
+	if current.GameName != "" && liveClient != nil && currentPhase != "" {
+		st.League = "linked"
+		st.Account = current.RiotID()
+		if r := RegionLabel(current.Region); r != "" {
+			st.Account += " (" + r + ")"
+		}
+	}
+	if currentPick != nil {
+		st.Champion, st.Locked = currentPick.Chosen(), currentPick.Ready()
+	}
+	st.TabOpen = hub.Listening()
+	return st
+}
+
+// importNow imports for the champion you have chosen (locked or hovered), from the app window or the phone.
+func importNow() (string, error) {
+	mu.Lock()
+	c, cs := liveClient, currentPick
+	mu.Unlock()
+	if c == nil || cs == nil {
+		return "", errors.New("this works in champ select")
+	}
+	pick := *cs
+	if pick.Mine == 0 {
+		pick.Mine = pick.Hover
+	}
+	if pick.Mine == 0 {
+		return "", errors.New("choose a champion first")
+	}
+	return runImport(c, pick), nil
+}
+
+func panelDo(what string, on bool) (string, error) {
+	set := func(f func()) { mu.Lock(); f(); saveSettings(); mu.Unlock() }
+	switch what {
+	case "auto-import":
+		set(func() { settings.AutoImport = &on })
+		if on {
+			return "Runes, items and spells go in when you lock in.", nil
+		}
+		return "Nothing is imported until you press Import now.", nil
+	case "import-now":
+		return importNow()
+	case "auto-pick":
+		set(func() { settings.AutoPick = &on })
+	case "auto-open":
+		set(func() { settings.AutoOpen = on })
+	case "auto-accept":
+		set(func() { settings.AutoAccept = on })
+		if on {
+			return "Matches are accepted for you while this is on.", nil
+		}
+	case "open-site":
+		openURL(site())
+	case "phone":
+		set(func() { settings.PhoneOn = true })
+		startPhone()
+		time.Sleep(500 * time.Millisecond)
+		openURL(fmt.Sprintf("http://127.0.0.1:%d/pair", phonePort))
+		return "The QR code opened in your browser.", nil
+	default:
+		return "", errors.New("unknown")
+	}
+	return "Saved.", nil
+}
+
+func readLog() string {
+	b, _ := os.ReadFile(filepath.Join(installDir, "companion.log"))
+	if len(b) > 60000 {
+		b = b[len(b)-60000:]
+	}
+	return string(b)
+}
+
 func startHub() {
-	srv := &http.Server{Addr: hubAddr, Handler: hub, ReadHeaderTimeout: 5 * time.Second}
+	mux := http.NewServeMux()
+	mux.Handle("/panel", &Panel{State: panelState, Do: panelDo, Log: readLog})
+	mux.Handle("/panel/", &Panel{State: panelState, Do: panelDo, Log: readLog})
+	mux.Handle("/", hub)
+	srv := &http.Server{Addr: hubAddr, Handler: mux, ReadHeaderTimeout: 5 * time.Second}
 	if err := srv.ListenAndServe(); err != nil {
 		log.Printf("tab link off: %v", err) // port busy: links open new tabs as before
 	}
@@ -329,10 +430,10 @@ func main() {
 	if hasArg("--welcome") {
 		go messageBox("League Build Lab is installed.\n\n"+
 			"Open League and sign in. The first time, it links your Riot account by itself and opens My games on the site. "+
-			"In champ select, when it's your turn to pick, it shows picks that fit your team, beat the enemy team and win your lane. "+
-			"When you lock in, it imports a rune page, an item set and your summoner spells for that game. "+
+			"In champ select the site follows the draft: picks that fit your team, beat the enemy team and win your lane, then their threats and your plan once you lock in. "+
+			"When you lock in, it imports a rune page, an item set and your summoner spells (or press Import now in the app window). "+
 			"When a game's loading screen starts, it opens Find my game with both teams.\n\n"+
-			"It lives by the clock (click the ^ arrow). Right-click the icon for the menu.", windows.MB_ICONINFORMATION)
+			"It lives by the clock (click the ^ arrow). Click the icon for the app window, right-click for the menu.", windows.MB_ICONINFORMATION)
 	}
 	systray.Run(onReady, func() { log.Print("exit") })
 }
@@ -340,16 +441,19 @@ func main() {
 func onReady() {
 	systray.SetIcon(trayIcon)
 	systray.SetTooltip(appName + ": waiting for League")
+	panelURL := "http://" + hubAddr + "/panel"
+	systray.SetOnTapped(func() { openURL(panelURL) })
+	mWindow := systray.AddMenuItem("Open the app window (v"+version+")", "Choices, Import now and a report")
 	mStatus := systray.AddMenuItem("Waiting for League to open…", "")
 	mStatus.Disable()
-	mPick := systray.AddMenuItem("Suggest my pick", "Champ select: picks that fit your team, the enemy team and your lane")
+	mPick := systray.AddMenuItem("Show champ select on the site", "Picks that fit your team, the enemy team and your lane; after lock-in, their threats and your plan")
 	mGame := systray.AddMenuItem("Find my game", "Open the site with both teams from your current game")
 	mGames := systray.AddMenuItem("My last games", "Why did I lose? Your last 5 games")
 	mSite := systray.AddMenuItem("Open League Build Lab", "")
 	mPhone := systray.AddMenuItem("Use from my phone…", "Accept, ban and pick from your phone (same Wi-Fi)")
 	systray.AddSeparator()
-	mAutoPick := systray.AddMenuItemCheckbox("Suggest picks when it's my turn", "", autoPick())
-	mImport := systray.AddMenuItemCheckbox("Import runes, items and spells when I lock in", "", autoImport())
+	mAutoPick := systray.AddMenuItemCheckbox("Follow champ select on the site", "", autoPick())
+	mImport := systray.AddMenuItemCheckbox("Import runes, items and spells when I lock in (off: Import now in the app window)", "", autoImport())
 	mAuto := systray.AddMenuItemCheckbox("Open the site when a game starts", "", settings.AutoOpen)
 	mStart := systray.AddMenuItemCheckbox("Start with Windows", "", settings.StartWithWindows)
 	systray.AddSeparator()
@@ -375,6 +479,8 @@ func onReady() {
 
 	for {
 		select {
+		case <-mWindow.ClickedCh:
+			openURL(panelURL)
 		case <-mPick.ClickedCh:
 			mu.Lock()
 			cs := currentPick
@@ -382,7 +488,11 @@ func onReady() {
 			if cs == nil {
 				cs = &ChampSelect{}
 			}
-			openURL(PickURL(site(), *cs))
+			if cs.Ready() {
+				openURL(TeamURL(site(), *cs))
+			} else {
+				openURL(PickURL(site(), *cs))
+			}
 		case <-mAutoPick.ClickedCh:
 			mu.Lock()
 			on := !autoPick()
@@ -468,6 +578,7 @@ func watch(status *systray.MenuItem) {
 	var lock Lock
 	lastText := ""
 	imported := 0 // champion imported in this champ select
+	lastPhase, lastPickLog, accepted := "-", "", false
 	setStatus := func(text, tip string) {
 		if text != lastText {
 			status.SetTitle(text)
@@ -534,7 +645,7 @@ func watch(status *systray.MenuItem) {
 
 		if snap.Phase != "ChampSelect" {
 			imported = 0
-		} else if snap.Pick != nil && snap.Pick.Picked && snap.Pick.Mine > 0 && snap.Pick.Mine != imported && autoImportOn() {
+		} else if snap.Pick != nil && snap.Pick.Ready() && snap.Pick.Mine != imported && autoImportOn() {
 			imported = snap.Pick.Mine
 			mu.Lock()
 			lastImport = ""
@@ -542,7 +653,31 @@ func watch(status *systray.MenuItem) {
 			go runImport(client, *snap.Pick)
 		}
 
-		open, newly := d.Next(snap, auto, autoP)
+		if snap.Phase != lastPhase {
+			log.Printf("phase: %q", snap.Phase)
+			lastPhase = snap.Phase
+			accepted = false
+		}
+		if snap.Phase == "ReadyCheck" && !accepted && autoAcceptOn() {
+			var rc struct {
+				PlayerResponse string `json:"playerResponse"`
+			}
+			if client.get("/lol-matchmaking/v1/ready-check", &rc) == nil && rc.PlayerResponse == "None" {
+				accepted = true
+				err := client.send("POST", "/lol-matchmaking/v1/ready-check/accept", nil)
+				log.Printf("auto-accept: %v", err)
+			}
+		}
+		if snap.Pick != nil {
+			if sig := snap.Pick.Sig("log"); sig != lastPickLog {
+				lastPickLog = sig
+				log.Printf("champ select: position %q, my turn %v, locked %v, champion %d, %d allies, %d enemies", snap.Pick.Role, snap.Pick.MyTurn, snap.Pick.Ready(), snap.Pick.Chosen(), len(snap.Pick.Allies), len(snap.Pick.Enemies))
+			}
+		} else if snap.Phase == "ChampSelect" {
+			log.Print("champ select: could not read the session")
+		}
+
+		open, newly := d.Next(snap, auto, autoP, hub.Listening())
 		if newly {
 			mu.Lock()
 			key := snap.Account.PUUID
@@ -556,7 +691,11 @@ func watch(status *systray.MenuItem) {
 		}
 		switch open {
 		case "pick":
+			log.Print("site: suggested picks")
 			openAuto(PickURL(site(), *snap.Pick))
+		case "team":
+			log.Print("site: their team and your game plan")
+			openAuto(TeamURL(site(), *snap.Pick))
 		case "game", "games":
 			openAuto(SiteURL(site(), snap.Account, open))
 		}

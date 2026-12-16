@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>League Build Lab app</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:15px system-ui,-apple-system,"Segoe UI",sans-serif;background:#0b0f17;color:#e8edf5}
+main{max-width:560px;margin:0 auto;padding:28px 20px 40px}h1{font-size:14px;letter-spacing:.1em;color:#c8a85a;text-transform:uppercase;margin:0 0 4px}
+.ver{color:#7d8ba0;font-size:13px}.card{background:#121926;border:1px solid #1f2a3c;border-radius:14px;padding:16px;margin:14px 0}
+.card h2{font-size:13px;letter-spacing:.06em;color:#9aa7ba;text-transform:uppercase;margin:0 0 10px;font-weight:600}
+.status{font-size:18px;font-weight:600}.small{color:#9aa7ba;font-size:13px;line-height:1.45}
+.seg{display:flex;background:#0b0f17;border-radius:10px;padding:4px;gap:4px}.seg button{flex:1;border:0;border-radius:8px;padding:12px 8px;background:none;color:#c9d3e2;font:inherit;font-weight:600;cursor:pointer}
+.seg button.on{background:#c8a85a;color:#14110a}.btn{border:0;border-radius:10px;padding:12px 16px;font:inherit;font-weight:600;cursor:pointer;background:#1f2a3c;color:#e8edf5}
+.btn.primary{background:#c8a85a;color:#14110a}.btn:disabled{opacity:.4;cursor:default}.row{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px;align-items:center}
+label.sw{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-top:1px solid #1f2a3c;cursor:pointer}label.sw:first-of-type{border-top:0}
+label.sw input{width:20px;height:20px;flex:none;accent-color:#c8a85a}.champ{display:flex;align-items:center;gap:10px;margin-top:8px}.champ img{width:40px;height:40px;border-radius:8px}
+.msg{min-height:18px;color:#9fe0b4;font-size:13px;margin-top:8px}.msg.err{color:#ffb4a8}
+</style></head><body><main>
+<h1>League Build Lab</h1><div class="ver" id="ver">…</div>
+<div class="card"><h2>League</h2><div class="status" id="status">Checking…</div><div class="small" id="sub"></div><div id="champ"></div></div>
+<div class="card"><h2>Runes, items and spells</h2>
+ <div class="seg" role="radiogroup" aria-label="Import"><button id="modeAuto" role="radio" data-mode="1">Import when I lock in</button><button id="modeManual" role="radio" data-mode="0">Only when I press Import</button></div>
+ <div class="row"><button class="btn primary" id="importNow">Import now</button><span class="small" id="importHint"></span></div>
+ <div class="msg" id="importMsg"></div>
+ <p class="small">It adds a rune page and an item set named "LBL: …" and sets your summoner spells. It only ever replaces its own page and set.</p></div>
+<div class="card"><h2>Automatic help</h2>
+ <label class="sw"><span>Follow champ select on the site<br><span class="small">Suggested picks while you choose, then their team's threats and each lane's plan once you lock in. Updates as everyone picks.</span></span><input type="checkbox" id="autoPick"></label>
+ <label class="sw"><span>Open Find my game when a game loads</span><input type="checkbox" id="autoOpen"></label>
+ <label class="sw"><span>Accept matches automatically<br><span class="small">Off unless you turn it on. You can also accept from your phone.</span></span><input type="checkbox" id="autoAccept"></label>
+</div>
+<div class="card"><h2>More</h2><div class="row"><button class="btn" id="site">Open the website</button><button class="btn" id="phone">Use from my phone</button><button class="btn" id="report">Copy a report</button></div>
+ <div class="msg" id="moreMsg"></div><p class="small">If something doesn't work, press <b>Copy a report</b> and paste it in a message. It shows what the app saw, without passwords.</p></div>
+</main><script>
+const $=id=>document.getElementById(id);let st=null,champs={},ver='';
+async function loadChamps(){try{ver=(await (await fetch('https://ddragon.leagueoflegends.com/api/versions.json')).json())[0];const d=await (await fetch(`https://ddragon.leagueoflegends.com/cdn/${ver}/data/en_US/champion.json`)).json();for(const c of Object.values(d.data))champs[c.key]={id:c.id,name:c.name};}catch(e){}render();}
+const PH={None:'Not in a game',Lobby:'In the lobby',Matchmaking:'In queue',ReadyCheck:'Match found',ChampSelect:'Champ select',GameStart:'Game starting',InProgress:'In game',WaitingForStats:'Game over',PreEndOfGame:'Game over',EndOfGame:'Game over'};
+async function act(what,on,msgEl){try{const r=await fetch(`/panel/do?what=${what}&on=${on?1:0}`,{method:'POST'});const b=await r.json();if(msgEl){msgEl.className='msg'+(b.error?' err':'');msgEl.textContent=b.error||b.ok||'';}}catch(e){if(msgEl){msgEl.className='msg err';msgEl.textContent='The app is not answering.';}}poll();}
+function render(){if(!st)return;$('ver').textContent='App version '+st.version+(st.tabOpen?' · a site tab is connected':'');
+ $('status').textContent=st.league==='linked'?(PH[st.phase]||st.phase||'Ready'):st.league==='starting'?'League is starting…':'Waiting for League to open';
+ $('sub').textContent=st.league==='linked'?'Linked: '+st.account:'Open League and sign in. Nothing to type.';
+ const c=st.champion&&champs[st.champion];$('champ').innerHTML=st.phase==='ChampSelect'&&st.champion?`<div class="champ">${c?`<img src="https://ddragon.leagueoflegends.com/cdn/${ver}/img/champion/${c.id}.png" alt="">`:''}<div><b>${c?c.name:'Your champion'}</b><div class="small">${st.locked?'Locked in':'Hovering'}</div></div></div>`:'';
+ $('modeAuto').classList.toggle('on',st.autoImport);$('modeManual').classList.toggle('on',!st.autoImport);$('modeAuto').setAttribute('aria-checked',st.autoImport);$('modeManual').setAttribute('aria-checked',!st.autoImport);
+ const can=st.phase==='ChampSelect'&&st.champion>0;$('importNow').disabled=!can;$('importHint').textContent=can?'':'Works in champ select once you choose a champion.';
+ if(st.lastImport&&!$('importMsg').textContent)$('importMsg').textContent=st.lastImport;
+ for(const k of ['autoPick','autoOpen','autoAccept'])if(document.activeElement!==$(k))$(k).checked=!!st[k];}
+async function poll(){try{st=await (await fetch('/panel/state',{cache:'no-store'})).json();}catch(e){st=null;$('status').textContent='The app is not running.';$('sub').textContent='Open League Build Lab from the Start menu.';}render();}
+$('modeAuto').onclick=()=>act('auto-import',1,$('importMsg'));$('modeManual').onclick=()=>act('auto-import',0,$('importMsg'));
+$('importNow').onclick=()=>{$('importMsg').className='msg';$('importMsg').textContent='Importing…';act('import-now',1,$('importMsg'));};
+for(const k of ['autoPick','autoOpen','autoAccept'])$(k).onchange=e=>act(k.replace(/[A-Z]/,m=>'-'+m.toLowerCase()),e.target.checked,$('moreMsg'));
+$('site').onclick=()=>act('open-site',1,null);$('phone').onclick=()=>act('phone',1,$('moreMsg'));
+$('report').onclick=async()=>{try{const log=await (await fetch('/panel/log')).text();const text=`League Build Lab report\n${JSON.stringify(st,null,1)}\n\n${log}`;await navigator.clipboard.writeText(text);$('moreMsg').className='msg';$('moreMsg').textContent='Copied. Paste it in a message.';}catch(e){$('moreMsg').className='msg err';$('moreMsg').textContent='Could not copy. Open the log instead: %LOCALAPPDATA%\\LeagueBuildLab\\companion.log';}};
+loadChamps();poll();setInterval(poll,1500);
+</script></body></html>

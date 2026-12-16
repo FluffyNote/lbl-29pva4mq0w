@@ -1682,7 +1682,7 @@ async function companionListen(){if(companionOn||LAB_FRAMED)return;if(location.p
  let on=false;try{on=localStorage.getItem('lbl:companion')==='1';}catch{}if(!on)return;companionOn=true;
  let after=0,fails=0;
  for(;;){try{const r=await fetch(`http://127.0.0.1:47811/wait?after=${after}`,{cache:'no-store',credentials:'omit',targetAddressSpace:'loopback'});const b=await r.json();fails=0;
-   const seq=Number(b&&b.seq)||0;if(after&&seq>after&&typeof b.hash==='string'&&/^#(me|pick)=/.test(b.hash))location.hash=b.hash;
+   const seq=Number(b&&b.seq)||0;if(after&&seq>after&&typeof b.hash==='string'&&/^#(me|pick|team)=/.test(b.hash))location.hash=b.hash;
    if(after&&seq>after&&b.plan&&b.req){let out=null;try{out=companionPlan(b.plan);}catch{}fetch(`http://127.0.0.1:47811/plan?req=${encodeURIComponent(b.req)}`,{method:'POST',body:JSON.stringify(out||{}),credentials:'omit',targetAddressSpace:'loopback'}).catch(()=>{});}
    if(seq)after=seq;}
   catch{fails++;await new Promise(res=>setTimeout(res,Math.min(60000,2000*fails)));}}}
@@ -1700,8 +1700,20 @@ function companionPlan(q){const K=window.LabChampKeys||{},byPortrait={};for(cons
  let runes=null;const m=row&&/^(\d+):([\d,]+)\|(\d+):([\d,]+)\|([\d,]+)$/.exec(row.runes[0][0]);
  if(m){const perks=[...m[2].split(','),...m[4].split(','),...m[5].split(',')].map(Number);if(perks.length===9)runes={primary:+m[1],sub:+m[3],perks};}
  return {champion:Number(q.champion),name:C.name,role,items,why:slots.map(x=>`${x.name}: ${x.why}`),runes,basedOnEnemies:!!(plan&&plan.basedOnEnemies)};}
-function openFromCompanion(){const h=location.hash;if(h.startsWith('#pick=')||h.startsWith('#me=')){try{localStorage.setItem('lbl:companion','1');}catch{}setTimeout(companionListen,0);}
- if(h.startsWith('#pick='))return openPickFromCompanion(h);if(!h.startsWith('#me='))return false;
+// After you lock in: #team=1&role=top&me=86&allies=mid:103,jungle:64&enemies=122,238 opens Enemy team with your
+// team in its positions and theirs as far as it is known (positions guessed), and runs it: threats and each lane's plan.
+function openTeamFromCompanion(h){let p;try{p=new URLSearchParams(h.slice(1));}catch{return false;}
+ try{history.replaceState(null,'',location.pathname+location.search);}catch{}
+ const K=window.LabChampKeys||{},byPortrait={};for(const c of E.ROSTER_LIST)byPortrait[c.portrait]=c.id;const idOf=k=>byPortrait[K[String(k).trim()]]||'';
+ const you=['','','','',''],role=String(p.get('role')||''),me=idOf(p.get('me')||'');
+ if(me&&LANES5.includes(role))you[LANES5.indexOf(role)]=me;
+ const loose=[];for(const x of String(p.get('allies')||'').split(',')){const [r,k]=x.includes(':')?x.split(':'):['',x];const id=idOf(k);if(!id)continue;const i=LANES5.indexOf(r);if(i>=0&&!you[i])you[i]=id;else loose.push(id);}
+ if(me&&!you.includes(me))loose.unshift(me);for(const id of loose){const i=you.indexOf('');if(i>=0)you[i]=id;}
+ const foes=String(p.get('enemies')||'').split(',').map(idOf).filter(Boolean).slice(0,5);
+ const d=loadEnemy();d.you=you;d.enemies=window.LabDraft?window.LabDraft.assignPositions(foes,[]):[...foes,...Array(5-foes.length).fill('')];d.live={players:{},youIdx:me?you.indexOf(me):-1};
+ saveJson('lbl:enemyTeam',d);enemyResult=null;try{localStorage.setItem('lbl:draftMode','enemy');}catch{}navigate('draft');if(foes.length)runEnemy();return true;}
+function openFromCompanion(){const h=location.hash;if(h.startsWith('#pick=')||h.startsWith('#me=')||h.startsWith('#team=')){try{localStorage.setItem('lbl:companion','1');}catch{}setTimeout(companionListen,0);}
+ if(h.startsWith('#pick='))return openPickFromCompanion(h);if(h.startsWith('#team='))return openTeamFromCompanion(h);if(!h.startsWith('#me='))return false;
  let p;try{p=new URLSearchParams(h.slice(1));}catch{return false;}
  const id=String(p.get('me')||'').trim(),region=String(p.get('region')||'').toLowerCase();
  try{history.replaceState(null,'',location.pathname+location.search);}catch{}

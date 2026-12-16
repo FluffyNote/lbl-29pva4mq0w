@@ -26,38 +26,40 @@ func TestDecider(t *testing.T) {
 		{Snapshot{Connected: true, Account: acc, Phase: "InProgress", GameID: 3}, true, "game", false, "next game"},
 	}
 	for _, st := range steps {
-		got, nl := d.Next(st.s, st.auto, true)
+		got, nl := d.Next(st.s, st.auto, true, false)
 		if got != st.want || nl != st.newLink {
 			t.Errorf("%s: got %q,%v want %q,%v", st.why, got, nl, st.want, st.newLink)
 		}
 	}
 	// Opening the companion mid-game with a new account: go straight to the game, and count it as linked.
 	d2 := &Decider{}
-	if got, nl := d2.Next(Snapshot{Connected: true, Account: acc, Phase: "InProgress", GameID: 9}, false, true); got != "game" || !nl {
+	if got, nl := d2.Next(Snapshot{Connected: true, Account: acc, Phase: "InProgress", GameID: 9}, false, true, false); got != "game" || !nl {
 		t.Errorf("mid-game first link: got %q,%v", got, nl)
 	}
 }
 
-func TestDeciderPick(t *testing.T) {
+func TestDeciderChampSelect(t *testing.T) {
 	acc := Account{GameName: "Fluffy", TagLine: "TR1", PUUID: "p1"}
 	d := &Decider{Linked: map[string]bool{"p1": true}}
-	cs := func(turn bool) Snapshot {
-		return Snapshot{Connected: true, Account: acc, Phase: "ChampSelect", Pick: &ChampSelect{MyTurn: turn, Enemies: []int{122}}}
+	cs := func(en []int, mine int, done bool) Snapshot {
+		return Snapshot{Connected: true, Account: acc, Phase: "ChampSelect", Pick: &ChampSelect{Enemies: en, Mine: mine, Picked: done, HasPick: true}}
 	}
 	for i, st := range []struct {
-		s    Snapshot
-		auto bool
-		want string
+		s         Snapshot
+		auto      bool
+		listening bool
+		want      string
 	}{
-		{cs(false), true, ""},    // others picking
-		{cs(true), true, "pick"}, // your turn: counter picks
-		{cs(true), true, ""},     // once per champ select
-		{Snapshot{Connected: true, Account: acc, Phase: "Lobby"}, true, ""}, // dodge: back to lobby
-		{cs(true), false, ""}, // next champ select, setting off
-		{Snapshot{Connected: true, Account: acc, Phase: "Lobby"}, true, ""},
-		{cs(true), true, "pick"}, // and on again
+		{cs(nil, 0, false), true, false, "pick"},               // champ select starts: open the site once, whatever the pick order
+		{cs([]int{122}, 0, false), true, false, ""},            // no tab listening: don't open more tabs
+		{cs([]int{122, 238}, 0, false), true, true, "pick"},    // tab listening: each pick updates it
+		{cs([]int{122, 238}, 0, false), true, true, ""},        // nothing changed
+		{cs([]int{122, 238}, 86, true), true, true, "team"},    // locked in: their team and your plan
+		{cs([]int{122, 238, 8}, 86, true), true, true, "team"}, // and it keeps following
+		{Snapshot{Connected: true, Account: acc, Phase: "Lobby"}, true, true, ""},
+		{cs(nil, 0, false), false, true, ""}, // setting off
 	} {
-		if got, _ := d.Next(st.s, true, st.auto); got != st.want {
+		if got, _ := d.Next(st.s, true, st.auto, st.listening); got != st.want {
 			t.Errorf("step %d: got %q want %q", i, got, st.want)
 		}
 	}

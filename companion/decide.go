@@ -13,16 +13,19 @@ type Snapshot struct {
 
 // Decider remembers which game was already opened and which accounts were already linked.
 type Decider struct {
-	LastGame int64
-	pickDone bool            // counter picks already opened in this champ select
-	Linked   map[string]bool // PUUIDs that have had their first "linked" page
+	LastGame   int64
+	lastDraft  string          // the champ select as last sent to the site
+	draftShown bool            // the site was opened for this champ select
+	Linked     map[string]bool // PUUIDs that have had their first "linked" page
 }
 
-// Next says what to open now: "game" (Find my game), "pick" (counter picks, once per champ
-// select, when your pick turn starts), "games" (My games, the first time an account is seen,
-// so the site remembers the Riot ID), or "" (nothing).
+// Next says what to open now: "game" (Find my game), "pick" (suggested picks for the draft so far),
+// "team" (after you lock in: their team's threats and each lane's plan), "games" (My games, the first
+// time an account is seen, so the site remembers the Riot ID), or "" (nothing).
+// In champ select the site follows the draft for everyone, whatever the pick order: it opens once,
+// and while a site tab is listening each change (a pick, a hover, your lock-in) updates that tab.
 // newlyLinked is true when an account was seen for the first time (to save it).
-func (d *Decider) Next(s Snapshot, autoOpen, autoPick bool) (open string, newlyLinked bool) {
+func (d *Decider) Next(s Snapshot, autoOpen, autoPick, listening bool) (open string, newlyLinked bool) {
 	if !s.Connected || s.Account.GameName == "" {
 		return "", false
 	}
@@ -38,11 +41,19 @@ func (d *Decider) Next(s Snapshot, autoOpen, autoPick bool) (open string, newlyL
 		d.Linked[key] = true
 	}
 	if s.Phase != "ChampSelect" {
-		d.pickDone = false
-	} else if s.Pick != nil && s.Pick.MyTurn && !d.pickDone {
-		d.pickDone = true
-		if autoPick {
-			return "pick", first
+		d.lastDraft, d.draftShown = "", false
+	} else if s.Pick != nil && autoPick {
+		kind := "pick"
+		if s.Pick.Ready() {
+			kind = "team"
+		}
+		sig := s.Pick.Sig(kind)
+		if sig != d.lastDraft {
+			d.lastDraft = sig
+			if listening || !d.draftShown {
+				d.draftShown = true
+				return kind, first
+			}
 		}
 	}
 	if s.Phase == "InProgress" && s.GameID != 0 && s.GameID != d.LastGame {

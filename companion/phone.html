@@ -18,10 +18,20 @@ input{width:100%;padding:12px;border-radius:10px;border:1px solid #2a3242;backgr
 .grid button img{width:100%;aspect-ratio:1;border-radius:8px;display:block}.grid button.on{border-color:#c8a85a}
 a.suggest{display:block;text-align:center;background:#1d2636;color:#e8edf5;border-radius:12px;padding:14px;text-decoration:none;margin:10px 0;font-weight:600}
 .err{color:#ffb4a8;min-height:20px}
+#opts{margin-top:18px;border-top:1px solid #1f2a3c;padding-top:14px}.seg{display:flex;background:#111723;border-radius:10px;padding:4px;gap:4px}
+.seg button{flex:1;border:0;border-radius:8px;padding:12px 6px;background:none;color:#c9d3e2;font:inherit;font-size:14px;font-weight:600}.seg button.on{background:#c8a85a;color:#14110a}
+.big.imp{background:#1f2a3c;color:#e8edf5;font-size:16px;padding:14px}.big.imp:disabled{opacity:.4}
+label.sw{display:flex;justify-content:space-between;align-items:center;padding:12px 0}label.sw input{width:22px;height:22px;flex:none;accent-color:#c8a85a}
 </style></head><body>
 <h1>League Build Lab</h1>
 <div id="app"><p class="status">Connecting to your PC…</p></div>
 <p class="err" id="err"></p>
+<div id="opts" hidden>
+ <div class="seg"><button id="mAuto">Import at lock-in</button><button id="mManual">Only when I press</button></div>
+ <button class="big imp" id="impNow">Import runes, items and spells now</button>
+ <p class="small" id="impMsg"></p>
+ <label class="sw"><span>Accept matches automatically</span><input type="checkbox" id="aa"></label>
+</div>
 <script>
 const $=id=>document.getElementById(id);let champs={},ver='',st=null,chosen=0,query='',buzzed=false,busy=false;
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -34,7 +44,13 @@ const nameOf=k=>champs[k]?champs[k].name:'Champion '+k;
 async function act(what,champion){if(busy)return;busy=true;$('err').textContent='';
  try{const r=await fetch(`${what}?champion=${champion||0}`,{method:'POST'});const b=await r.json();if(b.error)$('err').textContent=b.error;}catch(e){$('err').textContent='Could not reach your PC.';}
  busy=false;poll(true);}
-function render(){const a=$('app');if(!st){return}
+async function setOpt(what,on){try{const r=await fetch(`do?what=${what}&on=${on?1:0}`,{method:'POST'});const b=await r.json();$('impMsg').textContent=b.error||b.ok||'';}catch(e){$('impMsg').textContent='Could not reach your PC.';}poll(true);}
+function renderOpts(){const o=$('opts');if(!st||!st.connected){o.hidden=true;return}o.hidden=false;
+ $('mAuto').classList.toggle('on',st.autoImport);$('mManual').classList.toggle('on',!st.autoImport);
+ const s=st.select;$('impNow').disabled=!(s&&(s.mine||(s.action&&s.action.type==='pick'&&s.action.champion)));if(document.activeElement!==$('aa'))$('aa').checked=!!st.autoAccept;}
+$('mAuto').onclick=()=>setOpt('auto-import',1);$('mManual').onclick=()=>setOpt('auto-import',0);
+$('impNow').onclick=()=>{$('impMsg').textContent='Importing…';setOpt('import-now',1);};$('aa').onchange=e=>setOpt('auto-accept',e.target.checked);
+function render(){renderOpts();const a=$('app');if(!st){return}
  if(!st.connected){a.innerHTML='<p class="status">Waiting for League to open on your PC…</p>';return}
  if(st.ready&&st.ready.state==='InProgress'){if(!buzzed&&navigator.vibrate)navigator.vibrate([300,150,300]);buzzed=true;
   const r=st.ready.response;a.innerHTML=r==='Accepted'?'<p class="status">Accepted ✓</p><p class="small">Waiting for the others…</p>':r==='Declined'?'<p class="status">Declined</p>':

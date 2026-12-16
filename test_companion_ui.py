@@ -103,3 +103,18 @@ with sync_playwright() as p:
     print('plan:',plan['items'],plan['runes'])
     ctx.close();b.close()
 print('test_companion_ui (import plan): ok')
+
+# After lock-in: #team=... opens Enemy team with your team in its positions and runs it.
+with sync_playwright() as p:
+    b=p.chromium.launch(headless=True,executable_path=(os.environ.get('CHROMIUM_PATH') or None),args=['--no-sandbox','--disable-gpu'])
+    ctx=b.new_context(viewport={'width':1280,'height':900},service_workers='block');pg=ctx.new_page();errors=[];pg.on('pageerror',lambda e:errors.append(str(e)))
+    pg.add_init_script("localStorage.setItem('lbl:mode','simple');localStorage.setItem('lbl:tour','1');")
+    pg.goto(URL+'#team=1&role=top&me=86&allies=mid:103,jungle:64,8&enemies=122,238,99999');pg.wait_for_function('!!window.__LAB_TEST__',timeout=30000)
+    pg.wait_for_function("document.getElementById('draftResults')&&!/Sizing up/.test(document.getElementById('draftResults').innerText)&&document.getElementById('draftResults').innerText.length>40",timeout=60000)
+    d=json.loads(pg.evaluate("localStorage.getItem('lbl:enemyTeam')"))
+    assert d['you'][0]=='garen' and d['you'][2]=='ahri' and d['you'][1]=='leesin' and 'vladimir' in d['you'],d['you']
+    assert sorted([x for x in d['enemies'] if x])==['darius','zed'] and d['live']['youIdx']==0,d
+    assert pg.evaluate("localStorage.getItem('lbl:draftMode')")=='enemy' and pg.evaluate('location.hash')==''
+    assert not errors,errors
+    ctx.close();b.close()
+print('test_companion_ui (after lock-in): ok')

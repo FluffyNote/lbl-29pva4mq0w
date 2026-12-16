@@ -210,14 +210,17 @@ func RegionLabel(code string) string {
 
 // ChampSelect is what the client shows during champ select.
 type ChampSelect struct {
-	ID      int64  // changes each champ select (the game id, or a timer-based stand-in)
-	Role    string // the site's position (top, jungle, mid, bot, support), or "" in blind pick
-	Allies  []int  // teammates' champions, locked or hovered (Riot champion ids), not yours
-	Enemies []int  // enemy champions shown so far
-	MyTurn  bool   // your pick is in progress right now
-	Picked  bool   // you have locked in
-	Mine    int    // your champion (Riot id), once chosen
-	Spells  [2]int // your summoner spells (D, F)
+	ID        int64    // changes each champ select (the game id, or a timer-based stand-in)
+	Role      string   // the site's position (top, jungle, mid, bot, support), or "" in blind pick
+	Allies    []int    // teammates' champions, locked or hovered (Riot champion ids), not yours
+	AllyRoles []string // each teammate's position (same order as Allies), "" when unknown
+	Enemies   []int    // enemy champions shown so far
+	MyTurn    bool     // your pick is in progress right now
+	Picked    bool     // you have locked in
+	Mine      int      // your champion (Riot id), once chosen
+	Hover     int      // the champion you are hovering (before lock-in)
+	HasPick   bool     // there is a pick action for you (false in ARAM and similar modes)
+	Spells    [2]int   // your summoner spells (D, F)
 }
 
 type csSession struct {
@@ -255,13 +258,14 @@ func (s csSession) view() ChampSelect {
 	for _, m := range s.MyTeam {
 		if m.CellID == s.LocalPlayerCellID {
 			cs.Role = map[string]string{"top": "top", "jungle": "jungle", "middle": "mid", "bottom": "bot", "utility": "support"}[strings.ToLower(m.AssignedPosition)]
-			cs.Mine, cs.Spells = m.ChampionID, [2]int{m.Spell1ID, m.Spell2ID}
+			cs.Mine, cs.Hover, cs.Spells = m.ChampionID, m.PickIntent, [2]int{m.Spell1ID, m.Spell2ID}
 			continue
 		}
+		pos := map[string]string{"top": "top", "jungle": "jungle", "middle": "mid", "bottom": "bot", "utility": "support"}[strings.ToLower(m.AssignedPosition)]
 		if m.ChampionID > 0 {
-			cs.Allies = append(cs.Allies, m.ChampionID)
+			cs.Allies, cs.AllyRoles = append(cs.Allies, m.ChampionID), append(cs.AllyRoles, pos)
 		} else if m.PickIntent > 0 { // a premade's hover counts too, so picks fit the team you're building
-			cs.Allies = append(cs.Allies, m.PickIntent)
+			cs.Allies, cs.AllyRoles = append(cs.Allies, m.PickIntent), append(cs.AllyRoles, pos)
 		}
 	}
 	for _, t := range s.TheirTeam {
@@ -274,6 +278,7 @@ func (s csSession) view() ChampSelect {
 			if a.ActorCellID != s.LocalPlayerCellID || a.Type != "pick" {
 				continue
 			}
+			cs.HasPick = true
 			if a.IsInProgress && !a.Completed {
 				cs.MyTurn = true
 			}
@@ -303,6 +308,56 @@ func PickURL(site string, cs ChampSelect) string {
 	}
 	if len(cs.Enemies) > 0 {
 		parts = append(parts, "enemies="+join(cs.Enemies))
+	}
+	return strings.TrimRight(site, "/#") + "/#" + strings.Join(parts, "&")
+}
+
+// Ready says whether your champion is final, so its runes and items can go in.
+func (cs ChampSelect) Ready() bool { return cs.Mine > 0 && (cs.Picked || !cs.HasPick) }
+
+// Chosen is your champion, locked or hovered (0 if none yet).
+func (cs ChampSelect) Chosen() int {
+	if cs.Mine > 0 {
+		return cs.Mine
+	}
+	return cs.Hover
+}
+
+// Sig is what the site shows for this draft; when it changes, the site is updated.
+func (cs ChampSelect) Sig(kind string) string {
+	return fmt.Sprint(kind, cs.Role, cs.Allies, cs.AllyRoles, cs.Enemies, cs.Chosen())
+}
+
+// TeamURL opens Enemy team after you lock in: your team in its positions, theirs so far.
+func TeamURL(site string, cs ChampSelect) string {
+	parts := []string{"team=1"}
+	if cs.Role != "" {
+		parts = append(parts, "role="+cs.Role)
+	}
+	if cs.Mine > 0 {
+		parts = append(parts, "me="+strconv.Itoa(cs.Mine))
+	}
+	var al []string
+	for i, id := range cs.Allies {
+		r := ""
+		if i < len(cs.AllyRoles) {
+			r = cs.AllyRoles[i]
+		}
+		if r != "" {
+			al = append(al, r+":"+strconv.Itoa(id))
+		} else {
+			al = append(al, strconv.Itoa(id))
+		}
+	}
+	if len(al) > 0 {
+		parts = append(parts, "allies="+strings.Join(al, ","))
+	}
+	var en []string
+	for _, id := range cs.Enemies {
+		en = append(en, strconv.Itoa(id))
+	}
+	if len(en) > 0 {
+		parts = append(parts, "enemies="+strings.Join(en, ","))
 	}
 	return strings.TrimRight(site, "/#") + "/#" + strings.Join(parts, "&")
 }
