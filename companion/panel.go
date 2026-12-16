@@ -17,22 +17,23 @@ import (
 var panelPage string
 
 type PanelState struct {
-	Version    string `json:"version"`
-	League     string `json:"league"`     // waiting, starting, linked
-	Account    string `json:"account"`    // Name#TAG (REGION)
-	Phase      string `json:"phase"`      // the client's phase
-	Champion   int    `json:"champion"`   // your champion in champ select (locked or hovered)
-	Locked     bool   `json:"locked"`     // locked in
-	AutoImport bool   `json:"autoImport"` // true: at lock-in; false: only on Import now
-	LastImport string `json:"lastImport"`
-	AutoPick   bool   `json:"autoPick"`
-	AutoOpen   bool   `json:"autoOpen"`
-	AutoAccept bool   `json:"autoAccept"`
-	Phone      bool   `json:"phone"`
-	TabOpen    bool   `json:"tabOpen"`
-	Tips       []Tip  `json:"tips,omitempty"`
-	Share      string `json:"share,omitempty"` // link to this game's team plan
-	FirstRun   bool   `json:"firstRun"`
+	Version    string  `json:"version"`
+	League     string  `json:"league"`     // waiting, starting, linked
+	Account    string  `json:"account"`    // Name#TAG (REGION)
+	Phase      string  `json:"phase"`      // the client's phase
+	Champion   int     `json:"champion"`   // your champion in champ select (locked or hovered)
+	Locked     bool    `json:"locked"`     // locked in
+	AutoImport bool    `json:"autoImport"` // true: at lock-in; false: only on Import now
+	LastImport string  `json:"lastImport"`
+	AutoPick   bool    `json:"autoPick"`
+	AutoOpen   bool    `json:"autoOpen"`
+	AutoAccept bool    `json:"autoAccept"`
+	Phone      bool    `json:"phone"`
+	TabOpen    bool    `json:"tabOpen"`
+	Tips       []Tip   `json:"tips,omitempty"`
+	Share      string  `json:"share,omitempty"` // link to this game's team plan
+	Review     *Review `json:"review,omitempty"`
+	FirstRun   bool    `json:"firstRun"`
 }
 
 type Panel struct {

@@ -16,6 +16,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"syscall"
@@ -52,20 +53,21 @@ type Settings struct {
 }
 
 var (
-	installDir   = filepath.Join(os.Getenv("LOCALAPPDATA"), "LeagueBuildLab")
-	settingsPath = filepath.Join(installDir, "settings.json")
-	mu           sync.Mutex
-	settings     = Settings{AutoOpen: true, StartWithWindows: true}
-	current      Account
-	currentPhase string
-	version      = "0.9.0" // set from the release tag when built by the workflow
-	mutex        windows.Handle
-	hub          = NewHub()
-	liveClient   *Client
-	currentTips  []Tip
-	currentShare string // link to this game's team plan, for premade friends
-	phoneStarted bool
-	currentPick  *ChampSelect
+	installDir    = filepath.Join(os.Getenv("LOCALAPPDATA"), "LeagueBuildLab")
+	settingsPath  = filepath.Join(installDir, "settings.json")
+	mu            sync.Mutex
+	settings      = Settings{AutoOpen: true, StartWithWindows: true}
+	current       Account
+	currentPhase  string
+	version       = "0.10.0" // set from the release tag when built by the workflow
+	mutex         windows.Handle
+	hub           = NewHub()
+	liveClient    *Client
+	currentTips   []Tip
+	currentShare  string  // link to this game's team plan, for premade friends
+	currentReview *Review // the post-game check of your last game
+	phoneStarted  bool
+	currentPick   *ChampSelect
 )
 
 func autoPick() bool   { return settings.AutoPick == nil || *settings.AutoPick }
@@ -141,6 +143,61 @@ func suggestRunes(cs ChampSelect) []RunePage {
 	suggestMu.Lock()
 	suggestKey, suggestAt, suggestOut = key, time.Now(), out
 	suggestMu.Unlock()
+	return out
+}
+
+// postGame builds the post-game check once the game is over.
+func postGame(r *Recorder, cs *ChampSelect) {
+	var plan []int
+	if cs != nil && cs.Mine > 0 {
+		if p, ok := planFor(*cs); ok {
+			plan = p.Items
+		}
+	}
+	names := itemNames()
+	rv, ok := r.Review(plan, func(id int) string { return names[id] })
+	if !ok {
+		log.Print("post-game check: game too short or not on Summoner's Rift")
+		return
+	}
+	mu.Lock()
+	currentReview = &rv
+	mu.Unlock()
+	log.Printf("post-game check: %d lines", len(rv.Lines))
+}
+
+var (
+	itemNameCache map[int]string
+	itemNameMu    sync.Mutex
+)
+
+// itemNames is Riot's item names (Data Dragon), fetched once.
+func itemNames() map[int]string {
+	itemNameMu.Lock()
+	defer itemNameMu.Unlock()
+	if itemNameCache != nil {
+		return itemNameCache
+	}
+	out := map[int]string{}
+	vs, err := fetchText("https://ddragon.leagueoflegends.com/api/versions.json")
+	var versions []string
+	if err == nil && json.Unmarshal([]byte(vs), &versions) == nil && len(versions) > 0 {
+		if body, err := fetchText("https://ddragon.leagueoflegends.com/cdn/" + versions[0] + "/data/en_US/item.json"); err == nil {
+			var d struct {
+				Data map[string]struct {
+					Name string `json:"name"`
+				} `json:"data"`
+			}
+			if json.Unmarshal([]byte(body), &d) == nil {
+				for k, v := range d.Data {
+					if id, err := strconv.Atoi(k); err == nil {
+						out[id] = v.Name
+					}
+				}
+				itemNameCache = out
+			}
+		}
+	}
 	return out
 }
 
@@ -239,6 +296,7 @@ func startPhone() {
 		Settings: func() (bool, bool) { mu.Lock(); defer mu.Unlock(); return autoImport(), settings.AutoAccept },
 		Tips:     func() []Tip { mu.Lock(); defer mu.Unlock(); return currentTips },
 		Share:    func() string { mu.Lock(); defer mu.Unlock(); return currentShare },
+		Review:   func() *Review { mu.Lock(); defer mu.Unlock(); return currentReview },
 		Do:       panelDo, Suggest: suggestRunes, Items: importItemsOnly}
 	mu.Unlock()
 	go func() {
@@ -286,6 +344,7 @@ func panelState() PanelState {
 	st.TabOpen = hub.Listening()
 	st.Tips = currentTips
 	st.Share = currentShare
+	st.Review = currentReview
 	st.FirstRun = !settings.SeenGuide
 	if !settings.SeenGuide {
 		settings.SeenGuide = true
@@ -665,6 +724,7 @@ func watch(status *systray.MenuItem) {
 	var lastSelect *ChampSelect // your team's positions from the last champ select
 	sentLanes := ""             // the live-game lanes last sent to the site tab
 	var tipster *Tipster        // live tips for the current game
+	var recorder *Recorder      // your game, for the post-game check
 	setStatus := func(text, tip string) {
 		if text != lastText {
 			status.SetTitle(text)
@@ -741,6 +801,15 @@ func watch(status *systray.MenuItem) {
 
 		if snap.Phase != lastPhase {
 			log.Printf("phase: %q", snap.Phase)
+			if lastPhase == "InProgress" && recorder != nil && (snap.Phase == "WaitingForStats" || snap.Phase == "PreEndOfGame" || snap.Phase == "EndOfGame") {
+				go postGame(recorder, lastSelect)
+				recorder = nil
+			}
+			if snap.Phase == "ChampSelect" {
+				mu.Lock()
+				currentReview = nil
+				mu.Unlock()
+			}
 			if snap.Phase == "ChampSelect" || snap.Phase == "Lobby" || snap.Phase == "Matchmaking" {
 				lastSelect = nil
 			}
@@ -767,6 +836,9 @@ func watch(status *systray.MenuItem) {
 				if tipster == nil {
 					tipster = NewTipster()
 				}
+				if recorder == nil {
+					recorder = NewRecorder()
+				}
 				if tipster.Step(g) {
 					tips := append([]Tip(nil), tipster.Tips()...)
 					mu.Lock()
@@ -775,6 +847,7 @@ func watch(status *systray.MenuItem) {
 					hub.SetTips(tips)
 					log.Printf("tip: %s", tips[0].Key)
 				}
+				recorder.Step(g, tipster.Tips())
 				ps := make([]livePlayer, len(g.AllPlayers))
 				for i, p := range g.AllPlayers {
 					ps[i] = p.livePlayer

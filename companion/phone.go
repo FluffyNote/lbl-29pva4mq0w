@@ -42,7 +42,8 @@ type Phone struct {
 	// Optional: the app's choices (import automatically, accept automatically) and its actions.
 	Settings func() (autoImport, autoAccept bool)
 	Tips     func() []Tip
-	Share    func() string // link to this game's team plan, once the game runs
+	Share    func() string  // link to this game's team plan, once the game runs
+	Review   func() *Review // the post-game check of your last game
 	Do       func(what string, on bool) (string, error)
 	// Optional: suggested rune pages for this draft, and putting the suggested item set in.
 	Suggest func(cs ChampSelect) []RunePage
@@ -60,6 +61,7 @@ type PhoneState struct {
 	Tips       []Tip        `json:"tips,omitempty"`
 	AutoAccept bool         `json:"autoAccept"`
 	Share      string       `json:"share,omitempty"`
+	Review     *Review      `json:"review,omitempty"`
 }
 
 type ReadyState struct {
@@ -144,6 +146,9 @@ func (p *Phone) state() PhoneState {
 	}
 	if p.Share != nil {
 		st.Share = p.Share()
+	}
+	if p.Review != nil {
+		st.Review = p.Review()
 	}
 	st.Phase, _ = c.Phase()
 	switch st.Phase {

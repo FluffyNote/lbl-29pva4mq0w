@@ -15,6 +15,8 @@ label.sw input{width:20px;height:20px;flex:none;accent-color:#c8a85a}.champ{disp
 .msg{min-height:18px;color:#9fe0b4;font-size:13px;margin-top:8px}.msg.err{color:#ffb4a8}
 .guide summary{cursor:pointer;font-size:15px}.guide ol{padding-left:20px;margin:10px 0 0}.guide li{margin:6px 0}
 .tip{border-left:3px solid #5b7cff;background:#0e141f;border-radius:8px;padding:8px 10px;margin:6px 0}.tip.danger{border-color:#ff6b5a}.tip.chance{border-color:#3ddc84}.tip span{display:block;color:#7d8ba0;font-size:11px}
+.rv-head{margin:0 0 8px}.rv-fix{background:#2a2418;border:1px solid #6b5a33;border-radius:10px;padding:10px 12px;line-height:1.45}.rv-fix span{display:block;color:#c8a85a;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;margin-bottom:3px}
+.rv-lines{list-style:none;padding:0;margin:10px 0 0}.rv-lines li{padding:5px 0 5px 22px;position:relative;font-size:14px;line-height:1.4}.rv-lines li:before{position:absolute;left:0;font-weight:700}.rv-lines li.good:before{content:"✓";color:#3ddc84}.rv-lines li.bad:before{content:"✗";color:#ff8f80}
 </style></head><body><main>
 <h1>League Build Lab</h1><div class="ver" id="ver">…</div>
 <details class="card guide" id="guide"><summary><b>How it works</b> <span class="small">(1 minute read)</span></summary>
@@ -24,11 +26,13 @@ label.sw input{width:20px;height:20px;flex:none;accent-color:#c8a85a}.champ{disp
 <li><b>Runes, items and spells.</b> Choose below: put in automatically when you lock in, or only when you press <b>Import now</b>. It only ever replaces its own "LBL:" page and item set.</li>
 <li><b>Loading screen.</b> Find my game opens with both teams, each champion in its real lane.</li>
 <li><b>In game.</b> Live tips from what you can see in your game: level 6 spikes, finished items, who is dead, when to back. On the site tab and on your phone.</li>
+<li><b>After the game.</b> A short check of your game against the plan: deaths after a warning, farm, gold you held, items and vision, and the one thing to fix first.</li>
 <li><b>Playing with friends?</b> Once the game starts, <b>Copy the link for my team</b> appears here and on your phone: send it to your premade so everyone sees the same plan.</li>
 <li><b>Your phone.</b> Press <b>Use from my phone</b> and scan the code: accept, ban, pick and lock in from the phone, and change your runes, spells and item set before the game starts.</li>
 <li><b>Accept automatically.</b> A switch under Automatic help, off until you turn it on.</li>
 <li><b>Updates.</b> The app updates itself. Click the icon by the clock any time to come back here.</li></ol></details>
 <div class="card" id="shareCard" hidden><h2>Your team's plan</h2><p class="small">Playing with friends? Send them this link: everyone sees the same plan, lane by lane, and taps their own champion.</p><div class="row"><button class="btn" id="shareCopy">Copy the link for my team</button><a class="btn" id="shareOpen" target="_blank" rel="noopener">Open the plan</a></div><p class="small" id="shareMsg"></p></div>
+<div class="card" id="reviewCard" hidden><h2>Your last game</h2><div id="review"></div></div>
 <div class="card" id="tipsCard" hidden><h2>Live tips</h2><div id="tips"></div></div>
 <div class="card"><h2>League</h2><div class="status" id="status">Checking…</div><div class="small" id="sub"></div><div id="champ"></div></div>
 <div class="card"><h2>Runes, items and spells</h2>
@@ -44,13 +48,17 @@ label.sw input{width:20px;height:20px;flex:none;accent-color:#c8a85a}.champ{disp
 <div class="card"><h2>More</h2><div class="row"><button class="btn" id="site">Open the website</button><button class="btn" id="phone">Use from my phone</button><button class="btn" id="report">Copy a report</button></div>
  <div class="msg" id="moreMsg"></div><p class="small">If something doesn't work, press <b>Copy a report</b> and paste it in a message. It shows what the app saw, without passwords.</p></div>
 </main><script>let shareLink='';
+function reviewHtml(r,esc){if(!r)return '';const res=r.result==='Win'?'Win':r.result==='Lose'?'Loss':'';
+ return `<div class="rv"><p class="rv-head"><b>${esc(r.champion)}</b> · ${res?res+' · ':''}${r.minutes} min · ${esc(r.kda)}</p><div class="rv-fix"><span>One thing to fix</span>${esc(r.fix)}</div><ul class="rv-lines">${(r.lines||[]).map(l=>`<li class="${l.good?'good':'bad'}">${esc(l.text)}</li>`).join('')}</ul></div>`;}
+
 const $=id=>document.getElementById(id);let st=null,champs={},ver='';
 async function loadChamps(){try{ver=(await (await fetch('https://ddragon.leagueoflegends.com/api/versions.json')).json())[0];const d=await (await fetch(`https://ddragon.leagueoflegends.com/cdn/${ver}/data/en_US/champion.json`)).json();for(const c of Object.values(d.data))champs[c.key]={id:c.id,name:c.name};}catch(e){}render();}
 const PH={None:'Not in a game',Lobby:'In the lobby',Matchmaking:'In queue',ReadyCheck:'Match found',ChampSelect:'Champ select',GameStart:'Game starting',InProgress:'In game',WaitingForStats:'Game over',PreEndOfGame:'Game over',EndOfGame:'Game over'};
 async function act(what,on,msgEl){try{const r=await fetch(`/panel/do?what=${what}&on=${on?1:0}`,{method:'POST'});const b=await r.json();if(msgEl){msgEl.className='msg'+(b.error?' err':'');msgEl.textContent=b.error||b.ok||'';}}catch(e){if(msgEl){msgEl.className='msg err';msgEl.textContent='The app is not answering.';}}poll();}
 let guided=false;
 function render(){if(!st)return;if(!guided){guided=true;if(st.firstRun)$('guide').open=true;}
- $('shareCard').hidden=!st.share;if(st.share)$('shareOpen').href=st.share;shareLink=st.share||'';
+ $('reviewCard').hidden=!st.review||st.phase==='InProgress'||st.phase==='ChampSelect';$('review').innerHTML=reviewHtml(st.review,x=>String(x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])));
+ $('shareCard').hidden=!st.share||st.phase!=='InProgress';if(st.share)$('shareOpen').href=st.share;shareLink=st.share||'';
  const tips=st.tips||[];$('tipsCard').hidden=!(st.phase==='InProgress'&&tips.length);$('tips').innerHTML=tips.map(t=>`<div class="tip ${t.kind==='danger'||t.kind==='chance'?t.kind:''}"><span>${Math.floor(t.at/60)}:${String(Math.floor(t.at%60)).padStart(2,'0')}</span>${String(t.text).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))}</div>`).join('');$('ver').textContent='App version '+st.version+(st.tabOpen?' · a site tab is connected':'');
  $('status').textContent=st.league==='linked'?(PH[st.phase]||st.phase||'Ready'):st.league==='starting'?'League is starting…':'Waiting for League to open';
  $('sub').textContent=st.league==='linked'?'Linked: '+st.account:'Open League and sign in. Nothing to type.';

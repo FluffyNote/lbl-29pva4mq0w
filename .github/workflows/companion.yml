@@ -32,7 +32,8 @@ jobs:
       - name: Build LeagueBuildLab.exe
         run: |
           # On a companion-vX.Y.Z tag the app reports X.Y.Z (installed copies update to it); otherwise the version in the code.
-          VER=$(grep -o 'version      = "[0-9.]*"' app_windows.go | grep -o '[0-9.]*[0-9]')
+          VER=$(grep -oE '^\s*version\s+= "[0-9]+\.[0-9]+\.[0-9]+"' app_windows.go | grep -oE '[0-9]+\.[0-9]+\.[0-9]+')
+          test -n "$VER" || { echo "version not found in app_windows.go"; exit 1; }
           case "$GITHUB_REF_NAME" in companion-v*) VER=${GITHUB_REF_NAME#companion-v};; esac
           go run github.com/tc-hib/go-winres@v0.3.3 simply --icon app-icon.png --manifest gui --arch amd64 --product-name "League Build Lab" \
             --file-description "League Build Lab companion" --product-version "$VER" --file-version "$VER" --original-filename LeagueBuildLab.exe

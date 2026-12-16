@@ -30,6 +30,13 @@ type gamePlayer struct {
 	Level        int        `json:"level"`
 	IsDead       bool       `json:"isDead"`
 	Items        []gameItem `json:"items"`
+	Scores       struct {
+		Kills      int     `json:"kills"`
+		Deaths     int     `json:"deaths"`
+		Assists    int     `json:"assists"`
+		CreepScore int     `json:"creepScore"`
+		WardScore  float64 `json:"wardScore"`
+	} `json:"scores"`
 }
 
 type GameData struct {
@@ -44,6 +51,28 @@ type GameData struct {
 		GameTime float64 `json:"gameTime"`
 		GameMode string  `json:"gameMode"`
 	} `json:"gameData"`
+	Events struct {
+		Events []struct {
+			EventName string  `json:"EventName"`
+			EventTime float64 `json:"EventTime"`
+			Result    string  `json:"Result"`
+		} `json:"Events"`
+	} `json:"events"`
+}
+
+// me finds your own player in the game data.
+func (g GameData) me() *gamePlayer {
+	id := g.ActivePlayer.RiotID
+	if id == "" {
+		id = g.ActivePlayer.SummonerName
+	}
+	for i := range g.AllPlayers {
+		p := &g.AllPlayers[i]
+		if strings.EqualFold(p.RiotID, id) || strings.EqualFold(p.SummonerName, id) {
+			return p
+		}
+	}
+	return nil
 }
 
 func ParseGameData(b []byte) (GameData, error) {
@@ -95,17 +124,7 @@ func (t *Tipster) Step(g GameData) bool {
 		return false // Summoner's Rift only
 	}
 	now := g.GameData.GameTime
-	meID := g.ActivePlayer.RiotID
-	if meID == "" {
-		meID = g.ActivePlayer.SummonerName
-	}
-	var me *gamePlayer
-	for i := range g.AllPlayers {
-		p := &g.AllPlayers[i]
-		if strings.EqualFold(p.RiotID, meID) || strings.EqualFold(p.SummonerName, meID) {
-			me = p
-		}
-	}
+	me := g.me()
 	if me == nil {
 		return false
 	}

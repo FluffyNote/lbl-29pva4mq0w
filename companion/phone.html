@@ -37,6 +37,8 @@ label.sw{display:flex;justify-content:space-between;align-items:center;padding:1
 .row{display:flex;gap:6px;justify-content:center;margin:6px 0}.rn{background:none;border:2px solid transparent;border-radius:50%;padding:2px;width:52px;height:52px;opacity:.4}.rn.on{opacity:1;border-color:#c8a85a}.rn img{width:100%;height:100%}
 .row.key .rn{width:60px;height:60px}.sh{flex:1;background:#151c2a;border:2px solid transparent;border-radius:9px;padding:8px 4px;color:#c9d3e2;font-size:12px}.sh.on{border-color:#c8a85a;color:#fff}
 .desc{font-size:13px;color:#c9d3e2;min-height:18px;margin:6px 0}
+.rv-head{margin:0 0 8px}.rv-fix{background:#2a2418;border:1px solid #6b5a33;border-radius:10px;padding:10px 12px;line-height:1.45}.rv-fix span{display:block;color:#c8a85a;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;margin-bottom:3px}
+.rv-lines{list-style:none;padding:0;margin:10px 0 0}.rv-lines li{padding:5px 0 5px 22px;position:relative;font-size:14px;line-height:1.4}.rv-lines li:before{position:absolute;left:0;font-weight:700}.rv-lines li.good:before{content:"✓";color:#3ddc84}.rv-lines li.bad:before{content:"✗";color:#ff8f80}
 </style></head><body>
 <h1>League Build Lab</h1>
 <div id="app"><p class="status">Connecting to your PC…</p></div>
@@ -74,7 +76,7 @@ function render(){renderOpts();syncLo();const a=$('app');if(!st){return}
  buzzed=false;
  const tips=(st.tips||[]).map(t=>`<div class="tip ${esc(t.kind)}"><span>${Math.floor(t.at/60)}:${String(Math.floor(t.at%60)).padStart(2,'0')}</span>${esc(t.text)}</div>`).join('');
  if(st.phase==='InProgress'){a.innerHTML=`<p class="status">In game</p>${st.share?`<a class="suggest" href="${esc(st.share)}" target="_blank" rel="noopener">Share the plan with my team</a>`:''}${tips||'<p class="small">Tips from your game show here: level 6 spikes, finished items, who is dead, when to back. Only what you can already see in the game.</p>'}`;return}
- const s=st.select;if(!s){a.innerHTML=`<p class="status">${esc({None:'Not in a game',Lobby:'In the lobby',Matchmaking:'In queue…',InProgress:'In game',WaitingForStats:'Game over',EndOfGame:'Game over',GameStart:'Game starting'}[st.phase]||st.phase||'Ready')}</p><p class="small">This page follows your League client. When a match is found you can accept it here, then ban and pick.</p>`;chosen=0;return}
+ const s=st.select;if(!s){a.innerHTML=(st.review?`<p class="status">Your last game</p>${reviewHtml(st.review,esc)}`:'')+`<p class="status">${esc({None:'Not in a game',Lobby:'In the lobby',Matchmaking:'In queue…',InProgress:'In game',WaitingForStats:'Game over',EndOfGame:'Game over',GameStart:'Game starting'}[st.phase]||st.phase||'Ready')}</p><p class="small">This page follows your League client. When a match is found you can accept it here, then ban and pick.</p>`;chosen=0;return}
  const t=s.action,role={top:'Top',jungle:'Jungle',mid:'Mid',bot:'Bot',support:'Support'}[s.role]||'';
  let h=`<p class="status">Champ select${role?' · '+role:''} <span class="small">${s.timeLeft>0?s.timeLeft+'s':''}</span></p>`;
  h+=`<div class="small">Your team</div><div class="team">${(s.mine?[s.mine]:[]).concat(s.allies||[]).map(face).join('')||'<span class="small">No picks yet</span>'}</div>`;
@@ -147,6 +149,8 @@ function bindLo(){const el=$('lo'),on=(sel,f)=>el.querySelectorAll(sel).forEach(
  on('[data-sh]',b=>{const [i,id]=b.dataset.sh.split(':').map(Number);ed.shards[i]=id;renderLo()});
  on('[data-save]',()=>{const name=ed.name||nameOf(lo.champion);const body={name,primary:ed.primary,sub:ed.sub,perks:ed.perks.concat(ed.second,ed.shards)};ed=null;loPost('runes',body)});}
 function desc(id){renderLo();const r=perk(id),d=$('rdesc');if(d&&r)d.innerHTML='<b>'+esc(r.name)+'</b>: '+esc(String(r.shortDesc||'').replace(/<[^>]*>/g,''));}
+function reviewHtml(r,esc){if(!r)return '';const res=r.result==='Win'?'Win':r.result==='Lose'?'Loss':'';
+ return `<div class="rv"><p class="rv-head"><b>${esc(r.champion)}</b> · ${res?res+' · ':''}${r.minutes} min · ${esc(r.kda)}</p><div class="rv-fix"><span>One thing to fix</span>${esc(r.fix)}</div><ul class="rv-lines">${(r.lines||[]).map(l=>`<li class="${l.good?'good':'bad'}">${esc(l.text)}</li>`).join('')}</ul></div>`;}
 let timer=null;
 async function poll(once){try{const r=await fetch('state',{cache:'no-store'});st=await r.json();$('err').textContent='';}catch(e){$('err').textContent='Can’t reach your PC. Is it on, with the app running, on the same Wi-Fi?';}
  if(!(document.activeElement&&document.activeElement.id==='q'&&st&&st.select&&st.select.action))render();
