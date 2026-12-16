@@ -73,7 +73,7 @@ function render(){renderOpts();syncLo();const a=$('app');if(!st){return}
   `<p class="status">Match found!</p><p class="small">${Math.max(0,Math.round(12-st.ready.timer))} seconds left</p><button class="big accept" onclick="act('accept')">Accept</button><button class="big decline" onclick="act('decline')">Decline</button>`;return}
  buzzed=false;
  const tips=(st.tips||[]).map(t=>`<div class="tip ${esc(t.kind)}"><span>${Math.floor(t.at/60)}:${String(Math.floor(t.at%60)).padStart(2,'0')}</span>${esc(t.text)}</div>`).join('');
- if(st.phase==='InProgress'){a.innerHTML=`<p class="status">In game</p>${tips||'<p class="small">Tips from your game show here: level 6 spikes, finished items, who is dead, when to back. Only what you can already see in the game.</p>'}`;return}
+ if(st.phase==='InProgress'){a.innerHTML=`<p class="status">In game</p>${st.share?`<a class="suggest" href="${esc(st.share)}" target="_blank" rel="noopener">Share the plan with my team</a>`:''}${tips||'<p class="small">Tips from your game show here: level 6 spikes, finished items, who is dead, when to back. Only what you can already see in the game.</p>'}`;return}
  const s=st.select;if(!s){a.innerHTML=`<p class="status">${esc({None:'Not in a game',Lobby:'In the lobby',Matchmaking:'In queue…',InProgress:'In game',WaitingForStats:'Game over',EndOfGame:'Game over',GameStart:'Game starting'}[st.phase]||st.phase||'Ready')}</p><p class="small">This page follows your League client. When a match is found you can accept it here, then ban and pick.</p>`;chosen=0;return}
  const t=s.action,role={top:'Top',jungle:'Jungle',mid:'Mid',bot:'Bot',support:'Support'}[s.role]||'';
  let h=`<p class="status">Champ select${role?' · '+role:''} <span class="small">${s.timeLeft>0?s.timeLeft+'s':''}</span></p>`;

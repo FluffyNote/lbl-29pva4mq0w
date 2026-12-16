@@ -168,3 +168,30 @@ with sync_playwright() as p:
     assert not errors,errors
     ctx.close();b.close()
 print('test_companion_ui (live tips): ok')
+
+# Shared team plan: a #flex link (Riot ids or champion names, by lane) opens the same plan for a friend,
+# who taps their own champion; the share button rebuilds the same link.
+with sync_playwright() as p:
+    b=p.chromium.launch(headless=True,executable_path=(os.environ.get('CHROMIUM_PATH') or None),args=['--no-sandbox','--disable-gpu'])
+    ctx=b.new_context(viewport={'width':390,'height':844},service_workers='block');pg=ctx.new_page();errors=[];pg.on('pageerror',lambda e:errors.append(str(e)))
+    pg.add_init_script("localStorage.setItem('lbl:mode','simple');localStorage.setItem('lbl:tour','1');")
+    pg.add_init_script("navigator.share=async o=>{window.__shared=o};")
+    pg.goto(URL+'#flex=1&you=86.LeeSin.103.Tristana.412&them=Ezreal.121.Yasuo.Mel.99');pg.wait_for_function('!!window.__LAB_TEST__',timeout=30000)
+    pg.wait_for_selector('.who-am-i',timeout=30000)
+    d=json.loads(pg.evaluate("localStorage.getItem('lbl:enemyTeam')"))
+    assert d['you']==['garen','leesin','ahri','tristana','thresh'],d['you']
+    assert d['enemies']==['ezreal','khazix','yasuo','mel','lux'],d['enemies']
+    assert pg.evaluate('location.hash')=='','hash cleared'
+    assert 'Which one are you' in pg.inner_text('.who-am-i')
+    assert pg.locator('.lane-row').count()==5
+    t=pg.inner_text('.enemy-sum');assert 'Mel Bot' in t.replace('\n',' ') or 'Mel\nBot' in t,'their champions keep the lanes from the link'
+    pg.click('.who-row button[data-i="3"]');pg.wait_for_function("document.querySelector('.who-am-i')&&document.querySelector('.who-am-i').textContent.includes('You play Tristana')",timeout=30000)
+    pg.wait_for_selector('text=Counter picks for your lane',timeout=30000)
+    pg.click('[data-action="team-share"]');pg.wait_for_function('!!window.__shared',timeout=10000)
+    u=pg.evaluate('window.__shared.url')
+    assert u.split('#',1)[1]=='flex=1&you=86.64.103.18.412&them=81.121.157.800.99',u
+    assert pg.evaluate("document.documentElement.scrollWidth<=window.innerWidth+1")
+    pg.screenshot(path='/tmp/pt/flex.png',full_page=False)
+    assert not errors,errors
+    ctx.close();b.close()
+print('test_companion_ui (shared team plan): ok')

@@ -436,3 +436,10 @@ body.simple .lab-grid{grid-template-columns:minmax(237px,320px) minmax(0,1fr)}
 .companion-tips .ct{margin:6px 0;padding:8px 10px;border-left:3px solid #5b7cff;background:#0e141f;border-radius:8px;font-size:14px;line-height:1.4}.companion-tips .ct span{display:block;color:#7d8ba0;font-size:11px}
 .companion-tips .ct.danger{border-color:#ff6b5a}.companion-tips .ct.chance{border-color:#3ddc84}
 .live-box .companion-get{display:block;margin-top:4px}
+/* Shared team plan: "which one are you?" */
+.who-am-i{background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:12px 14px;margin:0 0 14px}
+.who-am-i span{color:var(--muted);font-size:.9em}
+.who-row{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+.who-row button{background:none;border:2px solid transparent;border-radius:10px;padding:2px;cursor:pointer}
+.who-row button.on{border-color:var(--gold)}
+.who-row .roster-face{width:42px;height:42px}

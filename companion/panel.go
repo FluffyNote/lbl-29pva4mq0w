@@ -31,6 +31,7 @@ type PanelState struct {
 	Phone      bool   `json:"phone"`
 	TabOpen    bool   `json:"tabOpen"`
 	Tips       []Tip  `json:"tips,omitempty"`
+	Share      string `json:"share,omitempty"` // link to this game's team plan
 	FirstRun   bool   `json:"firstRun"`
 }
 

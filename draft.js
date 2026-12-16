@@ -542,7 +542,7 @@ function nextBuy(o){const plan=itemPlan(o.me,o.role,[],(o.foes||[]).filter(Boole
 function enemyTeam(enemies,opts={}){const C=byId(),heal=HEALERS();
  const foes=(enemies||[]).filter(id=>C[id]).map(id=>{const c=C[id],d=info(id)||{};
   const roles=(d.pos||[]).map(p=>Object.keys(POSITIONS).find(k=>POSITIONS[k]===p)).filter(Boolean);
-  const pos=roles.map(r=>({r,g:(metaRowAny(c.portrait,r)||{}).games||0})).sort((a,b)=>b.g-a.g)[0];const role=pos?pos.r:'mid';
+  const pos=roles.map(r=>({r,g:(metaRowAny(c.portrait,r)||{}).games||0})).sort((a,b)=>b.g-a.g)[0];const role=(opts.roles&&POSITIONS[opts.roles[id]]&&opts.roles[id])||(pos?pos.r:'mid');
   let sp=null;try{sp=powerSpikes(id,role,{opponents:opts.opponents||5});}catch(e){sp=null;}
   const score=sp&&sp.points.length?avg(sp.points.map(p=>p.score)):null;
   return {id,name:c.name,portrait:c.portrait,role,damage:d.adaptive==='Magic'?'magic':'physical',control:d.control||0,tough:d.toughness||0,

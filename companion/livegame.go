@@ -149,3 +149,68 @@ func liveGame(base string) (GameData, error) {
 	}
 	return ParseGameData(b)
 }
+
+// FlexURL is a link to the site's team plan with both teams by lane, to send to your premade
+// friends: everyone who opens it sees the same plan and taps their own champion. me is your Riot ID.
+func FlexURL(site string, players []livePlayer, me string) string {
+	myTeam := ""
+	for _, p := range players {
+		if strings.EqualFold(p.RiotID, me) || strings.EqualFold(p.SummonerName, me) {
+			myTeam = p.Team
+		}
+	}
+	if myTeam == "" {
+		return ""
+	}
+	order := map[string]int{"top": 0, "jungle": 1, "mid": 2, "bot": 3, "support": 4}
+	var teams [2][5]string
+	meIdx := -1
+	var loose [2][]string
+	for _, p := range players {
+		k := champKey(p.RawChampionName)
+		if k == "" || strings.ContainsAny(k, "&#=.,") {
+			continue
+		}
+		t := 1
+		if p.Team == myTeam {
+			t = 0
+		}
+		lane := livePos[strings.ToUpper(p.Position)]
+		if lane == "" && p.has("SummonerSmite") {
+			lane = "jungle"
+		}
+		if i, ok := order[lane]; ok && teams[t][i] == "" {
+			teams[t][i] = k
+			if t == 0 && (strings.EqualFold(p.RiotID, me) || strings.EqualFold(p.SummonerName, me)) {
+				meIdx = i
+			}
+		} else {
+			loose[t] = append(loose[t], k)
+		}
+	}
+	for t := range teams {
+		for _, k := range loose[t] {
+			for i := range teams[t] {
+				if teams[t][i] == "" {
+					teams[t][i] = k
+					break
+				}
+			}
+		}
+	}
+	join := func(a [5]string) string {
+		out := make([]string, 5)
+		for i, k := range a {
+			out[i] = k
+			if k == "" {
+				out[i] = "0"
+			}
+		}
+		return strings.Join(out, ".")
+	}
+	u := strings.TrimRight(site, "/#") + "/#flex=1&you=" + join(teams[0]) + "&them=" + join(teams[1])
+	if meIdx >= 0 {
+		u += "&me=" + strconv.Itoa(meIdx)
+	}
+	return u
+}

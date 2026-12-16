@@ -63,6 +63,7 @@ var (
 	hub          = NewHub()
 	liveClient   *Client
 	currentTips  []Tip
+	currentShare string // link to this game's team plan, for premade friends
 	phoneStarted bool
 	currentPick  *ChampSelect
 )
@@ -237,6 +238,7 @@ func startPhone() {
 	p := &Phone{Token: settings.PhoneToken, Site: site, Client: func() *Client { mu.Lock(); defer mu.Unlock(); return liveClient },
 		Settings: func() (bool, bool) { mu.Lock(); defer mu.Unlock(); return autoImport(), settings.AutoAccept },
 		Tips:     func() []Tip { mu.Lock(); defer mu.Unlock(); return currentTips },
+		Share:    func() string { mu.Lock(); defer mu.Unlock(); return currentShare },
 		Do:       panelDo, Suggest: suggestRunes, Items: importItemsOnly}
 	mu.Unlock()
 	go func() {
@@ -283,6 +285,7 @@ func panelState() PanelState {
 	}
 	st.TabOpen = hub.Listening()
 	st.Tips = currentTips
+	st.Share = currentShare
 	st.FirstRun = !settings.SeenGuide
 	if !settings.SeenGuide {
 		settings.SeenGuide = true
@@ -745,7 +748,7 @@ func watch(status *systray.MenuItem) {
 				if tipster != nil {
 					tipster = nil
 					mu.Lock()
-					currentTips = nil
+					currentTips, currentShare = nil, ""
 					mu.Unlock()
 					hub.SetTips(nil)
 				}
@@ -775,6 +778,11 @@ func watch(status *systray.MenuItem) {
 				ps := make([]livePlayer, len(g.AllPlayers))
 				for i, p := range g.AllPlayers {
 					ps[i] = p.livePlayer
+				}
+				if u := FlexURL(site(), ps, snap.Account.RiotID()); u != "" {
+					mu.Lock()
+					currentShare = u
+					mu.Unlock()
 				}
 				if you, them, ok := LaneHints(ps, snap.Account.RiotID()); ok {
 					if h := LanesHash(you, them); h != sentLanes && hub.Publish(h) {

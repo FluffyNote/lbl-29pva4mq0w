@@ -665,18 +665,18 @@ function enemyView(P){const d=loadEnemy();
  <div class="draft-col"><b>Your team (optional)</b>${d.you.map((x,i)=>`<select data-yourteam="${i}" aria-label="Your ${POOL_ROLES[LANES5[i]]}">${champOptions(x,'Your '+POOL_ROLES[LANES5[i]])}</select>`).join('')}</div></div>
  <div class="disc-buttons"><button class="button-primary" data-action="enemy-run" ${d.enemies.some(Boolean)?'':'disabled'}>Sum up their team</button></div><div id="draftResults">${enemyResult?enemyHtml(enemyResult):''}</div>`;}
 function runEnemy(){const d=loadEnemy(),DR=window.LabDraft;if(!DR)return;const box=$('draftResults');if(box)box.innerHTML='<p class="disc-lead">Sizing up their team…</p>';
- setTimeout(()=>{try{enemyResult=DR.enemyTeam(d.enemies.filter(Boolean));if(enemyResult&&DR.gameOverview&&d.you.some(Boolean))enemyResult.lanes=DR.gameOverview(d.you,d.enemies).rows;
+ setTimeout(()=>{try{const roles={};d.enemies.forEach((x,i)=>{if(x)roles[x]=LANES5[i]});enemyResult=DR.enemyTeam(d.enemies.filter(Boolean),{roles});if(enemyResult&&DR.gameOverview&&d.you.some(Boolean))enemyResult.lanes=DR.gameOverview(d.you,d.enemies).rows;
   if(enemyResult&&d.live){enemyResult.players=d.live.players||{};const i=d.live.youIdx;const role=LANES5[i],foe=d.enemies[i];
    if(role&&foe){try{const q=DR.rank({role,allies:d.you.filter((x,n)=>x&&n!==i),enemies:d.enemies.filter(Boolean),lane:foe,limit:4,pool:poolFor(role),exclude:[d.you[i]]});enemyResult.counter={role,foe,you:d.you[i],picks:q.picks.filter(p=>p.id!==d.you[i]).slice(0,3)};}catch(e){}}}}catch(e){enemyResult=null;}if($('draftResults'))$('draftResults').innerHTML=enemyResult?enemyHtml(enemyResult):'<p class="disc-caveat">Could not sum up this team.</p>';},30);}
 function enemyHtml(r){const RN=POOL_ROLES;
- return `<div class="enemy-sum"><p class="draft-sum"><b>${safe(r.damage)}.</b> ${safe(r.when)}</p>
+ return `<div class="enemy-sum">${whoAmIHtml(r)}<p class="draft-sum"><b>${safe(r.damage)}.</b> ${safe(r.when)}</p>
  ${r.watch.length?`<h3>Watch out for</h3><ul>${r.watch.map(w=>`<li><b>${safe(w.name)}</b>: ${safe(w.why)}</li>`).join('')}</ul>`:''}
  ${r.spikes.length?`<h3>When they get strong</h3><ol class="enemy-spikes">${r.spikes.map(x=>`<li><b>Minute ${x.minute}</b> ${safe(x.name)}: ${safe(x.why.join(', '))}</li>`).join('')}</ol>`:''}
  ${r.tips.length?`<h3>What helps</h3><ul>${r.tips.map(x=>`<li>${safe(x)}</li>`).join('')}</ul>`:''}
  ${r.lanes&&r.lanes.length?`<h3>Lane by lane</h3><div class="lane-rows">${r.lanes.map(l=>`<div class="lane-row"><div class="lane-pair"><img class="roster-face" src="${img('champion',l.youPortrait)}" alt=""><b>${safe(l.youName)}</b><span>vs</span><b>${safe(l.foeName)}</b><img class="roster-face" src="${img('champion',l.foePortrait)}" alt=""><small>${RN[l.role]}</small></div><p>${safe(l.verdict)}.${l.meta?` High-rank games: you win ${l.meta.winRate}% of ${l.meta.games}.`:''}</p>${l.core?`<p class="lane-tip"><b>Items:</b> ${safe(l.core)}${l.alt?`, and ${safe(l.alt)} against ${safe(l.foeName)}`:''}.</p>`:''}<div class="disc-buttons"><button class="button-secondary" data-action="lane-compare" data-me="${safe(l.you)}" data-foe="${safe(l.foe)}" data-role="${l.role}">Compare items</button></div></div>`).join('')}</div>`:''}
  ${r.counter&&r.counter.picks.length?`<h3>Counter picks for your lane</h3><p class="disc-lead">Best ${POOL_ROLES[r.counter.role]} picks against ${safe(nameOf(r.counter.foe))} with these teams, for the next time you face them.</p><div class="team-rows">${r.counter.picks.map(p=>`<div class="team-row"><img class="roster-face" src="${img('champion',p.portrait)}" alt=""><div class="team-main"><strong>${safe(p.name)}</strong><span>${safe(p.reasons[0]||'')}</span></div><button class="button-secondary" data-action="lane-compare" data-me="${safe(p.id)}" data-foe="${safe(r.counter.foe)}" data-role="${r.counter.role}">Compare</button></div>`).join('')}</div>`:''}
  <h3>Their champions</h3><div class="team-rows">${r.foes.map(f=>`<div class="team-row"><img class="roster-face" src="${img('champion',f.portrait)}" alt=""><div class="team-main"><strong>${safe(f.name)} <small>${RN[f.role]||''} · ${f.damage} damage</small></strong><span>${safe(f.labels.join(' · ')||'Not enough duels to judge')}</span>${playerLine(r.players&&r.players[f.id])}</div><button class="button-secondary" data-action="champ-open" data-id="${safe(f.id)}">Page</button></div>`).join('')}</div>
- <div class="disc-buttons"><button class="button-secondary" data-action="enemy-draft">Pick against this team</button></div>
+ <div class="disc-buttons">${r.lanes&&r.lanes.length?'<button class="button-primary" data-action="team-share">Share this plan with my team</button>':''}<button class="button-secondary" data-action="enemy-draft">Pick against this team</button></div>
  <p class="disc-caveat">Strength and power spikes come from this site's 1v1 duels against champions in the same position, with typical builds by minute. They leave out teamfights, crowd control between several players and positioning, so treat them as a guide.</p></div>`;}
 // ---- Smart search history: your recent searches on this device, one tap to run again. ----
 const HIST_KEY='lbl:smartHist';
@@ -1404,6 +1404,8 @@ function handleAction(b){const action=b.dataset.action;
  if(action==='shop-remove'){const d=loadShop();d.have.splice(Number(b.dataset.i),1);saveJson('lbl:shop',d);shopResult=null;draftView();return}
  if(action==='shop-bought'){shopBought();return}
  if(action==='enemy-run'){runEnemy();return}
+ if(action==='team-share'){teamShare();return}
+ if(action==='team-me'){const d=loadEnemy();if(d.live){d.live.youIdx=Number(b.dataset.i);saveJson('lbl:enemyTeam',d);runEnemy();}return}
  if(action==='enemy-draft'){const e=loadEnemy(),d=loadDraft();d.enemies=e.enemies.slice();if(d.lane&&!d.enemies.includes(d.lane))d.lane='';saveDraft(d);draftResult=null;try{localStorage.setItem('lbl:draftMode','draft');}catch{}draftView();return}
  if(action==='smart-hist'){const inp=$(b.dataset.box+'Input');if(inp){inp.value=b.dataset.q;smartRun(b.dataset.box,b.dataset.q,true);}return}
  if(action==='smart-hist-clear'){try{localStorage.removeItem(HIST_KEY);}catch{}const o=$(b.dataset.box+'Out');if(o)o.innerHTML='';return}
@@ -1728,6 +1730,22 @@ function companionPlan(q){const K=window.LabChampKeys||{},byPortrait={};for(cons
  return {champion:Number(q.champion),name:C.name,role,items,why:slots.map(x=>`${x.name}: ${x.why}`),runes,basedOnEnemies:!!(plan&&plan.basedOnEnemies)};}
 // After you lock in: #team=1&role=top&me=86&allies=mid:103,jungle:64&enemies=122,238 opens Enemy team with your
 // team in its positions and theirs as far as it is known (positions guessed), and runs it: threats and each lane's plan.
+// ---- Shared team plan: one link with both teams by lane, for premade friends (no account, no server). ----
+function teamShareUrl(){const d=loadEnemy(),K=window.LabChampKeys||{},keyOf={};for(const [k,v] of Object.entries(K))keyOf[v]=k;
+ const portrait=id=>(E.ROSTER_LIST.find(c=>c.id===id)||{}).portrait;const enc=a=>a.map(id=>id&&keyOf[portrait(id)]||'0').join('.');
+ return location.origin+location.pathname+'#flex=1&you='+enc(d.you)+'&them='+enc(d.enemies);}
+async function teamShare(){const url=teamShareUrl(),text='Our game plan, lane by lane';
+ if(navigator.share){try{await navigator.share({title:'League Build Lab',text,url});return;}catch(e){if(e&&e.name==='AbortError')return;}}
+ copyText(url,'Link copied: send it to your team');}
+function whoAmIHtml(r){if(!r.lanes||!r.lanes.length)return '';const d=loadEnemy();if(!d.live||!d.live.shared)return '';
+ const i=d.live.youIdx;return `<div class="who-am-i"><b>${i>=0?'You play '+safe(nameOf(d.you[i]))+'.':'Which one are you?'}</b> <span>${i>=0?'Tap another champion to change.':'Tap your champion to get counter picks for your lane.'}</span><div class="who-row">${d.you.map((id,n)=>id?`<button class="${n===i?'on':''}" data-action="team-me" data-i="${n}" aria-label="${safe(nameOf(id))}"><img class="roster-face" src="${img('champion',(E.ROSTER_LIST.find(c=>c.id===id)||{}).portrait)}" alt=""></button>`:'').join('')}</div></div>`;}
+function openFlexShared(h){let p;try{p=new URLSearchParams(h.slice(1));}catch{return false;}
+ try{history.replaceState(null,'',location.pathname+location.search);}catch{}
+ const K=window.LabChampKeys||{},byPortrait={};for(const c of E.ROSTER_LIST)byPortrait[c.portrait]=c.id;const idOf=k=>byPortrait[K[String(k).trim()]]||'';
+ const lane=v=>{const a=String(v||'').split('.').slice(0,5).map(k=>idOf(k)||byPortrait[String(k).trim()]||'');while(a.length<5)a.push('');return a;};
+ const d=loadEnemy();d.you=lane(p.get('you'));d.enemies=lane(p.get('them'));if(!d.enemies.some(Boolean))return false;
+ const me=Number(p.get('me'));d.live={players:{},youIdx:me>=0&&me<5&&d.you[me]&&p.has('me')?me:-1,shared:true};
+ saveJson('lbl:enemyTeam',d);enemyResult=null;try{localStorage.setItem('lbl:draftMode','enemy');}catch{}navigate('draft');runEnemy();return true;}
 function openTeamFromCompanion(h){let p;try{p=new URLSearchParams(h.slice(1));}catch{return false;}
  try{history.replaceState(null,'',location.pathname+location.search);}catch{}
  const K=window.LabChampKeys||{},byPortrait={};for(const c of E.ROSTER_LIST)byPortrait[c.portrait]=c.id;const idOf=k=>byPortrait[K[String(k).trim()]]||'';
@@ -1739,7 +1757,7 @@ function openTeamFromCompanion(h){let p;try{p=new URLSearchParams(h.slice(1));}c
  const d=loadEnemy();d.you=you;d.enemies=window.LabDraft?window.LabDraft.assignPositions(foes,[]):[...foes,...Array(5-foes.length).fill('')];d.live={players:{},youIdx:me?you.indexOf(me):-1};
  saveJson('lbl:enemyTeam',d);enemyResult=null;try{localStorage.setItem('lbl:draftMode','enemy');}catch{}navigate('draft');if(foes.length)runEnemy();return true;}
 function openFromCompanion(){const h=location.hash;if(h.startsWith('#pick=')||h.startsWith('#me=')||h.startsWith('#team=')||h.startsWith('#lanes=')){try{localStorage.setItem('lbl:companion','1');}catch{}setTimeout(companionListen,0);}
- if(h.startsWith('#pick='))return openPickFromCompanion(h);if(h.startsWith('#team='))return openTeamFromCompanion(h);if(h.startsWith('#lanes='))return openLanesFromCompanion(h);if(!h.startsWith('#me='))return false;
+ if(h.startsWith('#flex='))return openFlexShared(h);if(h.startsWith('#pick='))return openPickFromCompanion(h);if(h.startsWith('#team='))return openTeamFromCompanion(h);if(h.startsWith('#lanes='))return openLanesFromCompanion(h);if(!h.startsWith('#me='))return false;
  let p;try{p=new URLSearchParams(h.slice(1));}catch{return false;}
  const id=String(p.get('me')||'').trim(),region=String(p.get('region')||'').toLowerCase();
  try{history.replaceState(null,'',location.pathname+location.search);}catch{}

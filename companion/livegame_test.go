@@ -54,3 +54,21 @@ func TestTeamFromSelect(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+func TestFlexURL(t *testing.T) {
+	ps := []livePlayer{
+		{RawChampionName: "game_character_displayname_Tristana", Position: "BOTTOM", Team: "ORDER", RiotID: "Me#EUW"},
+		{RawChampionName: "game_character_displayname_LeeSin", Position: "", Team: "ORDER"},
+		{RawChampionName: "game_character_displayname_Ahri", Position: "MIDDLE", Team: "ORDER"},
+		{RawChampionName: "game_character_displayname_Mel", Position: "BOTTOM", Team: "CHAOS"},
+		{RawChampionName: "game_character_displayname_Ezreal", Position: "TOP", Team: "CHAOS"},
+	}
+	ps[1].Spells.One.Raw = "GeneratedTip_SummonerSpell_SummonerSmite_Description"
+	got := FlexURL("https://x.test/", ps, "me#euw")
+	if got != "https://x.test/#flex=1&you=0.LeeSin.Ahri.Tristana.0&them=Ezreal.0.0.Mel.0&me=3" {
+		t.Fatal(got)
+	}
+	if FlexURL("https://x.test/", ps, "Other#1") != "" {
+		t.Fatal("not in this game")
+	}
+}
