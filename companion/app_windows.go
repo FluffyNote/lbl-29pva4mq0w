@@ -43,6 +43,8 @@ type Settings struct {
 	StartWithWindows bool     `json:"startWithWindows"`
 	Linked           []string `json:"linked"`
 	Site             string   `json:"site,omitempty"` // only to point at a test copy of the site
+	PhoneOn          bool     `json:"phoneOn,omitempty"`
+	PhoneToken       string   `json:"phoneToken,omitempty"`
 }
 
 var (
@@ -52,9 +54,11 @@ var (
 	settings     = Settings{AutoOpen: true, StartWithWindows: true}
 	current      Account
 	currentPhase string
-	version      = "0.3.0" // set from the release tag when built by the workflow
+	version      = "0.4.0" // set from the release tag when built by the workflow
 	mutex        windows.Handle
 	hub          = NewHub()
+	liveClient   *Client
+	phoneStarted bool
 	currentPick  *ChampSelect
 )
 
@@ -100,6 +104,31 @@ func openAuto(u string) {
 		return
 	}
 	openURL(u)
+}
+
+// startPhone serves the phone page on the home network (Windows asks once whether to allow it).
+func startPhone() {
+	mu.Lock()
+	if phoneStarted {
+		mu.Unlock()
+		return
+	}
+	phoneStarted = true
+	if settings.PhoneToken == "" {
+		settings.PhoneToken = NewPhoneToken()
+		saveSettings()
+	}
+	p := &Phone{Token: settings.PhoneToken, Site: site, Client: func() *Client { mu.Lock(); defer mu.Unlock(); return liveClient }}
+	mu.Unlock()
+	go func() {
+		srv := &http.Server{Addr: fmt.Sprintf(":%d", phonePort), Handler: p, ReadHeaderTimeout: 5 * time.Second}
+		if err := srv.ListenAndServe(); err != nil {
+			log.Printf("phone page off: %v", err)
+			mu.Lock()
+			phoneStarted = false
+			mu.Unlock()
+		}
+	}()
 }
 
 func startHub() {
@@ -272,6 +301,7 @@ func onReady() {
 	mGame := systray.AddMenuItem("Find my game", "Open the site with both teams from your current game")
 	mGames := systray.AddMenuItem("My last games", "Why did I lose? Your last 5 games")
 	mSite := systray.AddMenuItem("Open League Build Lab", "")
+	mPhone := systray.AddMenuItem("Use from my phone…", "Accept, ban and pick from your phone (same Wi-Fi)")
 	systray.AddSeparator()
 	mAutoPick := systray.AddMenuItemCheckbox("Suggest picks when it's my turn", "", autoPick())
 	mAuto := systray.AddMenuItemCheckbox("Open the site when a game starts", "", settings.AutoOpen)
@@ -292,6 +322,9 @@ func onReady() {
 	}
 
 	go startHub()
+	if settings.PhoneOn {
+		startPhone()
+	}
 	go watch(mStatus)
 
 	for {
@@ -321,6 +354,14 @@ func onReady() {
 			openFor("games")
 		case <-mSite.ClickedCh:
 			openURL(site())
+		case <-mPhone.ClickedCh:
+			mu.Lock()
+			settings.PhoneOn = true
+			saveSettings()
+			mu.Unlock()
+			startPhone()
+			time.Sleep(700 * time.Millisecond)
+			openURL(fmt.Sprintf("http://127.0.0.1:%d/pair", phonePort))
 		case <-mAuto.ClickedCh:
 			mu.Lock()
 			settings.AutoOpen = !settings.AutoOpen
@@ -399,6 +440,7 @@ func watch(status *systray.MenuItem) {
 			client = nil
 		}
 		mu.Lock()
+		liveClient = client
 		if snap.Connected {
 			current = snap.Account
 		}

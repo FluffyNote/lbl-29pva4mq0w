@@ -5,10 +5,12 @@ package main
 // nothing leaves the PC except the browser link the player chooses to open.
 
 import (
+	"bytes"
 	"crypto/tls"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/url"
 	"os"
@@ -82,8 +84,21 @@ func newClientURL(base, pass string) *Client {
 
 var errNotReady = errors.New("league client is still starting")
 
-func (c *Client) get(path string, out any) error {
-	req, _ := http.NewRequest("GET", c.base+path, nil)
+func (c *Client) get(path string, out any) error { return c.do("GET", path, nil, out) }
+
+// send makes a change in the client (accept, hover, lock in). body may be nil.
+func (c *Client) send(method, path string, body any) error { return c.do(method, path, body, nil) }
+
+func (c *Client) do(method, path string, body any, out any) error {
+	var rd io.Reader
+	if body != nil {
+		b, _ := json.Marshal(body)
+		rd = bytes.NewReader(b)
+	}
+	req, _ := http.NewRequest(method, c.base+path, rd)
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
 	req.SetBasicAuth("riot", c.pass)
 	req.Header.Set("Accept", "application/json")
 	resp, err := c.http.Do(req)
@@ -94,8 +109,11 @@ func (c *Client) get(path string, out any) error {
 	if resp.StatusCode == 404 || resp.StatusCode == 503 {
 		return errNotReady
 	}
-	if resp.StatusCode != 200 {
+	if resp.StatusCode < 200 || resp.StatusCode > 299 {
 		return fmt.Errorf("%s: HTTP %d", path, resp.StatusCode)
+	}
+	if out == nil {
+		return nil
 	}
 	return json.NewDecoder(resp.Body).Decode(out)
 }

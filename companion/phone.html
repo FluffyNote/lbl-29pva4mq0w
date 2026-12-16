@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b0f17"><meta name="apple-mobile-web-app-capable" content="yes">
+<title>League Build Lab</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:16px system-ui,-apple-system,sans-serif;background:#0b0f17;color:#e8edf5;padding:16px 14px 90px}
+h1{font-size:15px;letter-spacing:.08em;color:#c8a85a;margin:0 0 12px;text-transform:uppercase}
+.status{font-size:20px;font-weight:600;margin:6px 0 14px}.small{color:#9aa7ba;font-size:14px}
+.big{display:block;width:100%;border:0;border-radius:14px;padding:22px;font-size:22px;font-weight:700;margin:10px 0;color:#08110a}
+.accept{background:#3ddc84}.decline{background:#2a3242;color:#e8edf5;font-size:17px;padding:14px}.lock{background:#c8a85a;position:fixed;left:14px;right:14px;bottom:14px;width:auto;margin:0}
+.lock:disabled{opacity:.45}.ban.lock{background:#ff6b5a}
+.team{display:flex;gap:6px;margin:6px 0 10px;flex-wrap:wrap}.team img{width:38px;height:38px;border-radius:8px;border:2px solid #2a3242}.team.enemy img{border-color:#5a2a2a}
+.turn{background:#151c2a;border-radius:12px;padding:12px;margin:10px 0}.turn b{color:#c8a85a}.turn.ban b{color:#ff8f80}
+input{width:100%;padding:12px;border-radius:10px;border:1px solid #2a3242;background:#111723;color:#e8edf5;font-size:17px;margin:8px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:8px}
+.grid button{background:none;border:2px solid transparent;border-radius:10px;padding:2px;color:#e8edf5;font-size:11px}
+.grid button img{width:100%;aspect-ratio:1;border-radius:8px;display:block}.grid button.on{border-color:#c8a85a}
+a.suggest{display:block;text-align:center;background:#1d2636;color:#e8edf5;border-radius:12px;padding:14px;text-decoration:none;margin:10px 0;font-weight:600}
+.err{color:#ffb4a8;min-height:20px}
+</style></head><body>
+<h1>League Build Lab</h1>
+<div id="app"><p class="status">Connecting to your PC…</p></div>
+<p class="err" id="err"></p>
+<script>
+const $=id=>document.getElementById(id);let champs={},ver='',st=null,chosen=0,query='',buzzed=false,busy=false;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function loadChamps(){try{const v=await (await fetch('https://ddragon.leagueoflegends.com/api/versions.json')).json();ver=v[0];
+ const d=await (await fetch(`https://ddragon.leagueoflegends.com/cdn/${ver}/data/en_US/champion.json`)).json();
+ for(const c of Object.values(d.data))champs[c.key]={id:c.id,name:c.name};}catch(e){}render();}
+const icon=k=>champs[k]&&ver?`https://ddragon.leagueoflegends.com/cdn/${ver}/img/champion/${champs[k].id}.png`:'';
+const face=k=>icon(k)?`<img src="${icon(k)}" alt="${esc(champs[k].name)}">`:'';
+const nameOf=k=>champs[k]?champs[k].name:'Champion '+k;
+async function act(what,champion){if(busy)return;busy=true;$('err').textContent='';
+ try{const r=await fetch(`${what}?champion=${champion||0}`,{method:'POST'});const b=await r.json();if(b.error)$('err').textContent=b.error;}catch(e){$('err').textContent='Could not reach your PC.';}
+ busy=false;poll(true);}
+function render(){const a=$('app');if(!st){return}
+ if(!st.connected){a.innerHTML='<p class="status">Waiting for League to open on your PC…</p>';return}
+ if(st.ready&&st.ready.state==='InProgress'){if(!buzzed&&navigator.vibrate)navigator.vibrate([300,150,300]);buzzed=true;
+  const r=st.ready.response;a.innerHTML=r==='Accepted'?'<p class="status">Accepted ✓</p><p class="small">Waiting for the others…</p>':r==='Declined'?'<p class="status">Declined</p>':
+  `<p class="status">Match found!</p><p class="small">${Math.max(0,Math.round(12-st.ready.timer))} seconds left</p><button class="big accept" onclick="act('accept')">Accept</button><button class="big decline" onclick="act('decline')">Decline</button>`;return}
+ buzzed=false;
+ const s=st.select;if(!s){a.innerHTML=`<p class="status">${esc({None:'Not in a game',Lobby:'In the lobby',Matchmaking:'In queue…',InProgress:'In game',WaitingForStats:'Game over',EndOfGame:'Game over',GameStart:'Game starting'}[st.phase]||st.phase||'Ready')}</p><p class="small">This page follows your League client. When a match is found you can accept it here, then ban and pick.</p>`;chosen=0;return}
+ const t=s.action,role={top:'Top',jungle:'Jungle',mid:'Mid',bot:'Bot',support:'Support'}[s.role]||'';
+ let h=`<p class="status">Champ select${role?' · '+role:''} <span class="small">${s.timeLeft>0?s.timeLeft+'s':''}</span></p>`;
+ h+=`<div class="small">Your team</div><div class="team">${(s.mine?[s.mine]:[]).concat(s.allies||[]).map(face).join('')||'<span class="small">No picks yet</span>'}</div>`;
+ h+=`<div class="small">Enemy team</div><div class="team enemy">${(s.enemies||[]).map(face).join('')||'<span class="small">No picks yet</span>'}</div>`;
+ if(st.suggest)h+=`<a class="suggest" href="${esc(st.suggest)}" target="_blank" rel="noopener">See suggested picks for this draft</a>`;
+ if(t){const choices=(s.choices||[]).map(String).filter(k=>champs[k]||!ver).sort((x,y)=>nameOf(x).localeCompare(nameOf(y)));
+  const q=query.trim().toLowerCase();const shown=choices.filter(k=>!q||nameOf(k).toLowerCase().includes(q));
+  const cur=chosen||t.champion;
+  h+=`<div class="turn ${t.type}">Your turn to <b>${t.type==='ban'?'ban':'pick'}</b>${cur?': '+esc(nameOf(cur)):''}</div>
+  <input id="q" type="search" placeholder="Search champions" value="${esc(query)}" autocomplete="off">
+  <div class="grid">${shown.map(k=>`<button class="${String(cur)===k?'on':''}" data-k="${k}">${icon(k)?`<img src="${icon(k)}" alt="" loading="lazy">`:''}${esc(nameOf(k))}</button>`).join('')}</div>
+  <button class="big lock ${t.type}" ${cur?'':'disabled'} onclick="act('lock',${Number(cur)||0})">${t.type==='ban'?'Ban':'Lock in'}${cur?' '+esc(nameOf(cur)):''}</button>`;}
+ else{chosen=0;h+=`<p class="small">${s.locked?'Locked in: '+esc(nameOf(s.mine)):'Waiting for your turn…'}</p>`;}
+ const focused=document.activeElement&&document.activeElement.id==='q';a.innerHTML=h;
+ const q=$('q');if(q){q.oninput=()=>{query=q.value;render()};if(focused){q.focus();q.setSelectionRange(q.value.length,q.value.length)}}
+ a.querySelectorAll('.grid button').forEach(b=>b.onclick=()=>{chosen=Number(b.dataset.k);act('hover',chosen)});}
+let timer=null;
+async function poll(once){try{const r=await fetch('state',{cache:'no-store'});st=await r.json();$('err').textContent='';}catch(e){$('err').textContent='Can’t reach your PC. Is it on, with the app running, on the same Wi-Fi?';}
+ if(!(document.activeElement&&document.activeElement.id==='q'&&st&&st.select&&st.select.action))render();
+ if(!once){clearTimeout(timer);timer=setTimeout(poll,1000);}}
+loadChamps();poll();
+</script></body></html>
