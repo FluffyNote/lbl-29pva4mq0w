@@ -30,7 +30,7 @@ func updateLoop() {
 			time.Sleep(5 * time.Minute)
 			continue
 		}
-		time.Sleep(6 * time.Hour)
+		time.Sleep(15 * time.Minute) // a new version arrives within about 15 minutes (never during champ select or a game)
 	}
 }
 

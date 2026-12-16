@@ -349,6 +349,7 @@ func (p *Phone) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		champ, _ := strconv.Atoi(r.URL.Query().Get("champion"))
 		w.Header().Set("Content-Type", "application/json")
 		if err := p.act(sub, champ); err != nil {
+			log.Printf("phone: %s %d: %v", sub, champ, err)
 			w.WriteHeader(http.StatusConflict)
 			json.NewEncoder(w).Encode(map[string]string{"error": err.Error()})
 			return

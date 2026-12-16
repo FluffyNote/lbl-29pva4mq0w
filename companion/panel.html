@@ -45,7 +45,7 @@ label.sw input{width:20px;height:20px;flex:none;accent-color:#c8a85a}.champ{disp
  <label class="sw"><span>Open Find my game when a game loads</span><input type="checkbox" id="autoOpen"></label>
  <label class="sw"><span>Accept matches automatically<br><span class="small">Off unless you turn it on. You can also accept from your phone.</span></span><input type="checkbox" id="autoAccept"></label>
 </div>
-<div class="card"><h2>More</h2><div class="row"><button class="btn" id="site">Open the website</button><button class="btn" id="phone">Use from my phone</button><button class="btn" id="report">Copy a report</button></div>
+<div class="card"><h2>More</h2><div class="row"><button class="btn" id="site">Open the website</button><button class="btn" id="phone">Use from my phone</button><button class="btn" id="report">Copy a report</button><button class="btn" id="upd">Check for updates</button></div>
  <div class="msg" id="moreMsg"></div><p class="small">If something doesn't work, press <b>Copy a report</b> and paste it in a message. It shows what the app saw, without passwords.</p></div>
 <p style="color:#6f7b8e;font-size:11px;line-height:1.5;margin-top:24px">League Build Lab isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.</p>
 </main><script>let shareLink='';
@@ -74,6 +74,7 @@ $('importNow').onclick=()=>{$('importMsg').className='msg';$('importMsg').textCo
 for(const k of ['autoPick','autoOpen','autoAccept'])$(k).onchange=e=>act(k.replace(/[A-Z]/,m=>'-'+m.toLowerCase()),e.target.checked,$('moreMsg'));
 $('shareCopy').onclick=()=>{navigator.clipboard.writeText(shareLink).then(()=>$('shareMsg').textContent='Copied. Paste it in your group chat.',()=>$('shareMsg').textContent=shareLink);};
 $('site').onclick=()=>act('open-site',1,null);$('phone').onclick=()=>act('phone',1,$('moreMsg'));
+$('upd').onclick=()=>{$('moreMsg').className='msg';$('moreMsg').textContent='Checking…';act('update',1,$('moreMsg'));};
 $('report').onclick=async()=>{try{const log=await (await fetch('/panel/log')).text();const text=`League Build Lab report\n${JSON.stringify(st,null,1)}\n\n${log}`;await navigator.clipboard.writeText(text);$('moreMsg').className='msg';$('moreMsg').textContent='Copied. Paste it in a message.';}catch(e){$('moreMsg').className='msg err';$('moreMsg').textContent='Could not copy. Open the log instead: %LOCALAPPDATA%\\LeagueBuildLab\\companion.log';}};
 loadChamps();poll();setInterval(poll,1500);
 </script></body></html>

@@ -59,7 +59,7 @@ var (
 	settings      = Settings{AutoOpen: true, StartWithWindows: true}
 	current       Account
 	currentPhase  string
-	version       = "0.11.1" // set from the release tag when built by the workflow
+	version       = "0.11.2" // set from the release tag when built by the workflow
 	mutex         windows.Handle
 	hub           = NewHub()
 	liveClient    *Client
@@ -391,6 +391,12 @@ func panelDo(what string, on bool) (string, error) {
 		if on {
 			return "Matches are accepted for you while this is on.", nil
 		}
+	case "update":
+		// Updating restarts the app with the new version; the window reconnects by itself.
+		if err := tryUpdate(); err != nil {
+			return "", errors.New("couldn't check for updates: " + err.Error())
+		}
+		return "You have the newest version (" + version + ").", nil
 	case "open-site":
 		openURL(site())
 	case "phone":
