@@ -26,6 +26,63 @@ type Hub struct {
 	waiting  int           // tabs waiting right now
 	lastSeen time.Time     // when a tab last finished or started waiting
 	hold     time.Duration
+	plan     *PlanRequest             // the newest plan request, sent with seq
+	answers  map[string]chan SitePlan // plan requests waiting for a tab's answer
+}
+
+// PlanRequest asks an open tab for the plan for the champion you locked in.
+type PlanRequest struct {
+	Req      string `json:"-"`
+	Champion int    `json:"champion"`
+	Role     string `json:"role"`
+	Allies   []int  `json:"allies"`
+	Enemies  []int  `json:"enemies"`
+}
+
+// SitePlan is the tab's answer: Riot item ids in buying order, and a rune page (nil if none).
+type SitePlan struct {
+	Champion       int      `json:"champion"`
+	Name           string   `json:"name"`
+	Role           string   `json:"role"`
+	Items          []int    `json:"items"`
+	Why            []string `json:"why"`
+	BasedOnEnemies bool     `json:"basedOnEnemies"`
+	Runes          *struct {
+		Primary int   `json:"primary"`
+		Sub     int   `json:"sub"`
+		Perks   []int `json:"perks"`
+	} `json:"runes"`
+}
+
+// AskPlan asks a listening tab for the plan and waits for the answer (false when no tab answers).
+func (h *Hub) AskPlan(q PlanRequest, wait time.Duration) (SitePlan, bool) {
+	if !h.Listening() {
+		return SitePlan{}, false
+	}
+	q.Req = strconv.FormatInt(time.Now().UnixNano(), 36)
+	ch := make(chan SitePlan, 1)
+	h.mu.Lock()
+	if h.answers == nil {
+		h.answers = map[string]chan SitePlan{}
+	}
+	h.answers[q.Req] = ch
+	h.seq++
+	h.hash = ""
+	h.plan = &q
+	close(h.changed)
+	h.changed = make(chan struct{})
+	h.mu.Unlock()
+	defer func() {
+		h.mu.Lock()
+		delete(h.answers, q.Req)
+		h.mu.Unlock()
+	}()
+	select {
+	case p := <-ch:
+		return p, p.Champion == q.Champion && len(p.Items) > 0
+	case <-time.After(wait):
+		return SitePlan{}, false
+	}
 }
 
 func NewHub() *Hub {
@@ -46,6 +103,7 @@ func (h *Hub) Publish(hash string) bool {
 	h.mu.Lock()
 	h.seq++
 	h.hash = hash
+	h.plan = nil
 	close(h.changed)
 	h.changed = make(chan struct{})
 	h.mu.Unlock()
@@ -71,7 +129,23 @@ func (h *Hub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Access-Control-Allow-Private-Network", "true")
 	w.Header().Set("Vary", "Origin")
 	if r.Method == http.MethodOptions {
-		w.Header().Set("Access-Control-Allow-Methods", "GET")
+		w.Header().Set("Access-Control-Allow-Methods", "GET, POST")
+		w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	if r.Method == http.MethodPost && r.URL.Path == "/plan" {
+		var p SitePlan
+		if json.NewDecoder(http.MaxBytesReader(w, r.Body, 64<<10)).Decode(&p) == nil {
+			h.mu.Lock()
+			if ch, ok := h.answers[r.URL.Query().Get("req")]; ok {
+				select {
+				case ch <- p:
+				default:
+				}
+			}
+			h.mu.Unlock()
+		}
 		w.WriteHeader(http.StatusNoContent)
 		return
 	}
@@ -84,7 +158,7 @@ func (h *Hub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	h.waiting++
 	h.lastSeen = time.Now()
 	ch := h.changed
-	ready := after > 0 && h.seq > after && h.hash != ""
+	ready := after > 0 && h.seq > after && (h.hash != "" || h.plan != nil)
 	h.mu.Unlock()
 	defer func() {
 		h.mu.Lock()
@@ -105,6 +179,9 @@ func (h *Hub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	// after=0 is the tab's first call: it only learns the current number, so an old link is not replayed.
 	if after > 0 && h.seq > after && strings.HasPrefix(h.hash, "#") {
 		out["hash"] = h.hash
+	}
+	if after > 0 && h.seq > after && h.plan != nil {
+		out["plan"], out["req"] = h.plan, h.plan.Req
 	}
 	h.mu.Unlock()
 	w.Header().Set("Content-Type", "application/json")

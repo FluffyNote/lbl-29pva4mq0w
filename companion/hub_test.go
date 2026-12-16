@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 )
@@ -70,5 +71,31 @@ func TestHub(t *testing.T) {
 	}
 	if HashOf("https://x/#me=a") != "#me=a" || HashOf("https://x/") != "" {
 		t.Fatal("HashOf")
+	}
+}
+
+func TestHubPlan(t *testing.T) {
+	h := NewHub()
+	srv := httptest.NewServer(h)
+	defer srv.Close()
+	const site = "https://fluffynote.github.io"
+	if _, ok := h.AskPlan(PlanRequest{Champion: 86}, 100*time.Millisecond); ok {
+		t.Fatal("no tab: no plan")
+	}
+	_, first := get(t, srv.URL+"/wait?after=0", site)
+	seq := strconv.FormatInt(int64(first["seq"].(float64)), 10)
+	// The tab: waits, gets the request, answers.
+	go func() {
+		_, m := get(t, srv.URL+"/wait?after="+seq, site)
+		req, _ := m["req"].(string)
+		body := `{"champion":86,"name":"Garen","items":[3071,3047],"runes":{"primary":8000,"sub":8400,"perks":[1,2,3,4,5,6,7,8,9]}}`
+		r, _ := http.NewRequest("POST", srv.URL+"/plan?req="+req, strings.NewReader(body))
+		r.Header.Set("Origin", site)
+		http.DefaultClient.Do(r)
+	}()
+	time.Sleep(200 * time.Millisecond)
+	p, ok := h.AskPlan(PlanRequest{Champion: 86, Role: "top", Enemies: []int{122}}, 2*time.Second)
+	if !ok || p.Name != "Garen" || len(p.Items) != 2 || p.Runes == nil || len(p.Runes.Perks) != 9 {
+		t.Fatalf("%+v %v", p, ok)
 	}
 }

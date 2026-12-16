@@ -1682,8 +1682,24 @@ async function companionListen(){if(companionOn||LAB_FRAMED)return;if(location.p
  let on=false;try{on=localStorage.getItem('lbl:companion')==='1';}catch{}if(!on)return;companionOn=true;
  let after=0,fails=0;
  for(;;){try{const r=await fetch(`http://127.0.0.1:47811/wait?after=${after}`,{cache:'no-store',credentials:'omit',targetAddressSpace:'loopback'});const b=await r.json();fails=0;
-   const seq=Number(b&&b.seq)||0;if(after&&seq>after&&typeof b.hash==='string'&&/^#(me|pick)=/.test(b.hash))location.hash=b.hash;if(seq)after=seq;}
+   const seq=Number(b&&b.seq)||0;if(after&&seq>after&&typeof b.hash==='string'&&/^#(me|pick)=/.test(b.hash))location.hash=b.hash;
+   if(after&&seq>after&&b.plan&&b.req){let out=null;try{out=companionPlan(b.plan);}catch{}fetch(`http://127.0.0.1:47811/plan?req=${encodeURIComponent(b.req)}`,{method:'POST',body:JSON.stringify(out||{}),credentials:'omit',targetAddressSpace:'loopback'}).catch(()=>{});}
+   if(seq)after=seq;}
   catch{fails++;await new Promise(res=>setTimeout(res,Math.min(60000,2000*fails)));}}}
+// When you lock in, the app asks an open tab for this draft's plan and imports it into the League client: the items
+// from this site's build logic for your team and theirs (Riot item ids, in order), and the rune page high-rank
+// players use most with that champion in that position (any position if none).
+function companionPlan(q){const K=window.LabChampKeys||{},byPortrait={};for(const c of E.ROSTER_LIST)byPortrait[c.portrait]=c.id;
+ const idOf=k=>byPortrait[K[String(k)]]||'',id=idOf(q&&q.champion);if(!id)return null;const C=E.ROSTER_LIST.find(c=>c.id===id),DR=window.LabDraft;
+ const role=POOL_ROLES[q.role]?q.role:guessRole(id),allies=(q.allies||[]).map(idOf).filter(Boolean),enemies=(q.enemies||[]).map(idOf).filter(Boolean);
+ let plan=null;try{plan=DR.itemPlan(id,role,allies,enemies);}catch{}
+ const BOOT={steelcaps:3047,mercs:3111,sorcs:3020,berserkers:3006,lucidity:3158,swiftness:3009},slots=(plan&&plan.slots)||[];
+ const items=slots.map(x=>x.boots?BOOT[x.boots]:(E.ITEMS[x.id]||{}).dd).map(Number).filter(n=>n>0);
+ const M=window.LabMeta||{builds:{}},key=Object.keys(M.builds||{}).find(k=>k.toLowerCase()===String(C.portrait).toLowerCase()),rows=key?M.builds[key]:{};
+ const row=rows[role]&&rows[role].runes&&rows[role].runes.length?rows[role]:Object.values(rows).filter(r=>r&&r.runes&&r.runes.length).sort((a,b)=>b.games-a.games)[0];
+ let runes=null;const m=row&&/^(\d+):([\d,]+)\|(\d+):([\d,]+)\|([\d,]+)$/.exec(row.runes[0][0]);
+ if(m){const perks=[...m[2].split(','),...m[4].split(','),...m[5].split(',')].map(Number);if(perks.length===9)runes={primary:+m[1],sub:+m[3],perks};}
+ return {champion:Number(q.champion),name:C.name,role,items,why:slots.map(x=>`${x.name}: ${x.why}`),runes,basedOnEnemies:!!(plan&&plan.basedOnEnemies)};}
 function openFromCompanion(){const h=location.hash;if(h.startsWith('#pick=')||h.startsWith('#me=')){try{localStorage.setItem('lbl:companion','1');}catch{}setTimeout(companionListen,0);}
  if(h.startsWith('#pick='))return openPickFromCompanion(h);if(!h.startsWith('#me='))return false;
  let p;try{p=new URLSearchParams(h.slice(1));}catch{return false;}

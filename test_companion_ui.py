@@ -73,3 +73,33 @@ with sync_playwright() as p:
     assert not errors,errors
     ctx.close();b.close()
 print('test_companion_ui (same tab): ok')
+
+# Lock in: the app asks the open tab for the plan; the tab answers with Riot item ids in order and a rune page.
+with sync_playwright() as p:
+    b=p.chromium.launch(headless=True,executable_path=(os.environ.get('CHROMIUM_PATH') or None),args=['--no-sandbox','--disable-gpu'])
+    ctx=b.new_context(viewport={'width':1280,'height':900},service_workers='block');pg=ctx.new_page();errors=[];pg.on('pageerror',lambda e:errors.append(str(e)))
+    pg.add_init_script("localStorage.setItem('lbl:mode','simple');localStorage.setItem('lbl:tour','1');localStorage.setItem('lbl:companion','1');window.__LAB_COMPANION_TEST__=1;")
+    posted=[];state={'n':0}
+    def app(route):
+        u=route.request.url
+        if '/plan' in u:
+            posted.append((u,json.loads(route.request.post_data or '{}')));route.fulfill(status=204,headers={'Access-Control-Allow-Origin':'*'});return
+        state['n']+=1
+        body={'seq':100} if 'after=0' in u else ({'seq':101,'req':'r7','plan':{'champion':86,'role':'top','allies':[103,64],'enemies':[122,238,8]}} if state['n']==2 else {'seq':101})
+        route.fulfill(status=200,headers={'Access-Control-Allow-Origin':'*','Content-Type':'application/json'},body=json.dumps(body))
+    pg.route('http://127.0.0.1:47811/**',app)
+    pg.goto(URL);pg.wait_for_function('!!window.__LAB_TEST__',timeout=30000)
+    pg.wait_for_function('true');import time
+    for _ in range(100):
+        if posted:break
+        pg.wait_for_timeout(200)
+    assert posted,'the tab answered the plan request'
+    u,plan=posted[0]
+    assert 'req=r7' in u and plan['champion']==86 and plan['name']=='Garen' and plan['role']=='top',plan
+    assert len(plan['items'])>=4 and all(isinstance(x,int) and x>1000 for x in plan['items']),plan['items']
+    assert plan['basedOnEnemies'] and len(plan['why'])==len(plan['items'])
+    assert plan['runes'] is None or (len(plan['runes']['perks'])==9 and plan['runes']['primary']>=8000),plan['runes']
+    assert not errors,errors
+    print('plan:',plan['items'],plan['runes'])
+    ctx.close();b.close()
+print('test_companion_ui (import plan): ok')

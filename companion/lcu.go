@@ -216,6 +216,8 @@ type ChampSelect struct {
 	Enemies []int  // enemy champions shown so far
 	MyTurn  bool   // your pick is in progress right now
 	Picked  bool   // you have locked in
+	Mine    int    // your champion (Riot id), once chosen
+	Spells  [2]int // your summoner spells (D, F)
 }
 
 type csSession struct {
@@ -225,6 +227,8 @@ type csSession struct {
 		CellID           int    `json:"cellId"`
 		ChampionID       int    `json:"championId"`
 		PickIntent       int    `json:"championPickIntent"`
+		Spell1ID         int    `json:"spell1Id"`
+		Spell2ID         int    `json:"spell2Id"`
 		AssignedPosition string `json:"assignedPosition"`
 	} `json:"myTeam"`
 	TheirTeam []struct {
@@ -251,6 +255,7 @@ func (s csSession) view() ChampSelect {
 	for _, m := range s.MyTeam {
 		if m.CellID == s.LocalPlayerCellID {
 			cs.Role = map[string]string{"top": "top", "jungle": "jungle", "middle": "mid", "bottom": "bot", "utility": "support"}[strings.ToLower(m.AssignedPosition)]
+			cs.Mine, cs.Spells = m.ChampionID, [2]int{m.Spell1ID, m.Spell2ID}
 			continue
 		}
 		if m.ChampionID > 0 {
