@@ -13,7 +13,7 @@ const STEPS=[
  {sel:'#simplePanel',title:'The verdict',text:'Who wins a 1 v 1 duel with your build, whether you survive the enemy\'s full burst, and who wins at every level from 1 to 18. Tap “See the fight hit by hit” for every cast, stun and basic attack.'},
  {sel:'.simple-setup',title:'Only two picks needed',text:'Pick your champion and the enemy, then a game minute. Items, levels and your position fill in for you from high-rank builds (or the usual build when there is no data). Untick the box to fill things in yourself.'},
  {sel:'#modeToggle',title:'Simple view or full lab',text:'This is the simple view. “Full lab” (or “Customize everything” at the bottom) opens everything else: comparing items, item ideas and survival details. You can switch back anytime.'},
- {sel:'.config-panel',title:'Set up the fight',text:'Set your level, the enemy\'s level and AP or AD, and your starting health. Everything starts blank: level 1, base stats, no items.'},
+ {sel:'.config-panel',title:'Set up the fight',text:'Set your level, the enemy\'s level and AP or AD, and your starting health. A new experiment starts blank: level 1, base stats, no items.'},
  {sel:'.config-block.spells',title:'Spells that land',text:'These are the enemy\'s spells. Switch off any spell you would dodge, and the result updates.'},
  {sel:'#inventoryStatus',title:'Your build',text:'Add up to 6 items, including boots. Comparing never changes them. Use “Compare this slot” to choose which item the experiment swaps. An empty slot tests the experiment as an extra item.'},
  {sel:'#enemyItemsStatus',title:'Enemy items and role quests',text:'Give the enemy their items too: their stats and passives count both ways. Role quests add the lane quest rewards for either side.'},

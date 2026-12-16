@@ -3,6 +3,16 @@
  * shown next to it. */
 (function(root){
 const NOTES=[
+ {version:'0.5.5',date:'2026-12-16',title:'Fixes from testing',
+  brief:['Thresh, Leona, Akali, Shen and a few others now count as magic damage, so armor or magic resist advice is right.','Opening a search result in the lab shows the same numbers as the result, and keeps Simple view for next time.','The search box understands "i keep dying to zed as ahri" and "enemy darius lee zed jinx thresh".'],notes:[
+  'Fixed: Thresh, Leona, Akali, Shen, Rammus, Blitzcrank, Taric and Kayle were counted as physical damage in Enemy team and Full draft. Their abilities deal magic damage, so they now count as magic.',
+  'Fixed: "Open this comparison in the lab" now uses the exact setup the search result was worked out with, so both show the same numbers (before, the lab could say +1,335 HP where the result said 872). It also no longer switches you to the Full lab for good: Simple view comes back next visit.',
+  'Fixed: the fight timeline showed a code name ("ITEM0_VoltaicCyclo") instead of the item name.',
+  'Fixed: high-rank stats said patch 16.24 (Riot\'s internal game version) while the rest of the site says 26.24. Everything now says 26.24.',
+  'Fixed: on phones, short messages like "Now testing Ahri vs Zed" now show at the top instead of covering the Share and Save buttons.',
+  'Fixed: typing only "Zed" suggested "Zed vs Zed". The Method page no longer talks about Master Yi and Veigar when nothing is picked, and the Lab no longer says "level 1" when you set a different level.',
+  'Search box: "i keep dying to zed as ahri" now opens Ahri vs Zed (before it was the wrong way round), words like buy, gold and next are no longer taken for champion names, and "enemy darius lee zed jinx thresh" offers to sum up their team.',
+  'Find my game: when the desktop companion sends where each champion is playing, they go in the right positions instead of being guessed.']},
  {version:'0.5.4',date:'2026-12-16',quiet:true,title:'Companion follows every player',notes:[
   'Behind the scenes: after you lock in, the desktop companion can open Enemy team with your team in its positions, the enemies placed by role and your position marked. Every player gets it, not only the last pick.']},
  {version:'0.5.3',date:'2026-12-16',title:'Teamfight part in Find my best pick',

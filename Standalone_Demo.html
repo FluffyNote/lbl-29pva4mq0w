@@ -434,6 +434,7 @@ body.simple .lab-grid{grid-template-columns:minmax(237px,320px) minmax(0,1fr)}
 .game-card{border:1px solid #303747;border-left:4px solid #555;border-radius:12px;padding:12px 14px;background:#141b27;min-width:0}.game-card.win{border-left-color:#8ddcc8}.game-card.loss{border-left-color:#e58a7a}
 .game-head{display:flex;gap:10px;align-items:center}.game-head strong{display:block;font-size:14px}.game-head small{display:block;color:#9aa6b8;font-size:12px;margin-top:2px}
 .game-sub{display:block;margin-top:10px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#c9ac80}.game-reasons,.game-good{margin:6px 0 0;padding-left:18px;font-size:13px;line-height:1.5;color:#dfe5ee}.game-good{color:#b9e3d3}.game-note{margin:8px 0 0;font-size:12px;color:#9aa6b8}
+@media (max-width:550px){.toast{top:68px;bottom:auto;left:12px;right:12px;text-align:center}}
 
 </style>
 </head><body>
@@ -464,7 +465,7 @@ body.simple .lab-grid{grid-template-columns:minmax(237px,320px) minmax(0,1fr)}
         <section class="smart-search panel" id="smartLab"></section>
         <section class="pick-first panel" id="pickFirst" hidden><div class="section-label">START HERE</div><h2>Pick both champions to begin.</h2><p>Nothing is preset. Choose who you are playing and who you are up against, then set levels, items and runes.</p><div class="pick-first-buttons"><button class="button-primary" data-action="pick-start" data-side="player" id="pickPlayerBtn">Choose your champion</button><button class="button-primary" data-action="pick-start" data-side="opponent" id="pickOpponentBtn">Choose the enemy</button></div></section>
         <section class="lab-grid">
-          <aside class="config-panel panel"><div class="section-label">01 / FIGHT CONDITIONS</div><div class="config-intro">Build the moment.</div><p class="config-caption">Everything starts blank: level 1, base stats, no items. Pick the champions, levels and items.</p>
+          <aside class="config-panel panel"><div class="section-label">01 / FIGHT CONDITIONS</div><div class="config-intro">Build the moment.</div><p class="config-caption">A new experiment starts blank (level 1, base stats, no items). Pick the champions, levels and items.</p>
             <div class="config-block"><div class="field-head"><label for="yiLevel">Your level</label><span class="level-pill" id="yiLevelOut">11</span></div><input id="yiLevel" type="range" min="1" max="18" value="11" step="1"><div class="range-ends"><span>LVL 1</span><span>LVL 18</span></div></div>
             <div class="config-block"><div class="field-head"><label for="apInput">Veigar total AP</label><div class="mini-input-wrap"><input id="apInput" type="number" min="0" step="1" value="610" aria-label="Veigar ability power"><span>AP</span></div></div><input id="apRange" type="range" min="0" max="1200" value="610" step="1"><div class="range-ends"><span>0 AP</span><span>1,200 AP</span></div><small id="apHint" class="ap-hint"></small></div>
             <div class="config-block"><div class="field-head"><label for="hpRange">Your starting health</label><strong id="hpValue">82%</strong></div><input id="hpRange" type="range" min="5" max="100" value="82" step="1"><div class="range-ends"><span>LOW HP</span><span>FULL HP</span></div></div>
@@ -863,6 +864,16 @@ if(typeof module!=='undefined'&&module.exports)module.exports=api;
  * shown next to it. */
 (function(root){
 const NOTES=[
+ {version:'0.5.5',date:'2026-12-16',title:'Fixes from testing',
+  brief:['Thresh, Leona, Akali, Shen and a few others now count as magic damage, so armor or magic resist advice is right.','Opening a search result in the lab shows the same numbers as the result, and keeps Simple view for next time.','The search box understands "i keep dying to zed as ahri" and "enemy darius lee zed jinx thresh".'],notes:[
+  'Fixed: Thresh, Leona, Akali, Shen, Rammus, Blitzcrank, Taric and Kayle were counted as physical damage in Enemy team and Full draft. Their abilities deal magic damage, so they now count as magic.',
+  'Fixed: "Open this comparison in the lab" now uses the exact setup the search result was worked out with, so both show the same numbers (before, the lab could say +1,335 HP where the result said 872). It also no longer switches you to the Full lab for good: Simple view comes back next visit.',
+  'Fixed: the fight timeline showed a code name ("ITEM0_VoltaicCyclo") instead of the item name.',
+  'Fixed: high-rank stats said patch 16.24 (Riot\'s internal game version) while the rest of the site says 26.24. Everything now says 26.24.',
+  'Fixed: on phones, short messages like "Now testing Ahri vs Zed" now show at the top instead of covering the Share and Save buttons.',
+  'Fixed: typing only "Zed" suggested "Zed vs Zed". The Method page no longer talks about Master Yi and Veigar when nothing is picked, and the Lab no longer says "level 1" when you set a different level.',
+  'Search box: "i keep dying to zed as ahri" now opens Ahri vs Zed (before it was the wrong way round), words like buy, gold and next are no longer taken for champion names, and "enemy darius lee zed jinx thresh" offers to sum up their team.',
+  'Find my game: when the desktop companion sends where each champion is playing, they go in the right positions instead of being guessed.']},
  {version:'0.5.4',date:'2026-12-16',quiet:true,title:'Companion follows every player',notes:[
   'Behind the scenes: after you lock in, the desktop companion can open Enemy team with your team in its positions, the enemies placed by role and your position marked. Every player gets it, not only the last pick.']},
  {version:'0.5.3',date:'2026-12-16',title:'Teamfight part in Find my best pick',
@@ -5446,7 +5457,11 @@ const F=root.LabItemFit||req('./item_fit.js'),D=root.LabDraftData||req('./data/c
 const POSITIONS={top:'Top',jungle:'Jungle',mid:'Middle',bot:'Bottom',support:'Support'};
 const LANE_MINUTES=[5,10,15,25],TEAM_MINUTE=15;
 const byId=()=>{const m={};for(const c of E.ROSTER_LIST)m[c.id]=c;return m;};
-const info=id=>{const c=byId()[id];return c&&D?D[c.portrait]:null;};
+// The League Wiki's "adaptive" type is what bonus stats the champion gets, not the damage it deals. Champions whose
+// abilities (in this site's ability models) scale only with AP deal mostly magic damage: Thresh, Leona, Akali, Shen...
+const DMG_FIXED=new Set();
+const info=id=>{const c=byId()[id];const d=c&&D?D[c.portrait]:null;if(d&&!DMG_FIXED.has(c.portrait)){DMG_FIXED.add(c.portrait);
+ const m=A&&A.MODELS&&A.MODELS[id],sc=m&&Array.isArray(m.scales)?m.scales.join(','):'';if(sc==='ap'&&d.adaptive==='Physical')d.adaptive='Magic';}return d;};
 function plays(id,role){const d=info(id);return !!(d&&d.pos.includes(POSITIONS[role]));}
 // One duel between two champions at a game minute, with typical builds, levels, runes and spells.
 function duelAt(you,foe,minute,role,foeRole){
@@ -5576,7 +5591,9 @@ const HEALERS=()=>{const H=root.LabHeals||req('./data/ability_heals.js');return 
 // Meta builds (data/meta_builds.js): what Challenger and Grandmaster players end games with this patch,
 // counted from Riot's match data by tools/update_meta.py. Used as the base when there are enough games.
 const META_MIN_GAMES=20;
-const META=()=>root.LabMeta||req('./data/meta_builds.js')||{builds:{}};
+// Riot's match data says the game version (16.24); players and the rest of the site call that patch 26.24.
+function playerPatch(m){if(m&&m.patch&&!m.rawPatch){m.rawPatch=m.patch;const x=/^(\d+)\.(\d+)/.exec(String(m.patch));if(x&&+x[1]>=15&&+x[1]<40)m.patch=`${+x[1]+10}.${x[2]}`;}return m;}
+const META=()=>playerPatch(root.LabMeta||req('./data/meta_builds.js')||{builds:{}});
 function metaFor(portrait,role){const M=META(),b=M&&M.builds||{};const key=Object.keys(b).find(k=>k.toLowerCase()===String(portrait).toLowerCase());
  const row=key&&b[key][role];return row&&row.games>=META_MIN_GAMES?{...row,patch:M.patch,updated:M.updated}:null;}
 const DD_BOOT={3047:'steelcaps',3111:'mercs',3020:'sorcs',3006:'berserkers',3158:'lucidity',3009:'swiftness'};
@@ -5837,7 +5854,7 @@ function botDuo(opts){const C=byId(),you=opts.you||[],foe=opts.foe||[],minute=op
 /* Patch change alerts: what moved for each champion between the previous patch and this one in
  * high-rank games (win rate, most built item, keystone, how often it is played), plus champions whose
  * ability numbers changed on the League Wiki since this site last checked them. */
-function patchAlerts(){const M=META()||{},P=root.LabMetaPrev||req('./data/meta_prev.js')||{},C=byId(),out=[];
+function patchAlerts(){const M=META()||{},P=playerPatch(root.LabMetaPrev||req('./data/meta_prev.js')||{}),C=byId(),out=[];
  const byPortrait={};for(const c of E.ROSTER_LIST)byPortrait[c.portrait.toLowerCase()]=c;
  const R=RUNES(),itemName=dd=>{const it=Object.values(E.ITEMS).find(x=>x&&x.dd===dd);return it?it.name:'item '+dd;};
  const ks=r=>r&&r.runes&&r.runes[0]?(R.perks[r.runes[0][0].split(':')[1].split(',')[0]]||{}).name:null;
@@ -6076,13 +6093,13 @@ const ROLE={top:'top',toplane:'top',toplaner:'top',jungle:'jungle',jungler:'jung
  mid:'mid',middle:'mid',midlane:'mid',midlaner:'mid',bot:'bot',bottom:'bot',adc:'bot',ad:'bot',carry:'bot',marksman:'bot',botlane:'bot',
  support:'support',supp:'support',sup:'support',sp:'support',utility:'support'};
 // Words that say the NEXT champion is the enemy, or that it is yours.
-const FOE_WORDS=new Set(['vs','v','versus','against','agianst','aginst','agains','vrs','facing','into','counter','counters','countering','beat','beats','beating',
+const FOE_WORDS=new Set(['dying','die','dies','died','losing','lose','loses','lost','struggling','struggle','stomped','vs','v','versus','against','agianst','aginst','agains','vrs','facing','into','counter','counters','countering','beat','beats','beating',
  'enemy','enemies','opponent','opp','he','hes','she','shes','they','theyre','them','him','her','their','his','laning','lane','fighting','fight']);
 const MINE_WORDS=new Set(['im','i','me','my','mine','playing','play','as','main','maining','am','we']);
 // "into" and "counter" are special: "X into Y" means X is yours; "counter Y" means you want something against Y.
 const COUNTER_WORDS=new Set(['counter','counters','countering','beat','beats','beating','vs?','against?']);
 const STOP=new Set(['the','a','an','and','or','with','what','who','which','how','do','does','to','is','are','in','on','at','for','should','would','build','builds',
- 'item','items','pick','picks','best','good','better','vs.','plz','please','help','games','game','level','lvl','minute','min','rune','runes','what\'s','whats','if','when']);
+ 'item','items','pick','picks','best','good','better','vs.','plz','please','help','games','game','level','lvl','minute','min','rune','runes','what\'s','whats','if','when','keep','always','every','time','again','hard','really','so','buy','buying','gold','next','now','enemy','enemies','team','their','them']);
 
 let INDEX=null;
 function buildIndex(){
@@ -6114,8 +6131,9 @@ function parse(text){
  const raw=String(text||'').toLowerCase().replace(/[’`]/g,"'").slice(0,200);
  // Join "i'm", "he's"; split on anything that is not a letter, digit or apostrophe.
  const toks=raw.replace(/'/g,'').split(/[^a-z0-9?]+/).filter(Boolean).map(t=>t.replace(/\?+$/,''));
- const found=[],unknown=[];let role=null,foeRole=null,next=null,counterAsk=false,sawFoeWord=false;
+ const found=[],unknown=[];let teamWord=false,role=null,foeRole=null,next=null,counterAsk=false,sawFoeWord=false;
  for(let i=0;i<toks.length;i++){const t=toks[i];
+  if(['enemy','enemies','their','them','team','comp'].includes(t))teamWord=true;
   if(ROLE[t]&&!(t==='ad'&&toks[i+1]==='carry')){if(found.length&&found[found.length-1].side==='foe')foeRole=foeRole||ROLE[t];else role=role||ROLE[t];continue;}
   if(t==='ad'&&toks[i+1]==='carry'){role=role||'bot';i++;continue;}
   if(COUNTER_WORDS.has(t)&&!found.some(f=>f.side==='me'))counterAsk=true;
@@ -6137,6 +6155,8 @@ function parse(text){
  // "counter Zed" / "what beats Zed": the one champion named is the enemy.
  if(counterAsk&&me&&!foe&&!found.some(f=>f.side==='me')){foe=me;me=null;}
  const intent=me&&foe?'matchup':foe&&!me?'counter':me?'champion':'none';
+ // "enemy darius lee zed jinx thresh": three or more champions with a team word is their team.
+ if(teamWord&&found.length>=3)return {me:null,foe:null,role,foeRole:role,intent:'enemyteam',team:[...new Set(found.map(f=>f.id))].slice(0,5),typos:found.filter(f=>f.how==='typo'||f.how==='start').map(f=>({word:f.word,id:f.id})),unknown:[],extra:[]};
  return {me:me?me.id:null,foe:foe?foe.id:null,role,foeRole:foeRole||role,intent,
   typos:found.filter(f=>f.how==='typo'||f.how==='start').map(f=>({word:f.word,id:f.id})),
   unknown:unknown.filter(u=>!STOP.has(u)).map(u=>({word:u,closest:closest(u)})),extra:found.filter(f=>f!==me&&f!==foe).map(f=>f.id)};}
@@ -6368,7 +6388,7 @@ function sanitizeQuestState(){
  if(s.level>Q.status(s,'player').maxLevel)s.level=18;
 }
 function persist(){try{localStorage.setItem('lbl:last',JSON.stringify(modelState()))}catch{}}
-function eventLabel(id){id=String(id);if(id==='FOLLOW_UP')return 'Hit';if(id==='AA')return 'Auto';const held=id.endsWith('_HELD');id=id.replace('_HELD','');return id.replace('_RETURN','↩').replace(/_(T?)(\d)$/,'·$2').replace(/_[A-Z]+$/,'+')+(held?'↻':'');}
+function eventLabel(id,title){id=String(id);if(/^ITEM\d+_/.test(id)){const t=String(title||'Item').replace(/\s*\(.*$/,'');return t.length>16?t.slice(0,15)+'…':t;}if(id==='FOLLOW_UP')return 'Hit';if(id==='AA')return 'Auto';const held=id.endsWith('_HELD');id=id.replace('_HELD','');return id.replace('_RETURN','↩').replace(/_(T?)(\d)$/,'·$2').replace(/_[A-Z]+$/,'+')+(held?'↻':'');}
 function installedAny(id){return [s.base,s.test].includes(id)||I.installed(s,s.base,E.ITEMS).includes(id)||I.installed(s,s.test,E.ITEMS).includes(id);}
 function renderSpellChips(enemy){
  const row=document.querySelector('.spell-row');const sig=enemy.id;
@@ -6729,12 +6749,12 @@ function makeTimeline(){const a=result;const svg=$('timeline');
  svg.innerHTML=parts.join('');
  const tabs=[];const seen=new Set();for(const ev of [...a.current.events.slice(1),...a.test.events.slice(1)].sort((p,q)=>p.time-q.time)){if(seen.has(ev.id)||ev.kind==='tick')continue;seen.add(ev.id);tabs.push(ev);}
  const ticks=a.current.events.some(e=>e.kind==='tick')||a.test.events.some(e=>e.kind==='tick');
- $('eventTabs').innerHTML=tabs.map(ev=>{const c=a.current.events.find(z=>z.id===ev.id);return `<button class="event-tab ${s.activeEvent===ev.id?'active':''} ${ev.approx?'approx':''}" data-action="event" data-event="${safe(ev.id)}" title="${safe(ev.title)}${ev.approx?' (approximate model)':''}">${safe(eventLabel(ev.id))}${ev.approx?'*':''} <span style="opacity:.6;font-weight:400">${c?fmt(c.damage):'—'}</span></button>`}).join('')+(ticks?'<span class="tick-note">+ delayed Death’s Dance ticks</span>':'')||'<span style="font-size:11px;color:#8998aa">No abilities selected. Toggle a spell above.</span>';
+ $('eventTabs').innerHTML=tabs.map(ev=>{const c=a.current.events.find(z=>z.id===ev.id);return `<button class="event-tab ${s.activeEvent===ev.id?'active':''} ${ev.approx?'approx':''}" data-action="event" data-event="${safe(ev.id)}" title="${safe(ev.title)}${ev.approx?' (approximate model)':''}">${safe(eventLabel(ev.id,ev.title))}${ev.approx?'*':''} <span style="opacity:.6;font-weight:400">${c?fmt(c.damage):'—'}</span></button>`}).join('')+(ticks?'<span class="tick-note">+ delayed Death’s Dance ticks</span>':'')||'<span style="font-size:11px;color:#8998aa">No abilities selected. Toggle a spell above.</span>';
  const active=tabs.find(ev=>ev.id===s.activeEvent)||tabs[tabs.length-1];
  if(!active){$('eventDetail').innerHTML=`<span class="detail-icon">✧</span><div>Select an ability to inspect its damage calculation.</div>`;return;}
  const cur=a.current.events.find(ev=>ev.id===active.id),alt=a.test.events.find(ev=>ev.id===active.id);
  const side=(label,e)=>e?`<div class="detail-side"><b>${label}:</b> ${safe(e.detail||'')} <b>${fmt(e.damage)}</b> HP damage.</div>`:`<div class="detail-side"><b>${label}:</b> this hit did not happen in this build.</div>`;
- $('eventDetail').innerHTML=`<span class="detail-icon">${safe(eventLabel(active.id))}</span><div><b>${safe(active.title)}</b>${active.approx?' <span class="approx-tag" title="This hit uses a documented simplification; see Method.">approximate</span>':''} · ${safe(active.damageType||'magic')} damage.${side('Current',cur)}${side('Alternative',alt)}${active.damageType==='true'?'<div class="detail-side">True damage bypasses MR, armor and type-specific (magic or physical) shields.</div>':''}${active.hypothetical?'<div class="detail-side">This is a user-specified physical hit, reduced by armor; magic-only shields do not block it. It is not a calculated enemy attack.</div>':''}</div>`;
+ $('eventDetail').innerHTML=`<span class="detail-icon">${active.itemProc?"◆":safe(eventLabel(active.id,active.title))}</span><div><b>${safe(active.title)}</b>${active.approx?' <span class="approx-tag" title="This hit uses a documented simplification; see Method.">approximate</span>':''} · ${safe(active.damageType||'magic')} damage.${side('Current',cur)}${side('Alternative',alt)}${active.damageType==='true'?'<div class="detail-side">True damage bypasses MR, armor and type-specific (magic or physical) shields.</div>':''}${active.hypothetical?'<div class="detail-side">This is a user-specified physical hit, reduced by armor; magic-only shields do not block it. It is not a calculated enemy attack.</div>':''}</div>`;
 }
 // Plain-language reasons to build an item in this fight.
 const isFinished=id=>{const it=E.ITEMS[id];return !!it&&!['component','starter'].includes(it.kind)&&!I.canRepeat(id,E.ITEMS)&&it.cost>=1000;};
@@ -7013,8 +7033,8 @@ async function liveFind(){const l=loadJson('lbl:live',{id:'',region:'euw1'}),msg
  const idOf=k=>byPortrait[K[String(k)]]||'';
  const conv=list=>(list||[]).map(p=>({id:idOf(p.championId),smite:!!p.smite,you:!!p.you,rank:p.rank&&typeof p.rank==='object'?p.rank:null,mastery:Array.isArray(p.mastery)?p.mastery.map(m=>({id:idOf(m.championId),level:Number(m.level)||0,points:Number(m.points)||0})).filter(m=>m.id):null}));
  const mine=body.team==='red'?'red':'blue',theirs=mine==='red'?'blue':'red';const you=conv(body.teams[mine]),foe=conv(body.teams[theirs]);
- const DR=window.LabDraft,place=arr=>DR.assignPositions(arr.map(x=>x.id).filter(Boolean),arr.filter(x=>x.smite).map(x=>x.id));
- const d=loadEnemy();d.you=place(you);d.enemies=place(foe);
+ const H=laneHints(),place=(arr,h)=>placeHinted(arr.map(x=>x.id).filter(Boolean),h,arr.filter(x=>x.smite).map(x=>x.id));
+ const d=loadEnemy();d.you=place(you,H.you);d.enemies=place(foe,H.them);
  // Rank and top mastery for each enemy, by champion; and which position is yours (for counter picks).
  const players={};for(const x of foe)if(x.id)players[x.id]={rank:x.rank,mastery:x.mastery};const me=you.find(x=>x.you);
  d.live={players,youIdx:me&&me.id?d.you.indexOf(me.id):-1};saveJson('lbl:enemyTeam',d);enemyResult=null;draftView();
@@ -7062,7 +7082,8 @@ function smartRun(boxId,text,save){const out=$(boxId+'Out');if(!out)return;const
  const unk=r.unknown.length&&r.intent!=='matchup'?`<p class="smart-note">Didn't recognise ${r.unknown.slice(0,2).map(u=>`"${safe(u.word)}" (closest: ${u.closest.map(c=>`<button class="link-btn" data-action="smart-fix" data-box="${boxId}" data-word="${safe(u.word)}" data-id="${safe(c.id)}">${safe(c.name)}</button>`).join(', ')})`).join('; ')}.</p>`:'';
  if(r.intent!=='none'){if(save)smartRemember(t);else smartSaveTimer=setTimeout(()=>smartRemember(t),1500);}
  if(r.intent==='none'){out.innerHTML=typo+(unk||'<p class="smart-note">Name a champion, for example "Jinx bot vs Caitlyn".</p>');return;}
- if(r.intent==='champion'){out.innerHTML=typo+unk+`<div class="smart-card"><img class="roster-face" src="${img('champion',C[r.me].portrait)}" alt=""><div><strong>${safe(C[r.me].name)}</strong><span>Add who you're facing for a matchup, like "${safe(C[r.me].name)} vs Zed".</span></div></div><div class="disc-buttons"><button class="button-secondary" data-action="champ-open" data-id="${safe(r.me)}">${safe(C[r.me].name)}'s page</button></div>`;return;}
+ if(r.intent==='champion'){out.innerHTML=typo+unk+`<div class="smart-card"><img class="roster-face" src="${img('champion',C[r.me].portrait)}" alt=""><div><strong>${safe(C[r.me].name)}</strong><span>Add who you're facing for a matchup, like "${safe(C[r.me].name)} vs ${r.me==='zed'?'Ahri':'Zed'}".</span></div></div><div class="disc-buttons"><button class="button-secondary" data-action="champ-open" data-id="${safe(r.me)}">${safe(C[r.me].name)}'s page</button></div>`;return;}
+ if(r.intent==='enemyteam'){out.innerHTML=typo+`<p class="smart-note">Their team: ${r.team.map(id=>safe(C[id].name)).join(', ')}.</p><div class="disc-buttons"><button class="button-primary" data-action="smart-enemyteam" data-team="${safe(r.team.join(','))}">Sum up their team</button></div>`;return;}
  if(r.intent==='counter'){out.innerHTML=typo+unk+'<p class="smart-note">Finding picks against '+safe(C[r.foe].name)+'…</p>';
   setTimeout(()=>{let q;try{q=DR.rank({role,allies:[],enemies:[r.foe],lane:r.foe,limit:3,pool:poolFor(role)});}catch(e){q=null;}
    out.innerHTML=typo+unk+(q&&q.picks.length?`<p class="smart-head">Best ${RN[role]} picks against <b>${safe(C[r.foe].name)}</b></p><div class="team-rows">${q.picks.map(p=>`<div class="team-row"><img class="roster-face" src="${img('champion',p.portrait)}" alt=""><div class="team-main"><strong>${safe(p.name)}</strong><span>${safe(p.reasons[0]||'')}</span></div></div>`).join('')}</div>
@@ -7250,7 +7271,7 @@ function methodView(){const enemy=E.encounter(s),hero=E.player(s);const support=
  const links=E.SOURCES.map(src=>`<a href="${safe(src.url)}" target="_blank" rel="noopener noreferrer">${safe(src.label)} ↗</a>`).join('');
  const threats=Object.keys(A.MODELS).map(id=>{const m=A.get(id);return `<li><b>${safe(m.name)}</b> — ${safe(m.notes||'')}</li>`;}).join('');
  const counts={full:0,partial:0,stats:0};for(const it of Object.values(E.ITEMS))if(it.id!=='none')counts[E.itemModel(it.id)]++;
- $('methodPanel').innerHTML=`<div class="section-label">THE MODEL / PATCH ${safe(E.PATCH)} · WHAT'S REAL AND WHAT ISN'T</div><h1>Trust the numbers.<br><em>Know their limits.</em></h1><p class="lead">${support.ready?`This experiment simulates ${safe(hero.name)} taking ${safe(enemy.name)}'s selected abilities.`:safe(support.reason)} It is a deterministic, transparent combat experiment, not a full duel simulator. Every number can be traced to a formula below.</p><div class="method-layout">
+ $('methodPanel').innerHTML=`<div class="section-label">THE MODEL / PATCH ${safe(E.PATCH)} · WHAT'S REAL AND WHAT ISN'T</div><h1>Trust the numbers.<br><em>Know their limits.</em></h1><p class="lead">${!(s.playerPicked&&s.opponentPicked)?'Pick two champions in the Lab and this page explains exactly how their fight is worked out.':support.ready?`This experiment simulates ${safe(hero.name)} taking ${safe(enemy.name)}'s selected abilities.`:safe(support.reason)} It is a deterministic, transparent combat experiment, not a full duel simulator. Every number can be traced to a formula below.</p><div class="method-layout">
  <div class="method-card"><div class="section-label">01 / IMPLEMENTED</div><h3>Modeled in this experiment</h3><ul>
  <li>Champion stats for all ${E.ROSTER_LIST.length} champions at patch ${safe(E.PATCH)}, using the official level-growth curve. Attack-damage growth is checked separately because Riot's public data file reports it as 0; unverified growth switches damage estimates off.</li>
  <li>${Object.keys(A.MODELS).length} threats with ability formulas checked against patch ${safe(E.PATCH)}, each with its own skill order and ranks by level.</li>
@@ -7643,9 +7664,13 @@ function handleAction(b){const action=b.dataset.action;
  if(action==='champ-pool'){const p=loadPool();if(!p[b.dataset.role].includes(b.dataset.id))p[b.dataset.role].push(b.dataset.id);saveJson('lbl:pool',p);toast('Added to your '+POOL_ROLES[b.dataset.role]+' pool.');return}
  if(action==='champ-lab'||action==='smart-lab'){const L=smartState.last;const me=action==='champ-lab'?b.dataset.id:L&&L.me,foe=action==='champ-lab'?b.dataset.foe:L&&L.foe,role=action==='champ-lab'?b.dataset.role:L&&L.role;if(!me||!foe)return;
   s.playerRole=role;s.enemyRole=role;handleAction({dataset:{action:'pick-opponent',opponent:foe}});handleAction({dataset:{action:'pick-player',player:me}});
-  if(action==='smart-lab'&&L&&L.st){for(const k of ['build','sharedItems','base','test','enemyItems','level','veigarLevel','swapSlot'])s[k]=Array.isArray(L.st[k])?[...L.st[k]]:L.st[k];s.autoSig=[me,foe,simplePrefs().minute,role].join('|');
-   try{localStorage.setItem('lbl:mode','full');}catch{}applyMode('full');}
+  // The lab gets the exact setup the card was worked out with (items, levels, ranks, runes, health), so its numbers match the card.
+  if(action==='smart-lab'&&L&&L.st){let keep=null;try{keep=JSON.parse(JSON.stringify(L.st));}catch(e){keep=null;}if(keep)Object.assign(s,keep);s.autoSig=[me,foe,simplePrefs().minute,role].join('|');
+   applyMode('full');}
   update();navigate('lab');return}
+ if(action==='smart-enemyteam'){const ids=String(b.dataset.team||'').split(',').filter(id=>E.ROSTER[id]).slice(0,5);if(!ids.length)return;const DR=window.LabDraft,d=loadEnemy();
+  d.enemies=DR&&DR.assignPositions?DR.assignPositions(ids,[]):[...ids,'','','',''].slice(0,5);d.live=null;saveJson('lbl:enemyTeam',d);enemyResult=null;
+  try{localStorage.setItem('lbl:draftMode','enemy');}catch{}navigate('draft');runEnemy();return}
  if(action==='smart-quick'){saveJson('lbl:quick',{role:b.dataset.role,foe:b.dataset.foe});try{localStorage.setItem('lbl:draftMode','quick');}catch{}navigate('draft');runQuick();return}
  if(action==='smart-fix'){const inp=$(b.dataset.box+'Input');if(inp){const C=E.ROSTER_LIST.find(c=>c.id===b.dataset.id);inp.value=inp.value.replace(new RegExp(b.dataset.word.replace(/[^a-z0-9]/gi,''),'i'),C.name);smartRun(b.dataset.box,inp.value);}return}
  if(action==='pool-remove'){const p=loadPool();p[b.dataset.role]=p[b.dataset.role].filter(x=>x!==b.dataset.id);saveJson('lbl:pool',p);draftResult=null;draftView();const d=document.querySelector('.draft-pool');if(d)d.open=true;return}
@@ -7944,10 +7969,28 @@ async function companionListen(){if(companionOn||LAB_FRAMED)return;if(location.p
  let on=false;try{on=localStorage.getItem('lbl:companion')==='1';}catch{}if(!on)return;companionOn=true;
  let after=0,fails=0;
  for(;;){try{const r=await fetch(`http://127.0.0.1:47811/wait?after=${after}`,{cache:'no-store',credentials:'omit',targetAddressSpace:'loopback'});const b=await r.json();fails=0;
-   const seq=Number(b&&b.seq)||0;if(after&&seq>after&&typeof b.hash==='string'&&/^#(me|pick|team)=/.test(b.hash))location.hash=b.hash;
+   const seq=Number(b&&b.seq)||0;if(after&&seq>after&&typeof b.hash==='string'&&/^#(me|pick|team|lanes)=/.test(b.hash))location.hash=b.hash;
    if(after&&seq>after&&b.plan&&b.req){let out=null;try{out=companionPlan(b.plan);}catch{}fetch(`http://127.0.0.1:47811/plan?req=${encodeURIComponent(b.req)}`,{method:'POST',body:JSON.stringify(out||{}),credentials:'omit',targetAddressSpace:'loopback'}).catch(()=>{});}
    if(seq)after=seq;}
   catch{fails++;await new Promise(res=>setTimeout(res,Math.min(60000,2000*fails)));}}}
+// Lanes from the desktop app: your team's real positions from champ select, then both teams' positions from the
+// game's own live data. They come first; only champions without one are placed by guessing (usual roles and Smite).
+function laneHints(){const h=loadJson('lbl:laneHints',{you:{},them:{},at:0});return Date.now()-(h.at||0)<3*3600e3?{you:h.you||{},them:h.them||{}}:{you:{},them:{}};}
+function parseLanes(str){const K=window.LabChampKeys||{},byP={};for(const c of E.ROSTER_LIST)byP[c.portrait.toLowerCase()]=c.id;const out={};
+ for(const x of String(str||'').split(',')){const [lane,k]=x.split(':');if(!LANES5.includes(lane)||!k)continue;const id=byP[String(/^\d+$/.test(k)?K[k]||'':k).toLowerCase()];if(id)out[id]=lane;}return out;}
+function placeHinted(ids,hint,smite){const out=['','','','',''],rest=[];hint=hint||{};smite=smite||[];
+ for(const id of ids){const i=LANES5.indexOf(hint[id]);if(i>=0&&!out[i])out[i]=id;else rest.push(id);}
+ if(!rest.length)return out;const DR=window.LabDraft,guess=DR?DR.assignPositions(rest,smite):[],open=LANES5.map((l,i)=>i).filter(i=>!out[i]);
+ const fit=(id,i)=>(smite.includes(id)?(i===1?6:-3):0)+(DR&&DR.plays(id,LANES5[i])?2:0)+(guess[i]===id?1:0);
+ let best=null;const perm=(a,k)=>{if(k===a.length){let sc=0;a.forEach((id,n)=>{if(n<open.length&&id)sc+=fit(id,open[n]);});if(!best||sc>best.s)best={s:sc,a:a.slice()};return;}for(let i=k;i<a.length;i++){[a[k],a[i]]=[a[i],a[k]];perm(a,k+1);[a[k],a[i]]=[a[i],a[k]];}};
+ const arr=rest.slice(0,open.length);while(arr.length<open.length)arr.push('');perm(arr,0);best.a.forEach((id,n)=>{if(id)out[open[n]]=id;});return out;}
+// #lanes=1&you=mid:Yone,bot:Tristana&them=bot:Mel,top:Ezreal: the live game's positions; re-place both teams now.
+function openLanesFromCompanion(h){let p;try{p=new URLSearchParams(h.slice(1));}catch{return false;}try{history.replaceState(null,'',location.pathname+location.search);}catch{}
+ const cur=laneHints(),you={...cur.you,...parseLanes(p.get('you'))},them={...cur.them,...parseLanes(p.get('them'))};saveJson('lbl:laneHints',{you,them,at:Date.now()});
+ const d=loadEnemy();if(!d.you.some(Boolean)&&!d.enemies.some(Boolean))return true;
+ const me=d.live&&d.live.youIdx>=0?d.you[d.live.youIdx]:'';d.you=placeHinted(d.you.filter(Boolean),you,[]);d.enemies=placeHinted(d.enemies.filter(Boolean),them,Object.keys(them).filter(k=>them[k]==='jungle'));
+ if(d.live)d.live.youIdx=me?d.you.indexOf(me):-1;saveJson('lbl:enemyTeam',d);enemyResult=null;
+ if(draftMode()==='enemy'&&view==='draft'){draftView();if($('liveMsg'))$('liveMsg').textContent='Lanes set from your live game.';runEnemy();}return true;}
 // When you lock in, the app asks an open tab for this draft's plan and imports it into the League client: the items
 // from this site's build logic for your team and theirs (Riot item ids, in order), and the rune page high-rank
 // players use most with that champion in that position (any position if none).
@@ -7974,13 +8017,14 @@ function openTeamFromCompanion(h){let p;try{p=new URLSearchParams(h.slice(1));}c
  const foes=String(p.get('enemies')||'').split(',').map(idOf).filter(Boolean).slice(0,5);
  const d=loadEnemy();d.you=you;d.enemies=window.LabDraft?window.LabDraft.assignPositions(foes,[]):[...foes,...Array(5-foes.length).fill('')];d.live={players:{},youIdx:me?you.indexOf(me):-1};
  saveJson('lbl:enemyTeam',d);enemyResult=null;try{localStorage.setItem('lbl:draftMode','enemy');}catch{}navigate('draft');if(foes.length)runEnemy();return true;}
-function openFromCompanion(){const h=location.hash;if(h.startsWith('#pick=')||h.startsWith('#me=')||h.startsWith('#team=')){try{localStorage.setItem('lbl:companion','1');}catch{}setTimeout(companionListen,0);}
- if(h.startsWith('#pick='))return openPickFromCompanion(h);if(h.startsWith('#team='))return openTeamFromCompanion(h);if(!h.startsWith('#me='))return false;
+function openFromCompanion(){const h=location.hash;if(h.startsWith('#pick=')||h.startsWith('#me=')||h.startsWith('#team=')||h.startsWith('#lanes=')){try{localStorage.setItem('lbl:companion','1');}catch{}setTimeout(companionListen,0);}
+ if(h.startsWith('#pick='))return openPickFromCompanion(h);if(h.startsWith('#team='))return openTeamFromCompanion(h);if(h.startsWith('#lanes='))return openLanesFromCompanion(h);if(!h.startsWith('#me='))return false;
  let p;try{p=new URLSearchParams(h.slice(1));}catch{return false;}
  const id=String(p.get('me')||'').trim(),region=String(p.get('region')||'').toLowerCase();
  try{history.replaceState(null,'',location.pathname+location.search);}catch{}
  if(!/^.{3,16}#[A-Za-z0-9]{2,5}$/.test(id))return false;
  const l=loadJson('lbl:live',{id:'',region:'euw1'});l.id=id;if(LIVE_REGIONS.some(([k])=>k===region))l.region=region;saveJson('lbl:live',l);
+ if(p.get('you'))saveJson('lbl:laneHints',{you:parseLanes(p.get('you')),them:{},at:Date.now()});
  const mode=p.get('open')==='games'?'games':'enemy';try{localStorage.setItem('lbl:draftMode',mode);}catch{}
  navigate('draft');if(liveUrl())setTimeout(()=>{mode==='games'?gamesFind():liveFind();},0);return true;}
 applyMode(viewMode());restoreState();wire();update();navigate('lab');renderFavCount();
@@ -8022,7 +8066,7 @@ const STEPS=[
  {sel:'#simplePanel',title:'The verdict',text:'Who wins a 1 v 1 duel with your build, whether you survive the enemy\'s full burst, and who wins at every level from 1 to 18. Tap “See the fight hit by hit” for every cast, stun and basic attack.'},
  {sel:'.simple-setup',title:'Only two picks needed',text:'Pick your champion and the enemy, then a game minute. Items, levels and your position fill in for you from high-rank builds (or the usual build when there is no data). Untick the box to fill things in yourself.'},
  {sel:'#modeToggle',title:'Simple view or full lab',text:'This is the simple view. “Full lab” (or “Customize everything” at the bottom) opens everything else: comparing items, item ideas and survival details. You can switch back anytime.'},
- {sel:'.config-panel',title:'Set up the fight',text:'Set your level, the enemy\'s level and AP or AD, and your starting health. Everything starts blank: level 1, base stats, no items.'},
+ {sel:'.config-panel',title:'Set up the fight',text:'Set your level, the enemy\'s level and AP or AD, and your starting health. A new experiment starts blank: level 1, base stats, no items.'},
  {sel:'.config-block.spells',title:'Spells that land',text:'These are the enemy\'s spells. Switch off any spell you would dodge, and the result updates.'},
  {sel:'#inventoryStatus',title:'Your build',text:'Add up to 6 items, including boots. Comparing never changes them. Use “Compare this slot” to choose which item the experiment swaps. An empty slot tests the experiment as an extra item.'},
  {sel:'#enemyItemsStatus',title:'Enemy items and role quests',text:'Give the enemy their items too: their stats and passives count both ways. Role quests add the lane quest rewards for either side.'},

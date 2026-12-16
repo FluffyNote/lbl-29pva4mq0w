@@ -31,13 +31,13 @@ const ROLE={top:'top',toplane:'top',toplaner:'top',jungle:'jungle',jungler:'jung
  mid:'mid',middle:'mid',midlane:'mid',midlaner:'mid',bot:'bot',bottom:'bot',adc:'bot',ad:'bot',carry:'bot',marksman:'bot',botlane:'bot',
  support:'support',supp:'support',sup:'support',sp:'support',utility:'support'};
 // Words that say the NEXT champion is the enemy, or that it is yours.
-const FOE_WORDS=new Set(['vs','v','versus','against','agianst','aginst','agains','vrs','facing','into','counter','counters','countering','beat','beats','beating',
+const FOE_WORDS=new Set(['dying','die','dies','died','losing','lose','loses','lost','struggling','struggle','stomped','vs','v','versus','against','agianst','aginst','agains','vrs','facing','into','counter','counters','countering','beat','beats','beating',
  'enemy','enemies','opponent','opp','he','hes','she','shes','they','theyre','them','him','her','their','his','laning','lane','fighting','fight']);
 const MINE_WORDS=new Set(['im','i','me','my','mine','playing','play','as','main','maining','am','we']);
 // "into" and "counter" are special: "X into Y" means X is yours; "counter Y" means you want something against Y.
 const COUNTER_WORDS=new Set(['counter','counters','countering','beat','beats','beating','vs?','against?']);
 const STOP=new Set(['the','a','an','and','or','with','what','who','which','how','do','does','to','is','are','in','on','at','for','should','would','build','builds',
- 'item','items','pick','picks','best','good','better','vs.','plz','please','help','games','game','level','lvl','minute','min','rune','runes','what\'s','whats','if','when']);
+ 'item','items','pick','picks','best','good','better','vs.','plz','please','help','games','game','level','lvl','minute','min','rune','runes','what\'s','whats','if','when','keep','always','every','time','again','hard','really','so','buy','buying','gold','next','now','enemy','enemies','team','their','them']);
 
 let INDEX=null;
 function buildIndex(){
@@ -69,8 +69,9 @@ function parse(text){
  const raw=String(text||'').toLowerCase().replace(/[’`]/g,"'").slice(0,200);
  // Join "i'm", "he's"; split on anything that is not a letter, digit or apostrophe.
  const toks=raw.replace(/'/g,'').split(/[^a-z0-9?]+/).filter(Boolean).map(t=>t.replace(/\?+$/,''));
- const found=[],unknown=[];let role=null,foeRole=null,next=null,counterAsk=false,sawFoeWord=false;
+ const found=[],unknown=[];let teamWord=false,role=null,foeRole=null,next=null,counterAsk=false,sawFoeWord=false;
  for(let i=0;i<toks.length;i++){const t=toks[i];
+  if(['enemy','enemies','their','them','team','comp'].includes(t))teamWord=true;
   if(ROLE[t]&&!(t==='ad'&&toks[i+1]==='carry')){if(found.length&&found[found.length-1].side==='foe')foeRole=foeRole||ROLE[t];else role=role||ROLE[t];continue;}
   if(t==='ad'&&toks[i+1]==='carry'){role=role||'bot';i++;continue;}
   if(COUNTER_WORDS.has(t)&&!found.some(f=>f.side==='me'))counterAsk=true;
@@ -92,6 +93,8 @@ function parse(text){
  // "counter Zed" / "what beats Zed": the one champion named is the enemy.
  if(counterAsk&&me&&!foe&&!found.some(f=>f.side==='me')){foe=me;me=null;}
  const intent=me&&foe?'matchup':foe&&!me?'counter':me?'champion':'none';
+ // "enemy darius lee zed jinx thresh": three or more champions with a team word is their team.
+ if(teamWord&&found.length>=3)return {me:null,foe:null,role,foeRole:role,intent:'enemyteam',team:[...new Set(found.map(f=>f.id))].slice(0,5),typos:found.filter(f=>f.how==='typo'||f.how==='start').map(f=>({word:f.word,id:f.id})),unknown:[],extra:[]};
  return {me:me?me.id:null,foe:foe?foe.id:null,role,foeRole:foeRole||role,intent,
   typos:found.filter(f=>f.how==='typo'||f.how==='start').map(f=>({word:f.word,id:f.id})),
   unknown:unknown.filter(u=>!STOP.has(u)).map(u=>({word:u,closest:closest(u)})),extra:found.filter(f=>f!==me&&f!==foe).map(f=>f.id)};}

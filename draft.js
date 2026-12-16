@@ -15,7 +15,11 @@ const F=root.LabItemFit||req('./item_fit.js'),D=root.LabDraftData||req('./data/c
 const POSITIONS={top:'Top',jungle:'Jungle',mid:'Middle',bot:'Bottom',support:'Support'};
 const LANE_MINUTES=[5,10,15,25],TEAM_MINUTE=15;
 const byId=()=>{const m={};for(const c of E.ROSTER_LIST)m[c.id]=c;return m;};
-const info=id=>{const c=byId()[id];return c&&D?D[c.portrait]:null;};
+// The League Wiki's "adaptive" type is what bonus stats the champion gets, not the damage it deals. Champions whose
+// abilities (in this site's ability models) scale only with AP deal mostly magic damage: Thresh, Leona, Akali, Shen...
+const DMG_FIXED=new Set();
+const info=id=>{const c=byId()[id];const d=c&&D?D[c.portrait]:null;if(d&&!DMG_FIXED.has(c.portrait)){DMG_FIXED.add(c.portrait);
+ const m=A&&A.MODELS&&A.MODELS[id],sc=m&&Array.isArray(m.scales)?m.scales.join(','):'';if(sc==='ap'&&d.adaptive==='Physical')d.adaptive='Magic';}return d;};
 function plays(id,role){const d=info(id);return !!(d&&d.pos.includes(POSITIONS[role]));}
 // One duel between two champions at a game minute, with typical builds, levels, runes and spells.
 function duelAt(you,foe,minute,role,foeRole){
@@ -145,7 +149,9 @@ const HEALERS=()=>{const H=root.LabHeals||req('./data/ability_heals.js');return 
 // Meta builds (data/meta_builds.js): what Challenger and Grandmaster players end games with this patch,
 // counted from Riot's match data by tools/update_meta.py. Used as the base when there are enough games.
 const META_MIN_GAMES=20;
-const META=()=>root.LabMeta||req('./data/meta_builds.js')||{builds:{}};
+// Riot's match data says the game version (16.24); players and the rest of the site call that patch 26.24.
+function playerPatch(m){if(m&&m.patch&&!m.rawPatch){m.rawPatch=m.patch;const x=/^(\d+)\.(\d+)/.exec(String(m.patch));if(x&&+x[1]>=15&&+x[1]<40)m.patch=`${+x[1]+10}.${x[2]}`;}return m;}
+const META=()=>playerPatch(root.LabMeta||req('./data/meta_builds.js')||{builds:{}});
 function metaFor(portrait,role){const M=META(),b=M&&M.builds||{};const key=Object.keys(b).find(k=>k.toLowerCase()===String(portrait).toLowerCase());
  const row=key&&b[key][role];return row&&row.games>=META_MIN_GAMES?{...row,patch:M.patch,updated:M.updated}:null;}
 const DD_BOOT={3047:'steelcaps',3111:'mercs',3020:'sorcs',3006:'berserkers',3158:'lucidity',3009:'swiftness'};
@@ -406,7 +412,7 @@ function botDuo(opts){const C=byId(),you=opts.you||[],foe=opts.foe||[],minute=op
 /* Patch change alerts: what moved for each champion between the previous patch and this one in
  * high-rank games (win rate, most built item, keystone, how often it is played), plus champions whose
  * ability numbers changed on the League Wiki since this site last checked them. */
-function patchAlerts(){const M=META()||{},P=root.LabMetaPrev||req('./data/meta_prev.js')||{},C=byId(),out=[];
+function patchAlerts(){const M=META()||{},P=playerPatch(root.LabMetaPrev||req('./data/meta_prev.js')||{}),C=byId(),out=[];
  const byPortrait={};for(const c of E.ROSTER_LIST)byPortrait[c.portrait.toLowerCase()]=c;
  const R=RUNES(),itemName=dd=>{const it=Object.values(E.ITEMS).find(x=>x&&x.dd===dd);return it?it.name:'item '+dd;};
  const ks=r=>r&&r.runes&&r.runes[0]?(R.perks[r.runes[0][0].split(':')[1].split(',')[0]]||{}).name:null;
