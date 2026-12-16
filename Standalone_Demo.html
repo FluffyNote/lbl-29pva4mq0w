@@ -863,6 +863,8 @@ if(typeof module!=='undefined'&&module.exports)module.exports=api;
  * shown next to it. */
 (function(root){
 const NOTES=[
+ {version:'0.5.4',date:'2026-12-16',quiet:true,title:'Companion follows every player',notes:[
+  'Behind the scenes: after you lock in, the desktop companion can open Enemy team with your team in its positions, the enemies placed by role and your position marked. Every player gets it, not only the last pick.']},
  {version:'0.5.3',date:'2026-12-16',title:'Teamfight part in Find my best pick',
   brief:['Find my best pick now judges the 5 v 5 teamfight, not only 1v1 duels: engage, poke, peel, dive, tanks and follow-up.','Each reason names the champions, like "They dive the backline (Vi and Zed): this pick peels and protects".','New weights: lane 25%, your team 25%, their team 1v1s 20%, teamfight 20%, win rates 10%.'],notes:[
   'Full draft: a new Teamfight part (20%) judges how a pick fits the 5 v 5 by champion class, using the usual team-comp rules. Engage beats poke, poke beats peel, and peel and disengage beat dive and engage. Sustained damage beats a tanky team, and burst punishes a squishy one. Fights also go best when someone starts them and others follow up. Each reason names the champions, for example "They dive the backline (Vi and Zed): this pick peels and protects" or "Follows up when Malphite starts a fight". It is a rule of thumb from champion classes, not a simulated fight.',
@@ -7942,10 +7944,38 @@ async function companionListen(){if(companionOn||LAB_FRAMED)return;if(location.p
  let on=false;try{on=localStorage.getItem('lbl:companion')==='1';}catch{}if(!on)return;companionOn=true;
  let after=0,fails=0;
  for(;;){try{const r=await fetch(`http://127.0.0.1:47811/wait?after=${after}`,{cache:'no-store',credentials:'omit',targetAddressSpace:'loopback'});const b=await r.json();fails=0;
-   const seq=Number(b&&b.seq)||0;if(after&&seq>after&&typeof b.hash==='string'&&/^#(me|pick)=/.test(b.hash))location.hash=b.hash;if(seq)after=seq;}
+   const seq=Number(b&&b.seq)||0;if(after&&seq>after&&typeof b.hash==='string'&&/^#(me|pick|team)=/.test(b.hash))location.hash=b.hash;
+   if(after&&seq>after&&b.plan&&b.req){let out=null;try{out=companionPlan(b.plan);}catch{}fetch(`http://127.0.0.1:47811/plan?req=${encodeURIComponent(b.req)}`,{method:'POST',body:JSON.stringify(out||{}),credentials:'omit',targetAddressSpace:'loopback'}).catch(()=>{});}
+   if(seq)after=seq;}
   catch{fails++;await new Promise(res=>setTimeout(res,Math.min(60000,2000*fails)));}}}
-function openFromCompanion(){const h=location.hash;if(h.startsWith('#pick=')||h.startsWith('#me=')){try{localStorage.setItem('lbl:companion','1');}catch{}setTimeout(companionListen,0);}
- if(h.startsWith('#pick='))return openPickFromCompanion(h);if(!h.startsWith('#me='))return false;
+// When you lock in, the app asks an open tab for this draft's plan and imports it into the League client: the items
+// from this site's build logic for your team and theirs (Riot item ids, in order), and the rune page high-rank
+// players use most with that champion in that position (any position if none).
+function companionPlan(q){const K=window.LabChampKeys||{},byPortrait={};for(const c of E.ROSTER_LIST)byPortrait[c.portrait]=c.id;
+ const idOf=k=>byPortrait[K[String(k)]]||'',id=idOf(q&&q.champion);if(!id)return null;const C=E.ROSTER_LIST.find(c=>c.id===id),DR=window.LabDraft;
+ const role=POOL_ROLES[q.role]?q.role:guessRole(id),allies=(q.allies||[]).map(idOf).filter(Boolean),enemies=(q.enemies||[]).map(idOf).filter(Boolean);
+ let plan=null;try{plan=DR.itemPlan(id,role,allies,enemies);}catch{}
+ const BOOT={steelcaps:3047,mercs:3111,sorcs:3020,berserkers:3006,lucidity:3158,swiftness:3009},slots=(plan&&plan.slots)||[];
+ const items=slots.map(x=>x.boots?BOOT[x.boots]:(E.ITEMS[x.id]||{}).dd).map(Number).filter(n=>n>0);
+ const M=window.LabMeta||{builds:{}},key=Object.keys(M.builds||{}).find(k=>k.toLowerCase()===String(C.portrait).toLowerCase()),rows=key?M.builds[key]:{};
+ const row=rows[role]&&rows[role].runes&&rows[role].runes.length?rows[role]:Object.values(rows).filter(r=>r&&r.runes&&r.runes.length).sort((a,b)=>b.games-a.games)[0];
+ let runes=null;const m=row&&/^(\d+):([\d,]+)\|(\d+):([\d,]+)\|([\d,]+)$/.exec(row.runes[0][0]);
+ if(m){const perks=[...m[2].split(','),...m[4].split(','),...m[5].split(',')].map(Number);if(perks.length===9)runes={primary:+m[1],sub:+m[3],perks};}
+ return {champion:Number(q.champion),name:C.name,role,items,why:slots.map(x=>`${x.name}: ${x.why}`),runes,basedOnEnemies:!!(plan&&plan.basedOnEnemies)};}
+// After you lock in: #team=1&role=top&me=86&allies=mid:103,jungle:64&enemies=122,238 opens Enemy team with your
+// team in its positions and theirs as far as it is known (positions guessed), and runs it: threats and each lane's plan.
+function openTeamFromCompanion(h){let p;try{p=new URLSearchParams(h.slice(1));}catch{return false;}
+ try{history.replaceState(null,'',location.pathname+location.search);}catch{}
+ const K=window.LabChampKeys||{},byPortrait={};for(const c of E.ROSTER_LIST)byPortrait[c.portrait]=c.id;const idOf=k=>byPortrait[K[String(k).trim()]]||'';
+ const you=['','','','',''],role=String(p.get('role')||''),me=idOf(p.get('me')||'');
+ if(me&&LANES5.includes(role))you[LANES5.indexOf(role)]=me;
+ const loose=[];for(const x of String(p.get('allies')||'').split(',')){const [r,k]=x.includes(':')?x.split(':'):['',x];const id=idOf(k);if(!id)continue;const i=LANES5.indexOf(r);if(i>=0&&!you[i])you[i]=id;else loose.push(id);}
+ if(me&&!you.includes(me))loose.unshift(me);for(const id of loose){const i=you.indexOf('');if(i>=0)you[i]=id;}
+ const foes=String(p.get('enemies')||'').split(',').map(idOf).filter(Boolean).slice(0,5);
+ const d=loadEnemy();d.you=you;d.enemies=window.LabDraft?window.LabDraft.assignPositions(foes,[]):[...foes,...Array(5-foes.length).fill('')];d.live={players:{},youIdx:me?you.indexOf(me):-1};
+ saveJson('lbl:enemyTeam',d);enemyResult=null;try{localStorage.setItem('lbl:draftMode','enemy');}catch{}navigate('draft');if(foes.length)runEnemy();return true;}
+function openFromCompanion(){const h=location.hash;if(h.startsWith('#pick=')||h.startsWith('#me=')||h.startsWith('#team=')){try{localStorage.setItem('lbl:companion','1');}catch{}setTimeout(companionListen,0);}
+ if(h.startsWith('#pick='))return openPickFromCompanion(h);if(h.startsWith('#team='))return openTeamFromCompanion(h);if(!h.startsWith('#me='))return false;
  let p;try{p=new URLSearchParams(h.slice(1));}catch{return false;}
  const id=String(p.get('me')||'').trim(),region=String(p.get('region')||'').toLowerCase();
  try{history.replaceState(null,'',location.pathname+location.search);}catch{}
