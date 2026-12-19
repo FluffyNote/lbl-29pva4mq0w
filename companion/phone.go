@@ -49,6 +49,9 @@ type Phone struct {
 
 	logMu       sync.Mutex
 	loggedEmpty map[int]bool
+	choiceTurn  int
+	choiceAt    time.Time
+	choices     []int
 	Do          func(what string, on bool) (string, error)
 	// Optional: suggested rune pages for this draft, and putting the suggested item set in.
 	Suggest func(cs ChampSelect) []RunePage
@@ -183,39 +186,7 @@ func (p *Phone) state() PhoneState {
 			TimeLeft: int(s.Timer.AdjustedTimeLeftInPhase / 1000), Phase: s.Timer.Phase}
 		sel.Bans = append(append(sel.Bans, s.Bans.MyTeamBans...), s.Bans.TheirTeamBans...)
 		if turn != nil {
-			path := "/lol-champ-select/v1/pickable-champion-ids"
-			if turn.Type == "ban" {
-				path = "/lol-champ-select/v1/bannable-champion-ids"
-			}
-			err := c.get(path, &sel.Choices)
-			if len(sel.Choices) == 0 {
-				// Some clients give no list here (often for bans): use the champion grid instead,
-				// leaving out champions already banned or picked. The client still checks the choice.
-				var grid []struct {
-					ID     int `json:"id"`
-					Status struct {
-						PickedByOtherOrBanned bool `json:"pickedByOtherOrBanned"`
-						IsBanned              bool `json:"isBanned"`
-					} `json:"selectionStatus"`
-				}
-				if c.get("/lol-champ-select/v1/all-grid-champions", &grid) == nil {
-					for _, g := range grid {
-						if g.ID > 0 && !g.Status.PickedByOtherOrBanned && !g.Status.IsBanned {
-							sel.Choices = append(sel.Choices, g.ID)
-						}
-					}
-				}
-				p.logMu.Lock()
-				first := !p.loggedEmpty[turn.ID]
-				if p.loggedEmpty == nil {
-					p.loggedEmpty = map[int]bool{}
-				}
-				p.loggedEmpty[turn.ID] = true
-				p.logMu.Unlock()
-				if first {
-					log.Printf("phone: %s list empty (%v), champion grid gave %d", turn.Type, err, len(sel.Choices))
-				}
-			}
+			sel.Choices = p.choicesFor(c, turn)
 		}
 		sel.Swaps = p.swaps(c, s)
 		st.Select = sel
@@ -242,14 +213,14 @@ func (p *Phone) act(what string, champion int) error {
 	case "decline":
 		return c.send("POST", "/lol-matchmaking/v1/ready-check/decline", nil)
 	case "hover", "lock":
-		st := p.state()
-		if st.Select == nil || st.Select.Action == nil {
+		t, _ := p.turnNow(c)
+		if t == nil {
 			return errors.New("it isn't your turn")
 		}
-		t := st.Select.Action
 		if champion > 0 {
-			ok := len(st.Select.Choices) == 0 // no list from the client: let the client decide
-			for _, id := range st.Select.Choices {
+			choices := p.choicesFor(c, t)
+			ok := len(choices) == 0 // no list from the client: let the client decide
+			for _, id := range choices {
 				ok = ok || id == champion
 			}
 			if !ok {
@@ -429,4 +400,66 @@ func LANAddress() string {
 		}
 	}
 	return ""
+}
+
+// choicesFor lists the champions you may use for this ban or pick. It is kept for a few seconds per
+// turn, so the phone (asking every second) and your taps never wait on the client.
+func (p *Phone) choicesFor(c *Client, turn *Turn) []int {
+	p.logMu.Lock()
+	if p.choiceTurn == turn.ID && time.Since(p.choiceAt) < 4*time.Second {
+		out := p.choices
+		p.logMu.Unlock()
+		return out
+	}
+	p.logMu.Unlock()
+	path := "/lol-champ-select/v1/pickable-champion-ids"
+	if turn.Type == "ban" {
+		path = "/lol-champ-select/v1/bannable-champion-ids"
+	}
+	var out []int
+	err := c.get(path, &out)
+	if len(out) == 0 {
+		// Some clients give no list here (often for bans): use the champion grid instead,
+		// leaving out champions already banned or picked. The client still checks the choice.
+		var grid []struct {
+			ID     int `json:"id"`
+			Status struct {
+				PickedByOtherOrBanned bool `json:"pickedByOtherOrBanned"`
+				IsBanned              bool `json:"isBanned"`
+			} `json:"selectionStatus"`
+		}
+		if c.get("/lol-champ-select/v1/all-grid-champions", &grid) == nil {
+			for _, g := range grid {
+				if g.ID > 0 && !g.Status.PickedByOtherOrBanned && !g.Status.IsBanned {
+					out = append(out, g.ID)
+				}
+			}
+		}
+		p.logMu.Lock()
+		first := !p.loggedEmpty[turn.ID]
+		if p.loggedEmpty == nil {
+			p.loggedEmpty = map[int]bool{}
+		}
+		p.loggedEmpty[turn.ID] = true
+		p.logMu.Unlock()
+		if first {
+			log.Printf("phone: %s list empty (%v), champion grid gave %d", turn.Type, err, len(out))
+		}
+	}
+	p.logMu.Lock()
+	p.choiceTurn, p.choiceAt, p.choices = turn.ID, time.Now(), out
+	p.logMu.Unlock()
+	return out
+}
+
+// turnNow is your ban or pick in progress (nil when it isn't your turn), without the rest of the state.
+func (p *Phone) turnNow(c *Client) (*Turn, error) {
+	var raw json.RawMessage
+	if err := c.get("/lol-champ-select/v1/session", &raw); err != nil {
+		return nil, err
+	}
+	var s fullSession
+	_ = json.Unmarshal(raw, &s)
+	t, _, _ := s.myTurn(raw)
+	return t, nil
 }

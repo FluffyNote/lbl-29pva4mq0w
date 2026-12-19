@@ -44,7 +44,52 @@ label.sw{display:flex;justify-content:space-between;align-items:center;padding:1
 .big.find{background:#c8a85a}.big.stop{background:#2a3242;color:#e8edf5}
 .swp{display:flex;align-items:center;gap:8px;background:#151c2a;border-radius:10px;padding:8px;margin:6px 0}.swp img{width:36px;height:36px;border-radius:8px}.swp span{flex:1;font-size:14px}.swp button{border:0;border-radius:8px;padding:9px 12px;font:inherit;font-size:14px;font-weight:700;background:#c8a85a;color:#14110a}.swp button.alt{background:#1f2a3c;color:#e8edf5}
 .skins{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px}.skin{flex:none;width:92px;background:none;border:2px solid transparent;border-radius:10px;padding:2px;color:#c9d3e2;font-size:11px;text-align:center}.skin img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;display:block}.skin.on{border-color:#c8a85a}.skin.chroma{width:auto;padding:10px 12px;border-color:#2a3242}.skin.chroma.on{border-color:#c8a85a}
+
+/* ---- App look (v0.13): app bar, cards, sheet-style action bar, toasts ---- */
+:root{--bg:#070a11;--card:#111827;--card2:#162033;--line:rgba(255,255,255,.07);--gold:#d9b46a;--gold2:#a8833f;--ink:#eef2f8;--mut:#8e9bb0;--red:#ff6b5a;--green:#3ddc84}
+html{background:var(--bg)}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:radial-gradient(120% 60% at 100% 0%,#1b1a2a 0%,transparent 60%),radial-gradient(90% 50% at 0% 100%,#0f1d2a 0%,transparent 60%),var(--bg);background-attachment:fixed;
+ padding:calc(68px + env(safe-area-inset-top)) 14px calc(110px + env(safe-area-inset-bottom));-webkit-tap-highlight-color:transparent;-webkit-font-smoothing:antialiased;color:var(--ink)}
+.bar{position:fixed;top:0;left:0;right:0;z-index:20;display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;background:rgba(7,10,17,.78);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-bottom:1px solid var(--line)}
+.bar svg{width:28px;height:28px;flex:none}.bar b{font-size:16px;letter-spacing:.02em;flex:1}.bar b span{color:var(--gold)}
+.pill{display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:var(--ink);background:var(--card2);border:1px solid var(--line);border-radius:999px;padding:6px 10px;white-space:nowrap}
+.pill i{width:8px;height:8px;border-radius:50%;background:#56627a}.pill.on i{background:var(--green);box-shadow:0 0 8px var(--green)}.pill.hot i{background:var(--gold);box-shadow:0 0 8px var(--gold)}
+h1{display:none}
+#app{background:linear-gradient(160deg,var(--card2),var(--card) 70%);border:1px solid var(--line);border-radius:20px;padding:16px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+#app:empty{display:none}
+.status{font-size:22px;font-weight:700;letter-spacing:-.01em;margin:0 0 12px}.status .small{font-weight:600}
+.small{color:var(--mut);font-size:14px;line-height:1.45}
+button{font-family:inherit;transition:transform .08s ease,background-color .15s,border-color .15s,opacity .15s;-webkit-user-select:none;user-select:none}button:active{transform:scale(.96)}
+.big{border-radius:16px;font-size:20px;padding:18px;box-shadow:0 6px 18px rgba(0,0,0,.25)}
+.accept{background:linear-gradient(180deg,#4be793,#2fc673)}.find,.big.find{background:linear-gradient(180deg,#e6c27a,#c79c4e);color:#1a1408}
+.decline,.big.stop{background:var(--card2);color:var(--ink);border:1px solid var(--line);box-shadow:none}
+.team img{width:42px;height:42px;border-radius:12px;border:2px solid rgba(255,255,255,.08)}.team.enemy img{border-color:rgba(255,107,90,.45)}
+.turn{background:rgba(217,180,106,.08);border:1px solid rgba(217,180,106,.25);border-radius:14px;padding:12px 14px;font-weight:600}.turn.ban{background:rgba(255,107,90,.08);border-color:rgba(255,107,90,.3)}
+a.suggest{background:var(--card2);border:1px solid var(--line);border-radius:14px;color:var(--ink)}
+#pick{margin-top:12px;scroll-margin-top:calc(64px + env(safe-area-inset-top))}
+#q{position:sticky;top:calc(58px + env(safe-area-inset-top));z-index:10;background:rgba(17,24,39,.92);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid var(--line);border-radius:14px;padding:14px 16px;font-size:17px;margin:0 0 10px}
+.grid{grid-template-columns:repeat(auto-fill,minmax(70px,1fr));gap:10px}
+.grid button{border-radius:14px;padding:3px;font-size:11px;color:var(--mut)}.grid button img{border-radius:11px;background:#1a2233}
+.grid button.on{border-color:var(--gold);color:var(--ink);box-shadow:0 0 0 3px rgba(217,180,106,.25)}
+.lock{left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:15;background:linear-gradient(180deg,#e6c27a,#c79c4e);color:#1a1408;box-shadow:0 10px 30px rgba(0,0,0,.5)}.ban.lock{background:linear-gradient(180deg,#ff806f,#e5523f);color:#fff}
+.err{position:fixed;left:14px;right:14px;bottom:calc(96px + env(safe-area-inset-bottom));z-index:30;margin:0;padding:12px 14px;border-radius:14px;background:#2b1517;border:1px solid rgba(255,107,90,.45);color:#ffd2cb;box-shadow:0 10px 30px rgba(0,0,0,.5);font-size:15px}
+.err:empty{display:none}
+.lo,#opts{background:linear-gradient(160deg,var(--card2),var(--card) 70%);border:1px solid var(--line);border-radius:20px;padding:16px;margin:14px 0;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.lo h2{font-size:17px;color:var(--ink)}.lo h3{color:var(--mut);font-size:12px;letter-spacing:.08em}
+#opts{border-top:1px solid var(--line)}#opts:before{content:"Settings";display:block;font-size:17px;font-weight:700;margin-bottom:12px}
+.seg{background:#0c1320;border:1px solid var(--line);border-radius:14px}.seg button{border-radius:11px}.seg button.on{background:linear-gradient(180deg,#e6c27a,#c79c4e);color:#1a1408}
+.big.imp{background:var(--card2);border:1px solid var(--line);box-shadow:none;font-size:16px}
+label.sw{padding:14px 0 4px}label.sw input{appearance:none;-webkit-appearance:none;width:52px;height:32px;border-radius:999px;background:#2a3346;position:relative;margin:0;border:0;transition:background .2s;cursor:pointer}
+label.sw input:before{content:"";position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:#fff;transition:transform .2s;box-shadow:0 2px 6px rgba(0,0,0,.35)}
+label.sw input:checked{background:var(--green)}label.sw input:checked:before{transform:translateX(20px)}
+.pg,.swp,.lanes button,.trees button,.sh{border-radius:14px;background:#0f1726;border:1px solid var(--line)}
+.lanes button.on,.trees button.on,.sh.on{border:2px solid var(--gold);background:rgba(217,180,106,.1)}
+.pg button,.lo .act,.swp button{border-radius:12px}.pg.cur{outline:2px solid var(--green);outline-offset:-1px}
+.tip{border-radius:14px;background:#0f1726;border:1px solid var(--line);border-left-width:4px}
+.rv-fix{border-radius:14px}
+.legal{color:#5d687b;font-size:11px;line-height:1.5;margin:24px 4px 0}
 </style></head><body>
+<header class="bar"><svg viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f0d08c"/><stop offset="1" stop-color="#a8833f"/></linearGradient></defs><path d="M16 2 29 16 16 30 3 16Z" fill="none" stroke="url(#lg)" stroke-width="2.2"/><path d="M16 9 23 16 16 23 9 16Z" fill="url(#lg)"/></svg><b>Build <span>Lab</span></b><div class="pill" id="pill"><i></i><span id="pillTx">Connecting</span></div></header>
 <h1>League Build Lab</h1>
 <div id="app"><p class="status">Connecting to your PC…</p></div>
 <div id="pick" hidden><input id="q" type="search" placeholder="Search champions" autocomplete="off" autocapitalize="off" spellcheck="false"><div class="grid" id="grid"></div><button class="big lock" id="lockBtn" disabled>Lock in</button></div>
@@ -57,7 +102,7 @@ label.sw{display:flex;justify-content:space-between;align-items:center;padding:1
  <p class="small">To pick runes yourself: in champ select, open <b>Runes and spells</b> above and press <b>Pick my own runes</b>.</p>
  <label class="sw"><span>Accept matches automatically</span><input type="checkbox" id="aa"></label>
 </div>
-<p style="color:#6f7b8e;font-size:11px;line-height:1.5;margin-top:24px">League Build Lab isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.</p>
+<p class="legal">League Build Lab isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.</p>
 <script>
 const $=id=>document.getElementById(id);let champs={},ver='',st=null,chosen=0,query='',buzzed=false,busy=false,turnId=0,lastTop='',lastGrid='',errUntil=0;
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -78,7 +123,7 @@ function renderOpts(){const o=$('opts');if(!st||!st.connected){o.hidden=true;ret
  const s=st.select;$('impNow').disabled=!(s&&(s.mine||(s.action&&s.action.type==='pick'&&s.action.champion)));if(document.activeElement!==$('aa'))$('aa').checked=!!st.autoAccept;}
 $('mAuto').onclick=()=>setOpt('auto-import',1);$('mManual').onclick=()=>setOpt('auto-import',0);
 $('impNow').onclick=()=>{$('impMsg').textContent='Importing…';setOpt('import-now',1);};$('aa').onchange=e=>setOpt('auto-accept',e.target.checked);
-function render(){renderOpts();syncLo();const a=$('app');if(!st){return}
+function render(){renderOpts();syncLo();pill();if(st&&st.connected&&(st.select||st.lobby||st.ready))preloadIcons();const a=$('app');if(!st){return}
  if(!(st.select&&st.select.action))$('pick').hidden=true;if(!st.select&&!st.lobby)lastTop='';
  if(!st.connected){a.innerHTML='<p class="status">Waiting for League to open on your PC…</p>';return}
  if(st.ready&&st.ready.state==='InProgress'){if(!buzzed&&navigator.vibrate)navigator.vibrate([300,150,300]);buzzed=true;
@@ -104,7 +149,7 @@ function render(){renderOpts();syncLo();const a=$('app');if(!st){return}
   else if(w.state==='SENT')h+=`<div class="swp">${face(w.champion)}<span>${SWN[w.kind]} with ${who}: waiting…</span><button class="alt" ${d} data-do="cancel">Cancel</button></div>`;
   else if(w.state==='AVAILABLE')h+=`<div class="swp">${face(w.champion)}<span>${SWN[w.kind]} with ${who}</span><button class="alt" ${d} data-do="request">Ask</button></div>`;}
  if(st.suggest)h+=`<a class="suggest" href="${esc(st.suggest)}" target="_blank" rel="noopener">See suggested picks for this draft</a>`;
- if(t){if(turnId!==t.id){turnId=t.id;chosen=0;query='';$('q').value='';}const cur=chosen||t.champion;
+ if(t){if(turnId!==t.id){turnId=t.id;chosen=0;query='';$('q').value='';setTimeout(()=>$('pick').scrollIntoView({behavior:'smooth',block:'start'}),50);if(navigator.vibrate)navigator.vibrate([60,40,60]);}const cur=chosen||t.champion;
   h+=`<div class="turn ${t.type}">Your turn to <b>${t.type==='ban'?'ban':'pick'}</b>${cur?': '+esc(nameOf(cur)):''}</div>`;}
  else{chosen=0;turnId=0;h+=`<p class="small">${s.locked?'Locked in: '+esc(nameOf(s.mine)):'Waiting for your turn…'}</p>`;}
  // Only rebuild what changed, so a tap is never lost to a refresh; the search box is never rebuilt.
@@ -115,7 +160,7 @@ function renderPick(){const s=st&&st.select,t=s&&s.action;if(!t)return;
  const choices=((s.choices&&s.choices.length)?s.choices:(t.type==='ban'?Object.keys(champs):[])).map(String).filter(k=>champs[k]||!ver).sort((x,y)=>nameOf(x).localeCompare(nameOf(y)));
  const norm=x=>x.toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g,'');const q=norm(query);const shown=choices.filter(k=>!q||norm(nameOf(k)).includes(q));
  const cur=chosen||t.champion;
- const g=shown.map(k=>`<button class="${String(cur)===k?'on':''}" data-k="${k}">${icon(k)?`<img src="${icon(k)}" alt="" loading="lazy">`:''}${esc(nameOf(k))}</button>`).join('')||`<p class="small">${choices.length?'No champion with that name.':'Loading champions…'}</p>`;
+ const g=shown.map(k=>`<button class="${String(cur)===k?'on':''}" data-k="${k}">${icon(k)?`<img src="${icon(k)}" alt="" decoding="async">`:''}${esc(nameOf(k))}</button>`).join('')||`<p class="small">${choices.length?'No champion with that name.':'Loading champions…'}</p>`;
  if(g!==lastGrid){lastGrid=g;$('grid').innerHTML=g;}
  const b=$('lockBtn'),label=(t.type==='ban'?'Ban':'Lock in')+(cur?' '+nameOf(cur):'');b.className='big lock '+t.type;b.disabled=!cur||busy;if(b.textContent!==label)b.textContent=label;b.dataset.k=cur||0;}
 $('q').addEventListener('input',()=>{query=$('q').value;renderPick();});
@@ -187,6 +232,13 @@ $('app').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||
  else if(b.dataset.l2&&L)lobbyPost(`lanes?first=${L.first||'FILL'}&second=${b.dataset.l2}`);
  else if(b.dataset.q)lobbyPost(b.dataset.q);
  else if(b.dataset.sw){const [k,id]=b.dataset.sw.split(':');lobbyPost(`swap?kind=${k}&id=${id}&do=${b.dataset.do}`);}});
+function pill(){const p=$('pill'),t=$('pillTx');if(!st||!st.connected){p.className='pill';t.textContent=st?'League closed':'Connecting';return}
+ const s=st.select,map={Lobby:'Lobby',Matchmaking:'In queue',ReadyCheck:'Match found',InProgress:'In game',GameStart:'Loading',WaitingForStats:'Game over',EndOfGame:'Game over',None:'Ready'};
+ p.className='pill '+(s||st.phase==='ReadyCheck'||st.phase==='Matchmaking'?'hot':'on');t.textContent=s?(s.action?(s.action.type==='ban'?'Your ban':'Your pick'):'Champ select'):(map[st.phase]||st.phase||'Ready');}
+// Champion pictures are loaded as soon as champ select starts, so the ban and pick list shows at once.
+let preloaded=false;function preloadIcons(){if(preloaded||!ver||!Object.keys(champs).length)return;preloaded=true;const keys=Object.keys(champs);let i=0;
+ (function step(){for(let n=0;n<12&&i<keys.length;n++,i++){const im=new Image();im.decoding='async';im.src=icon(keys[i]);}if(i<keys.length)setTimeout(step,60);})();}
+document.addEventListener('click',e=>{if(e.target.closest('button')&&navigator.vibrate)navigator.vibrate(8);},true);
 let timer=null;
 async function poll(once){try{const r=await fetch('state',{cache:'no-store'});st=await r.json();if(Date.now()>errUntil)$('err').textContent='';}catch(e){$('err').textContent='Can’t reach your PC. Is it on, with the app running, on the same Wi-Fi?';}
  render();
